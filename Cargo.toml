@@ -1,0 +1,14 @@
+[package]
+name = "plyresults"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Typed, bounded parsing of chess tournament standings and pairings."
+repository = "https://github.com/forceply/plyresults"
+keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
+categories = ["parser-implementations", "encoding"]
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]

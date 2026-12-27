@@ -1,0 +1,33 @@
+name: Non-publishing package rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect-scaffold-archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify publication remains disabled
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8")); if(x.packages.some(p=>!Array.isArray(p.publish)||p.publish.length))process.exit(1)'
+          node -e 'if(require("./package.json").private!==true)process.exit(1)'
+      - run: cargo test --locked --all-features
+      - run: cargo build --locked --release --target wasm32-unknown-unknown
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Inspect local archive inputs only
+        run: |
+          cargo package --list --locked
+          npm pack --ignore-scripts --dry-run --json
+          echo 'Scaffold-only rehearsal: no qualified parser, generated package or publish step.'
+      # Expand to archive consumers/digests/ABI once implementation is qualified.
+      # No token access, tag, release, publication, deployment or artifact upload.

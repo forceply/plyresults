@@ -1,0 +1,12 @@
+schema: spec-driven
+context: |
+  PlyResults is a standalone MIT reusable Rust chess tournament results library with generated WASM/TypeScript bindings. The parser is pure, deterministic and bounded. Source/fixture admission, exact semantic parity, independent evidence and owner release approval are mandatory. No application frameworks or unrelated chess/game database dependencies.
+rules:
+  proposal:
+    - State precise scope, evidence, consumer-neutral interfaces, non-goals and gates.
+  design:
+    - Compare provenance, semantics, dependency graph, resource safety, portability and measured performance.
+  specs:
+    - Use WHEN/THEN with independently measurable scenarios and explicit failures.
+  tasks:
+    - Mark complete only after reproducible evidence.

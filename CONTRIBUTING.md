@@ -1,0 +1,3 @@
+# Contributing
+
+Read [AGENTS.md](AGENTS.md) and the active OpenSpec. Use isolated branches, descriptive commits, lawful synthetic fixtures and no private input data. For new dependencies, record exact versions, archive identity, license and bounded behavior; for format semantics, include executable parity and adversarial tests. Keep package publication disabled during development. Do not rely on network calls during deterministic tests. Before changes, define scope and acceptance; before merge, run strict OpenSpec, Rust formatting, Clippy, locked tests and WASM/Node smoke. Report limitations honestly.

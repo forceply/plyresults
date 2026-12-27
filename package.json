@@ -1,0 +1,24 @@
+{
+  "name": "plyresults",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Planned generated WebAssembly/TypeScript bindings for PlyResults.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/forceply/plyresults"
+  },
+  "scripts": {
+    "test": "node scripts/smoke-wasm.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md",
+    "pkg/"
+  ]
+}
