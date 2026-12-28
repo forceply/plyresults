@@ -1,6 +1,6 @@
 # PlyResults Coverage Matrix (0.1.0 released; 0.2.0 room preview)
 
-PlyResults is a focused, pure tournament-results parser — **not** a general-purpose spreadsheet engine. Every supported shape, semantic guarantee, resource bound, and explicit non-goal is documented below.
+PlyResults is a focused, pure tournament information interface with provider-specific adapters — **not** a general-purpose spreadsheet engine, service or official ranking authority. Every supported shape, semantic guarantee, resource bound, and explicit non-goal is documented below.
 
 ## Supported Table Shapes
 
