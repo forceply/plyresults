@@ -51,8 +51,22 @@ public row schema, explicitly omits unexposed fields and reports real
 field-level discrepancies without normalizing away differences.
 The corrected comparator run
 [52368433024](https://github.com/forceply/plyresults/actions/runs/52368433024)
-remains in progress at this checkpoint; initial comparison did NOT pass.
-No GPL source or code was inspected, linked or imported.
+completed successfully: execution and reporting passed, not semantic equality.
+Official before/after captures matched independently pinned facts,
+excluding live drift within the comparison window. R retrieval+all-table
+processing took 46.715 seconds. The actual overlap contained 2,647 fields,
+1,953 exactly equal and 694 differing: 228 starting names, 228 closing
+names, 119 white names, 109 black names, 10 results. All other compared
+fields matched; R omitted explicit starting-list number, printed
+standings rank and pairing board, which were not inferred. We do not
+claim these discrepancies prove incorrect R results; differing name
+representation or result semantics may account for them and no raw R
+rows are retained in public evidence. Compare exact scoped semantics,
+not input-byte throughput. [Aggregate R receipt](r-blackbox-aggregate.json),
+SHA-256 d1893f49c2f6883f46b3cbb9fb3778db318c64478cf8e139d11cb97b076fef73.
+All 49 observed dependency names/versions are recorded in the lock;
+subsequent runs fail closed on drift rather than silently changing the
+comparator. No GPL source or code was inspected, linked or imported.
 
 ## Equal-input published baseline vs optimized V4
 
@@ -163,7 +177,7 @@ performance claim from Node results alone.
 Unified 0.2.0 room/parser feature candidate must pass same-commit
 native three-OS/MSRV, WASM parity and candidate-specific paired CI.
 Browser real-device perf and peak live allocator heap are not measured
-here. R field overlap follow-up pending at this receipt. No claims
+here. R field overlap execution complete; comparator discrepancies disclosed above. No claims
 about all competitors or all tournament layouts. Preserve all resource
 limits/security tests and re-run exact candidate before release.
 

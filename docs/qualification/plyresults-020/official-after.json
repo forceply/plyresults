@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "tournament": "1562607",
+  "round": 13,
+  "cases": [
+    {
+      "op": "starting_list",
+      "status": "pass",
+      "rows": 228,
+      "fields": 1140,
+      "digest_match": true,
+      "raw_byte_drift": true,
+      "retrieval_ns": {
+        "html": 857397919,
+        "xlsx": 532654793
+      },
+      "native_xlsx_parse": {
+        "median_ms": 1.0299655,
+        "p95_ms": 1.114332,
+        "observations_ns": [
+          1070376,
+          1114332,
+          1030637,
+          1029294,
+          1054313,
+          978698,
+          1005468,
+          1021442
+        ]
+      },
+      "python_html_parse": {
+        "rows": 228,
+        "exact": true,
+        "timing": {
+          "median_ms": 43.177078,
+          "p95_ms": 45.132376,
+          "observations_ns": [
+            43195611,
+            42780594,
+            41960065,
+            44104203,
+            43158545,
+            41997711,
+            45132376,
+            43661013
+          ]
+        }
+      }
+    },
+    {
+      "op": "standings",
+      "status": "pass",
+      "rows": 228,
+      "fields": 1368,
+      "digest_match": true,
+      "raw_byte_drift": true,
+      "retrieval_ns": {
+        "html": 826292697,
+        "xlsx": 642241599
+      },
+      "native_xlsx_parse": {
+        "median_ms": 1.874165,
+        "p95_ms": 2.05334,
+        "observations_ns": [
+          1943024,
+          2053340,
+          1932638,
+          1846268,
+          1843895,
+          1845737,
+          1828241,
+          1902062
+        ]
+      },
+      "python_html_parse": null
+    },
+    {
+      "op": "individual_pairings",
+      "status": "pass",
+      "rows": 119,
+      "fields": 714,
+      "digest_match": true,
+      "raw_byte_drift": true,
+      "retrieval_ns": {
+        "html": 779413884,
+        "xlsx": 531390154
+      },
+      "native_xlsx_parse": {
+        "median_ms": 1.270173,
+        "p95_ms": 1.35748,
+        "observations_ns": [
+          1313414,
+          1357480,
+          1280173,
+          1260173,
+          1246843,
+          1250378,
+          1301385,
+          1253944
+        ]
+      },
+      "python_html_parse": {
+        "rows": 119,
+        "exact": true,
+        "timing": {
+          "median_ms": 89.9521095,
+          "p95_ms": 186.808035,
+          "observations_ns": [
+            88382419,
+            88876996,
+            90287196,
+            90476000,
+            89653428,
+            90250791,
+            186808035,
+            87877467
+          ]
+        }
+      }
+    }
+  ],
+  "passed": true
+}
