@@ -1,3 +1,16 @@
+3d09234599725495ad8f2a550b0e7011db6297c487ad21f20353d1e5f4fc7c1e  ./codegen/modules.json
+f0a6af83882bfcc156aae3d13ac2aac55aa68a429194879e0b8c01f4dd283a29  ./codegen/README.md
+978675b3364f9218b129f4b0bb313e99056f4ac7337f97e633c3e18a08e79be2  ./codegen/remapped-alias-build.txt
+978675b3364f9218b129f4b0bb313e99056f4ac7337f97e633c3e18a08e79be2  ./codegen/remapped-build.txt
+f0bdd23ecff023415d1e9b40a7a4eaf79a2641865921f5f2b173ad405391f717  ./codegen/remapped-canonical/wasm-room-2500.json
+e7132aff59c9c23c39a6267e47a5f44d3d270840d4b31a8a974383e9486daa84  ./codegen/remapped-canonical/wasm-room-512.json
+6467e0f4458b96bd2b12bc2eae34c1af6d9e797a5d59b7de4423eb8a7330884e  ./codegen/remapped-canonical/wasm-room-64.json
+c962ede960a570778a8a66e2bc7fcf6d7ade82d28f6cb3e8c778730a816c7ba6  ./codegen/remapped-canonical/wasm-xlsx-41.json
+eeb45f21ee900af2f646d97bcca82730d9d3ca25df3ef02ef535c9a542f6f1d9  ./codegen/remapped-canonical/wasm-xlsx-5000.json
+74401dece54db902c2d449f665a3040d35029e9438fea2e2786381453074435a  ./codegen/remapped-canonical/wasm-xlsx-500.json
+6880f3a6a3d6eadb4247ef4008064187ac8a5f84430b562348fb0dc5be4752ee  ./codegen/repeat_decode.json
+9426b66940e4676d460082326ed52d611e2170601ff78d9a5616d89d5f971e09  ./codegen/repeat.json
+88ad77ae00b628a5d477ebe107a79beec9bb16ba00c9a146594015801a5a7c13  ./codegen/screen.json
 c564530f47e7fefde24c2ca3c245a6922f1fa19027c3b5e6cc542071f40adfee  ./final/input-and-wasm-manifest.json
 d2e18968f8b157c009eb5c2e5d41ca8866ea854229168becbe3f2bb34e026da0  ./final/native-room-2500.json
 5a6405412ac0429fded6e7b43186a7b9e4aded4a20cfca658a0f969621fa5ad9  ./final/native-room-512.json
@@ -26,4 +39,4 @@ f7af5f774672dca9cf304ed14a5a0fdf68b76bf4e6d0ddb2716286a55650a650  ./initial/nati
 eb2b277867746dd9ec0b8862478f601435daa6aa7efdbf3964544b291ee6190e  ./initial/wasm-xlsx-41.json
 5a4fb93d63ebe2531ff9a37309f1e0a8e0c5792bc161d7494e37591b2e9a7c56  ./initial/wasm-xlsx-5000.json
 785c2a2c6d0a1d342ff442d68cd584e510c0081cdd2490749e73ce54e0a97601  ./initial/wasm-xlsx-500.json
-910a1da616670c4fb85bdcc9bbcde1a5ec59a3fbdf5a8581768fbf98b9ad41a8  ./README.md
+922a688ec0af38bed6a6454f39f3dac6d59ff549352895536ff64732e8c19eb9  ./README.md

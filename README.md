@@ -21,7 +21,7 @@ PlyResults makes chess tournament information reusable in native applications, w
 |---|---|---|
 | Chess-results | Official published XLSX standings, pairings, player history and schedules | **0.1.0 released** |
 
-> **Install the released version:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 registry packages are checksum-verified. The optimized XLSX parser is a 0.2.0 release candidate; published 0.1.0 remains unchanged.
+> **Install the released version:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 registry packages are checksum-verified. The optimized XLSX parser is a 0.2.0 release candidate; published 0.1.0 remains unchanged. The candidate WASM build uses independently screened opt-level=3 and normalized source diagnostics; native release profile is unchanged.
 
 ## Unified tournament model (0.2 development candidate)
 

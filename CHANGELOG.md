@@ -5,6 +5,7 @@ All notable changes to PlyResults are documented in this file.
 ## 0.2.0 (unreleased)
 
 - Optimize bounded OOXML decoding and semantic parsing while preserving typed Chess-results output and errors.
+- Qualify a WASM-only speed-optimized profile and reproducible diagnostic path remapping; native release settings are unchanged.
 - Qualify equal-grid comparisons with Calamine/ExcelJS, native/Node/Web parity and official-export equivalence; see `docs/qualification/plyresults-020/RECEIPT.md` for measurements and limitations.
 - Accept genuine ArrayBuffers across browser/Node realms without trusting spoofed brands; preserve existing supported binary views.
 - Accept real Chess-results export language selector `lan=0` without weakening URL validation; verified on two authorized XLSX/HTML capture pairs.

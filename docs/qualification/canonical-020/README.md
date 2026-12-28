@@ -2,6 +2,8 @@
 
 **Disposition:** local implementation and semantic qualification PASS; hosted final-head CI/rehearsal/competitive qualification and owner release decision still required. Published versions, fallback PR #5, and experimental PR #4 are untouched. No provider fetch, live compatibility claim, tag, publish or application migration.
 
+**Build follow-up:** the original local `final/` receipts below are the unified size-optimized (`s`) WASM profile at 1300edb/its runtime predecessor. The independently selected faster opt3 WASM-only build and remap follow-up are documented in [codegen](codegen/README.md). Native code/profile and canonical facts remain identical; no package/host checks are carried across changed heads as exact evidence.
+
 ## Contract and correctness
 
 - Existing XLSX decoder/parser/types (`src/xlsx.rs`, `src/parser.rs`, `src/types.rs`) byte-identical to stable fallback `3749cb246741d87bf6945a38728d8e09a33a677d`. Additive URL helper correction accepts `lan=0` only: two existing authorized actual XLSX+HTML captures use that exact query, both HTTP 200, valid ZIP; invalid/negative/contradictory selectors remain rejected. No source identities fabricated.

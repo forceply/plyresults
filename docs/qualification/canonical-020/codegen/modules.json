@@ -1,0 +1,27 @@
+{
+  "published01": {
+    "bytes": 552437,
+    "gzip": 162764,
+    "sha256": "8ec281439f99f056278d2b9b7d1d93610c1c35aeff9aec561cbd517b29f826ed"
+  },
+  "fallback02": {
+    "bytes": 556029,
+    "gzip": 166136,
+    "sha256": "22c4049e7c8d14e9ff2111b03fd49486202bb9829a12d2204d8bb7adfb5ec1d5"
+  },
+  "unified_s": {
+    "bytes": 1036986,
+    "gzip": 282640,
+    "sha256": "f3816a99fad51db8c220874920e6d872f0b8c6a79f7542d2c9090d11c9c1368f"
+  },
+  "opt2": {
+    "bytes": 878126,
+    "gzip": 298725,
+    "sha256": "eca6cb74c6fb4a157254d92c6fd2f106e50e9e91cffff9f62a5bba2a0a3408d2"
+  },
+  "opt3": {
+    "bytes": 891348,
+    "gzip": 303574,
+    "sha256": "a5c0439584bd2c660e22db73c127000a805dfd10996c7ffe7323edba2c182326"
+  }
+}

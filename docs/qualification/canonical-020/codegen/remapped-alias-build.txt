@@ -1,0 +1,12 @@
+
+> plyresults@0.2.0 build:wasm
+> node scripts/build-wasm.mjs
+
+{
+  "wasm_bindgen": "wasm-bindgen 0.2.131",
+  "wasm_opt_level": "3",
+  "normalized_source_paths": true,
+  "wasm_bytes": 891220,
+  "wasm_gzip_bytes": 305611,
+  "wasm_sha256": "acaab0add6f5dacbde845bd8ede2c1e686f69b3f4953bbfd13c3e89c7464e51c"
+}

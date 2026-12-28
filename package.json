@@ -52,6 +52,7 @@
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
     "docs/adr/005-canonical-tournament-facts.md",
     "docs/qualification/canonical-020/README.md",
-    "docs/qualification/plyresults-020/RELEASE-SCOPE.md"
+    "docs/qualification/plyresults-020/RELEASE-SCOPE.md",
+    "docs/qualification/canonical-020/codegen/README.md"
   ]
 }

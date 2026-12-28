@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync, statSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, statSync, readFileSync, realpathSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -11,9 +12,30 @@ const jsDir = path.join(rootDir, 'js');
 const wasmTarget = path.join(process.env.CARGO_TARGET_DIR ? path.resolve(rootDir, process.env.CARGO_TARGET_DIR) : path.join(rootDir, 'target'), 'wasm32-unknown-unknown', 'release', 'plyresults.wasm');
 
 const EXPECTED_WASM_BINDGEN = '0.2.131';
+// WASM's optimized instruction profile is independently qualified; native Cargo
+// release remains opt-level=s. Pin path roots to reproducible diagnostic labels.
+const WASM_OPT_LEVEL = '3';
+function realOrSelf(p) {
+  try { return realpathSync(p); } catch { return p; }
+}
+const cargoHome = path.resolve(rootDir, process.env.CARGO_HOME ?? path.join(homedir(), '.cargo'));
+const remaps = [...new Set([cargoHome, realOrSelf(cargoHome)])]
+  .map(p => `--remap-path-prefix=${p}=/cargo-home`).concat(
+  [...new Set([rootDir, realOrSelf(rootDir)])].map(p => `--remap-path-prefix=${p}=.`),
+);
+// Match Cargo's precedence: encoded flags first, then whitespace-separated
+// RUSTFLAGS. Append deterministic remaps; use encoded args for paths with spaces.
+const inheritedFlags = process.env.CARGO_ENCODED_RUSTFLAGS !== undefined
+  ? process.env.CARGO_ENCODED_RUSTFLAGS.split('\x1f').filter(Boolean)
+  : (process.env.RUSTFLAGS ?? '').trim().split(/\s+/).filter(Boolean);
+const wasmBuildEnv = {
+  ...process.env,
+  CARGO_ENCODED_RUSTFLAGS: [...inheritedFlags, ...remaps].join('\x1f'),
+  CARGO_PROFILE_RELEASE_OPT_LEVEL: WASM_OPT_LEVEL,
+};
 
-function run(cmd, args) {
-  execFileSync(cmd, args, { cwd: rootDir, stdio: 'inherit' });
+function run(cmd, args, env = process.env) {
+  execFileSync(cmd, args, { cwd: rootDir, stdio: 'inherit', env });
 }
 
 const wbVersion = execFileSync('wasm-bindgen', ['--version'], { encoding: 'utf8' }).trim();
@@ -31,7 +53,7 @@ run('cargo', [
   'wasm32-unknown-unknown',
   '--features',
   'wasm',
-]);
+], wasmBuildEnv);
 
 rmSync(pkgDir, { recursive: true, force: true });
 mkdirSync(pkgDir, { recursive: true });
@@ -80,6 +102,8 @@ console.log(
   JSON.stringify(
     {
       wasm_bindgen: wbVersion,
+      wasm_opt_level: WASM_OPT_LEVEL,
+      normalized_source_paths: true,
       wasm_bytes: finalBytes.length,
       wasm_gzip_bytes: gzBytes.length,
       wasm_sha256: sha256,
