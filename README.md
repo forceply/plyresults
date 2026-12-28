@@ -1,19 +1,27 @@
 <div align="center">
 
+<img src="assets/logo.png" width="176" alt="PlyResults emblem" />
+
 # PlyResults
 
-**Typed, bounded chess tournament results parsing — one Rust core for native apps and Node/Web WASM.**
+**Chess tournament data, in one typed interface.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![CI](https://github.com/forceply/plyresults/actions/workflows/ci.yml/badge.svg)](https://github.com/forceply/plyresults/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/plyresults.svg)](https://crates.io/crates/plyresults) [![npm](https://img.shields.io/npm/v/plyresults.svg)](https://www.npmjs.com/package/plyresults) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![CI](https://github.com/forceply/plyresults/actions/workflows/ci.yml/badge.svg)](https://github.com/forceply/plyresults/actions/workflows/ci.yml)
 
 </div>
 
-PlyResults is a standalone MIT library that parses official Chess-results `.xlsx` tournament exports—both individual and team events—into stable, versioned, typed records using a single `#![forbid(unsafe_code)]` Rust implementation:
+PlyResults makes chess tournament information reusable in native applications, web services, and browser tools. Rather than writing a separate parser for every provider or language, developers work with one versioned data model for standings, starting lists, round and board pairings, player histories, and schedules.
 
-- **Native Rust crate (`plyresults`):** Minimal dependency graph (`miniz_oxide`, `quick-xml`, `serde`; MSRV `1.88`) with zero network, filesystem, or UI dependencies.
-- **Generated npm package (`plyresults`):** Compiled from the exact same Rust core to WebAssembly (`wasm32-unknown-unknown`) with strict TypeScript declarations, zero npm runtime dependencies, and dual Node/server (`plyresults`) + browser/edge (`plyresults/web`) ESM entrypoints.
+- **Official published results:** Read Chess-results Excel exports with tournament-aware semantics and defensive input limits.
+- **One semantic core:** MIT-licensed native Rust (MSRV 1.88) and generated Node/Web WebAssembly with TypeScript definitions. No network, filesystem or UI dependency in the library; zero runtime npm dependencies.
+- **Provider extensibility:** A Chess.com broadcast-room adapter is being developed for provisional standings and pairings. Computed live-room tables are never presented as an official ranking.
 
-> **0.1.0 release:** Native Rust publication is independently qualified and tag-gated. The npm WASM package has a separate manual registry-publication stage; verify availability before installing it.
+| Source | Data type | Availability |
+|---|---|---|
+| Chess-results | Official published XLSX standings, pairings, player history and schedules | **0.1.0 released** |
+| Chess.com broadcast rooms | Provisional tables derived from observed room data | **0.2.0 development** — not released |
+
+> **Available now:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 packages are published and checksum-verified. Follow [the 0.2.0 development PR](https://github.com/forceply/plyresults/pull/4) for the room adapter and parser performance work.
 
 ## Capabilities & Scope
 
@@ -61,7 +69,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-The following API is available from a locally built package. Check npm registry availability before using `npm install plyresults@0.1.0`.
+Install the published 0.1.0 package with `npm install plyresults@0.1.0` (Node.js 22 or later).
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -148,6 +156,10 @@ npm run build:wasm
 npm test
 openspec validate --all --strict --no-interactive
 ```
+
+## ForcePly ecosystem
+
+PlyResults provides the tournament information layer in the [ForcePly](https://forceply.com) family of permissively licensed chess libraries. It complements [GigaChess](https://github.com/forceply/gigachess) for chess rules, [GigaBoard](https://github.com/forceply/gigaboard) for interactive boards, and [ChessDB](https://github.com/forceply/chessdb) for database queries. None of those are required to use PlyResults.
 
 ## License
 
