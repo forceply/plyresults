@@ -49,6 +49,7 @@
     "docs/COVERAGE_MATRIX.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
+    "docs/adr/",
     "pkg/"
   ]
 }

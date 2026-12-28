@@ -13,7 +13,7 @@ PlyResults is a standalone MIT library that parses official Chess-results `.xlsx
 - **Native Rust crate (`plyresults`):** Minimal dependency graph (`miniz_oxide`, `quick-xml`, `serde`; MSRV `1.88`) with zero network, filesystem, or UI dependencies.
 - **Generated npm package (`plyresults`):** Compiled from the exact same Rust core to WebAssembly (`wasm32-unknown-unknown`) with strict TypeScript declarations, zero npm runtime dependencies, and dual Node/server (`plyresults`) + browser/edge (`plyresults/web`) ESM entrypoints.
 
-> **0.1.0 release:** Native Rust publication is independently qualified and tag-gated. The npm WASM package has a separate manual registry-publication stage; verify availability before installing it.
+> **0.1.0 released:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) and [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0) are published and checksum-verified. The 0.2.0 room API and performance changes below are still development candidates.
 
 ## Capabilities & Scope
 
@@ -76,7 +76,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-The following API is available from a locally built package. Check npm registry availability before using `npm install plyresults@0.1.0`.
+The released 0.1.0 XLSX API is available with `npm install plyresults@0.1.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
