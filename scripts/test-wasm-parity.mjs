@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -234,3 +235,15 @@ for(const name of ['individual','team','ambiguous']) {
  canonicalChecks++;
 }
 console.log(`PASS: ${canonicalChecks} canonical native == Node WASM == Web WASM parity cases.`);
+
+// Byte views and genuine ArrayBuffers from another realm; reject forged brands.
+{
+ const b=readFileSync(path.join(fixturesDir,'team-standings-annotated.xlsx'));
+ const foreign=vm.runInNewContext('Uint8Array.from(bytes)',{bytes:b});
+ const expected=nodeApi.parseTournamentXlsx(b);
+ for(const api of [nodeApi,webApi]){
+  for(const input of [foreign,foreign.buffer,new DataView(b.buffer,b.byteOffset,b.byteLength)]) assert.deepStrictEqual(api.parseTournamentXlsx(input),expected);
+  for(const fake of [{[Symbol.toStringTag]:'ArrayBuffer'},Object.create(ArrayBuffer.prototype),{},null,1]) assert.throws(()=>api.parseTournamentXlsx(fake),e=>e.code==='invalid_input'&&e.detail==='invalid_bytes_input');
+ }
+ console.log('PASS: cross-realm binary buffers/views and forged brands');
+}

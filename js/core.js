@@ -46,21 +46,28 @@ function decodeError(err) {
   return new PlyResultsError('invalid_input', raw, null);
 }
 
+const arrayBufferByteLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
 function toUint8Array(input) {
-  if (input instanceof Uint8Array) {
+  if (input instanceof Uint8Array && ArrayBuffer.isView(input)) {
     return input;
   }
-  if (input instanceof ArrayBuffer) {
+  try {
+    if (ArrayBuffer.isView(input)) {
+      return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    }
+    // The intrinsic brand check accepts genuine buffers from another realm and
+    // rejects a forged prototype or Symbol.toStringTag. Unlike instanceof, it
+    // has no dependency on the caller's realm. SharedArrayBuffer itself remains
+    // outside the BinaryInput contract; its supported views are unchanged.
+    arrayBufferByteLength.call(input);
     return new Uint8Array(input);
+  } catch {
+    throw new PlyResultsError(
+      'invalid_input',
+      'expected Uint8Array, ArrayBuffer, or ArrayBufferView',
+      'invalid_bytes_input',
+    );
   }
-  if (ArrayBuffer.isView(input)) {
-    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-  }
-  throw new PlyResultsError(
-    'invalid_input',
-    'expected Uint8Array, ArrayBuffer, or ArrayBufferView',
-    'invalid_bytes_input',
-  );
 }
 
 function serializeLimits(limits) {

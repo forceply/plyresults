@@ -24,7 +24,19 @@ try{for(const engine of ['chromium','firefox','webkit']){
  const browser=await pw[engine].launch({headless:true});try{
   const context=await browser.newContext();await context.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
   const page=await context.newPage();await page.goto(base);
-  const actual=await page.evaluate(async specimens=>{const api=await import('/pkg/web.js');await api.init();const outputs=[];for(const s of specimens){const bytes=new Uint8Array(await (await fetch('/'+s.file)).arrayBuffer());try{outputs.push({ok:true,value:s.room?api.parseExperimentalChessComRoom(bytes):api.parseTournamentXlsx(bytes,s.kind)})}catch(e){outputs.push({ok:false,error:e.toJSON()})}}return {outputs,support:api.providerSupport()};},specimens);
-  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
+  const actual=await page.evaluate(async specimens=>{
+    const api=await import('/pkg/web.js');await api.init();const outputs=[];
+    const frame=document.createElement('iframe');document.body.append(frame);const foreignWindow=frame.contentWindow;
+    for(const s of specimens){
+      const bytes=new Uint8Array(await (await fetch('/'+s.file)).arrayBuffer());const foreign=foreignWindow.Uint8Array.from(bytes);
+      const call=(input)=>{try{return {ok:true,value:s.room?api.parseExperimentalChessComRoom(input):api.parseTournamentXlsx(input,s.kind)}}catch(e){return {ok:false,error:e.toJSON()}}};
+      const normal=call(bytes),fromBuffer=call(foreign.buffer),fromView=call(foreign);
+      if(JSON.stringify(normal)!==JSON.stringify(fromBuffer)||JSON.stringify(normal)!==JSON.stringify(fromView))throw new Error('foreign realm parity');
+      outputs.push(normal);
+    }
+    let spoofRejected=false;try{api.parseTournamentXlsx({[Symbol.toStringTag]:'ArrayBuffer'})}catch(e){spoofRejected=e.detail==='invalid_bytes_input'}
+    return {outputs,support:api.providerSupport(),spoofRejected};
+  },specimens);
+  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());assert.equal(actual.spoofRejected,true);console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
  }finally{await browser.close();}
 }}finally{await new Promise(resolve=>server.close(resolve));}

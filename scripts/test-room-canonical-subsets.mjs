@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';import {writeFileSync,mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join,resolve,dirname} from 'node:path';import {fileURLToPath} from 'node:url';import {execFileSync} from 'node:child_process';
+import * as api from '../pkg/node.js';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');const target=process.env.CARGO_TARGET_DIR?resolve(root,process.env.CARGO_TARGET_DIR):join(root,'target');const bin=join(target,'debug','examples',process.platform==='win32'?'native_oracle_cli.exe':'native_oracle_cli');const temp=mkdtempSync(join(tmpdir(),'plyresults-canon-case.'));let seed=0x8af5202;const rng=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+const run=(f,ctx)=>JSON.parse(execFileSync(bin,['canonical_room',f,JSON.stringify(ctx)],{encoding:'utf8'}));const capture=fn=>{try{return{ok:true,value:fn()}}catch(e){return{ok:false,error:e.toJSON()}}};let valid=0,errors=0,matched=0;
+try {
+for(let i=0;i<160;i++){
+ const team=i%2===0;const n=4+2*rng(10);const players=Array.from({length:n},(_,j)=>({username:'user-'+j,name:'Name '+(j%3),...(rng(4)?{rating:rng(2)?0:1300+rng(900)}:{}),...(rng(3)?{fideId:String(100+j)}:{}),...(team?{team:j%2?'Second':'First'}:{})}));
+ const rounds=Array.from({length:1+rng(5)},(_,r)=>({id:`r-${r}`,name:r%2?'Final A':'Round '+(r+1),...(rng(2)?{roundNumber:r+1}:{}),finished:!!rng(2)}));const games=[];
+ for(let r=0;r<rounds.length;r++)for(let j=0;j<n/2;j++) {const a=players[2*j],b=players[2*j+1]; const result=['1-0','0-1','1/2-1/2','*','unknown','1f-0f'][rng(6)];let g={id:`g-${r}-${j}`,roundId:rounds[r].id,white:{username:a.username},black:{username:b.username},...(rng(3)?{board:j+1}:{}),...(team?{table:1,whiteTeam:'First',blackTeam:'Second'}:{}),result};if(!rng(7)){g.black={};g.status='bye';g.result='';}if(!rng(11))g.roundId='unknown-round';games.push(g);}
+ const room={name:'Synthetic',eventType:team?'team-swiss':'swiss',complete:!!rng(2),players,rounds,games,...(team?{scoring:rng(2)?'3-1-0':'invalid',expectedBoards:n/2}:{})}; if(i%17===0)games.push({...games[0],result:'different'});const raw=Buffer.from(JSON.stringify(room));const file=join(temp,'case.json');writeFileSync(file,raw);
+ const fullCtx={include_observations:true};const full=run(file,fullCtx);assert.deepEqual(capture(()=>api.parseExperimentalChessComRoom(raw,fullCtx)),full);matched++;
+ for(const views of [['standings'],['pairings'],['schedule','starting_list'],[],['standings','pairings']]){const ctx={requested_views:views};const subset=run(file,ctx);assert.deepEqual(capture(()=>api.parseExperimentalChessComRoom(raw,ctx)),subset);matched++;if(full.ok){assert(subset.ok);const names=new Set(views.map(v=>v==='starting_list'?'starting_list':v));assert.deepEqual(subset.value.views,full.value.views.filter(v=>names.has(v.view.kind)));assert.deepEqual(subset.value.warnings,full.value.warnings);assert.deepEqual(subset.value.derivation,full.value.derivation);assert.equal(subset.value.observed_games,null);}else assert.deepEqual(subset,full);}
+ if(full.ok)valid++;else errors++;
+}
+console.log(JSON.stringify({seed:'0x8af5202',rooms:160,valid,errors,native_wasm_exact_cases:matched,subset_equality_and_diagnostics:true,private_data:false}));
+} finally {rmSync(temp,{recursive:true,force:true});}

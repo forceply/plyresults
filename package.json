@@ -36,7 +36,7 @@
   "sideEffects": false,
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
-    "test": "node scripts/test-wasm-parity.mjs"
+    "test": "node scripts/test-wasm-parity.mjs && node scripts/test-room-canonical-subsets.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -50,6 +50,8 @@
     "docs/PROVENANCE_AND_COMPARISONS.md",
     "pkg/",
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
-    "docs/adr/005-canonical-tournament-facts.md"
+    "docs/adr/005-canonical-tournament-facts.md",
+    "docs/qualification/canonical-020/README.md",
+    "docs/qualification/plyresults-020/RELEASE-SCOPE.md"
   ]
 }

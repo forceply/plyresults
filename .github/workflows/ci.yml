@@ -35,7 +35,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.88.0
       - run: cargo test --locked --all-features
   wasm-and-spec:
-    runs-on: ubuntu-latest
+    # Playwright pinned browser binaries are qualified on Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:

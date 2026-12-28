@@ -21,6 +21,8 @@ include = [
     "docs/COVERAGE_MATRIX.md",
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
     "docs/adr/*.md",
+    "docs/qualification/canonical-020/README.md",
+    "docs/qualification/plyresults-020/RELEASE-SCOPE.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
 ]
 

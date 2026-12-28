@@ -26,7 +26,13 @@ mod bench {
         PEAK.fetch_max(now, Relaxed);
     }
     fn remove(size: usize) {
-        let _ = LIVE.fetch_update(Relaxed, Relaxed, |v| Some(v.saturating_sub(size)));
+        let mut old = LIVE.load(Relaxed);
+        loop {
+            match LIVE.compare_exchange_weak(old, old.saturating_sub(size), Relaxed, Relaxed) {
+                Ok(_) => break,
+                Err(current) => old = current,
+            }
+        }
     }
     // SAFETY: forwarded layout/pointer and allocator semantics unchanged, counters only.
     unsafe impl GlobalAlloc for Meter {
