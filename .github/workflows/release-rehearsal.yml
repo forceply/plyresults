@@ -34,6 +34,7 @@ jobs:
       - run: cargo test --locked --all-features
       - run: npm run build:wasm
       - run: npm test
+      - run: node scripts/qualify-comparators.mjs
       - name: Pack non-publishing crate and npm archives with SHA-256 receipts
         run: |
           set -euo pipefail
@@ -41,7 +42,7 @@ jobs:
           cargo package --locked --no-verify
           cp target/package/plyresults-*.crate rehearsal-out/
           npm pack --ignore-scripts --pack-destination rehearsal-out
-          sha256sum rehearsal-out/plyresults-*.crate rehearsal-out/plyresults-*.tgz
+          sha256sum rehearsal-out/plyresults-*.crate rehearsal-out/plyresults-*.tgz pkg/plyresults_bg.wasm | tee rehearsal-out/SHA256SUMS.txt
       - name: Verify clean external Rust consumer from unpacked .crate
         run: |
           set -euo pipefail
@@ -71,5 +72,14 @@ jobs:
           TS
           ./node_modules/.bin/tsc --noEmit
           FIX_PATH="$FIX" node --experimental-strip-types check.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plyresults-0.1.0-rehearsal-evidence
+          path: |
+            rehearsal-out/plyresults-*.crate
+            rehearsal-out/plyresults-*.tgz
+            rehearsal-out/SHA256SUMS.txt
+            target/qualification/qualification-report.json
+          if-no-files-found: error
       - name: Cleanup local rehearsal directory
         run: rm -rf rehearsal-out /tmp/rehearsal-rust /tmp/rehearsal-npm

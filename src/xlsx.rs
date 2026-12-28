@@ -849,6 +849,7 @@ fn parse_first_sheet_rid(
     let mut depth = 0usize;
     let mut events = 0usize;
     let mut first_rid = None;
+    let mut saw_root = false;
 
     loop {
         let ev = next_xml_event(&mut reader, &mut events, limits)?;
@@ -863,21 +864,51 @@ fn parse_first_sheet_rid(
             Event::Start(e) => {
                 depth += 1;
                 check_depth(depth, limits)?;
-                if first_rid.is_none() && local_name(e.name().as_ref()) == "sheet" {
+                let qname = e.name();
+                let name = local_name(qname.as_ref());
+                if depth == 1 {
+                    if name != "workbook" {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("unexpected workbook root element '{name}'"),
+                            "invalid_workbook_root",
+                        ));
+                    }
+                    saw_root = true;
+                } else if first_rid.is_none() && name == "sheet" {
                     first_rid = extract_sheet_rid(&e)?;
                 }
             }
             Event::Empty(e) => {
                 check_depth(depth + 1, limits)?;
-                if first_rid.is_none() && local_name(e.name().as_ref()) == "sheet" {
+                let qname = e.name();
+                let name = local_name(qname.as_ref());
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "workbook root must not be empty",
+                        "invalid_workbook_root",
+                    ));
+                }
+                if first_rid.is_none() && name == "sheet" {
                     first_rid = extract_sheet_rid(&e)?;
                 }
             }
             Event::End(_) => {
-                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "unmatched closing tag in workbook.xml",
+                        "malformed_xml_nesting",
+                    ));
+                }
+                depth -= 1;
             }
             _ => {}
         }
+    }
+    if !saw_root || depth != 0 {
+        return Err(PlyResultsError::invalid_xml(
+            "truncated or unclosed XML in workbook.xml",
+            "truncated_xml",
+        ));
     }
     Ok(first_rid)
 }
@@ -907,6 +938,7 @@ fn parse_workbook_rels(
     let mut depth = 0usize;
     let mut events = 0usize;
     let mut out = HashMap::new();
+    let mut saw_root = false;
 
     loop {
         let ev = next_xml_event(&mut reader, &mut events, limits)?;
@@ -921,21 +953,51 @@ fn parse_workbook_rels(
             Event::Start(e) => {
                 depth += 1;
                 check_depth(depth, limits)?;
-                if local_name(e.name().as_ref()) == "Relationship" {
+                let qname = e.name();
+                let name = local_name(qname.as_ref());
+                if depth == 1 {
+                    if name != "Relationships" {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("unexpected relationships root element '{name}'"),
+                            "invalid_rels_root",
+                        ));
+                    }
+                    saw_root = true;
+                } else if name == "Relationship" {
                     collect_rel(&e, &mut out)?;
                 }
             }
             Event::Empty(e) => {
                 check_depth(depth + 1, limits)?;
-                if local_name(e.name().as_ref()) == "Relationship" {
+                let qname = e.name();
+                let name = local_name(qname.as_ref());
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "relationships root must not be empty",
+                        "invalid_rels_root",
+                    ));
+                }
+                if name == "Relationship" {
                     collect_rel(&e, &mut out)?;
                 }
             }
             Event::End(_) => {
-                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "unmatched closing tag in workbook.xml.rels",
+                        "malformed_xml_nesting",
+                    ));
+                }
+                depth -= 1;
             }
             _ => {}
         }
+    }
+    if !saw_root || depth != 0 {
+        return Err(PlyResultsError::invalid_xml(
+            "truncated or unclosed XML in workbook.xml.rels",
+            "truncated_xml",
+        ));
     }
     Ok(out)
 }
@@ -969,6 +1031,12 @@ fn collect_rel(
     }
 
     if let (Some(id), Some(target)) = (id, target) {
+        if out.contains_key(&id) {
+            return Err(PlyResultsError::invalid_xml(
+                format!("duplicate relationship Id '{id}' in workbook.xml.rels"),
+                "duplicate_relationship_id",
+            ));
+        }
         out.insert(
             id,
             RelTarget {
@@ -1033,7 +1101,6 @@ fn local_name(raw: &str) -> &str {
 }
 
 /// Unescape XML predefined entities, numeric character references, and legacy `&nbsp;`.
-/// Rejects unknown named entities and invalid Unicode scalar references.
 pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
     if !raw.contains('&') {
         return Ok(raw.to_string());
@@ -1098,7 +1165,7 @@ pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
     Ok(out)
 }
 
-/// Parse OOXML `xl/sharedStrings.xml` with strict progressive limits.
+/// Parse OOXML `xl/sharedStrings.xml` with strict progressive limits and structural completeness.
 pub(crate) fn parse_shared_strings_xml(
     xml: &str,
     limits: &ParseLimits,
@@ -1108,6 +1175,7 @@ pub(crate) fn parse_shared_strings_xml(
     let mut events = 0usize;
     let mut shared = Vec::new();
     let mut total_bytes = 0usize;
+    let mut saw_root = false;
 
     let mut in_si = false;
     let mut in_t = false;
@@ -1129,7 +1197,15 @@ pub(crate) fn parse_shared_strings_xml(
                 check_depth(depth, limits)?;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
-                if name == "si" && !in_si {
+                if depth == 1 {
+                    if name != "sst" {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("unexpected sharedStrings root element '{name}'"),
+                            "invalid_shared_strings_root",
+                        ));
+                    }
+                    saw_root = true;
+                } else if name == "si" && !in_si {
                     if shared.len() >= limits.max_shared_strings {
                         return Err(PlyResultsError::resource_limit(
                             format!(
@@ -1151,6 +1227,12 @@ pub(crate) fn parse_shared_strings_xml(
                 check_depth(depth + 1, limits)?;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "sharedStrings root must not be empty",
+                        "invalid_shared_strings_root",
+                    ));
+                }
                 if name == "si" && !in_si {
                     if shared.len() >= limits.max_shared_strings {
                         return Err(PlyResultsError::resource_limit(
@@ -1186,7 +1268,13 @@ pub(crate) fn parse_shared_strings_xml(
                 }
             }
             Event::End(e) => {
-                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "unmatched closing tag in sharedStrings.xml",
+                        "malformed_xml_nesting",
+                    ));
+                }
+                depth -= 1;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
                 if name == "si" && in_si {
@@ -1204,6 +1292,13 @@ pub(crate) fn parse_shared_strings_xml(
         }
     }
 
+    if !saw_root || depth != 0 || in_si {
+        return Err(PlyResultsError::invalid_xml(
+            "truncated or unclosed XML in sharedStrings.xml",
+            "truncated_xml",
+        ));
+    }
+
     Ok(shared)
 }
 
@@ -1217,7 +1312,8 @@ enum CellType {
     Error,
 }
 
-/// Parse OOXML worksheet XML (`sheet1.xml`) with strict progressive limits.
+/// Parse OOXML worksheet XML (`sheet1.xml`) with strict progressive limits and
+/// structural completeness validation (never returns partial rows on truncated/malformed XML).
 pub(crate) fn parse_worksheet_xml(
     xml: &str,
     shared: &[String],
@@ -1226,12 +1322,17 @@ pub(crate) fn parse_worksheet_xml(
     let mut reader = new_strict_xml_reader(xml);
     let mut depth = 0usize;
     let mut events = 0usize;
+    let mut saw_root = false;
+    let mut saw_sheet_data = false;
 
     let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut seen_row_nums: HashSet<u32> = HashSet::new();
     let mut total_cell_bytes = 0usize;
 
     let mut in_row = false;
+    let mut current_row_num: Option<u32> = None;
     let mut current_row: Vec<String> = Vec::new();
+    let mut seen_cols_in_row: HashSet<usize> = HashSet::new();
 
     let mut in_cell = false;
     let mut cell_col: Option<usize> = None;
@@ -1258,19 +1359,54 @@ pub(crate) fn parse_worksheet_xml(
                 check_depth(depth, limits)?;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
-                if name == "row" && !in_row {
+                if depth == 1 {
+                    if name != "worksheet" {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("unexpected worksheet root element '{name}'"),
+                            "invalid_worksheet_root",
+                        ));
+                    }
+                    saw_root = true;
+                } else if name == "sheetData" && depth == 2 {
+                    saw_sheet_data = true;
+                } else if name == "row" && !in_row {
                     if rows.len() >= limits.max_rows {
                         return Err(PlyResultsError::resource_limit(
                             format!("worksheet row count exceeded max_rows {}", limits.max_rows),
                             "row_limit",
                         ));
                     }
+                    let row_num = parse_row_attr_r(&e, limits.max_rows)?;
+                    if let Some(rn) = row_num
+                        && !seen_row_nums.insert(rn)
+                    {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("duplicate worksheet row index {rn}"),
+                            "duplicate_row",
+                        ));
+                    }
                     in_row = true;
+                    current_row_num = row_num;
                     current_row.clear();
+                    seen_cols_in_row.clear();
                 } else if in_row && !in_cell && name == "c" {
-                    let (col, ctype) = parse_cell_attrs(&e, limits)?;
+                    let (ref_coord, ctype) = parse_cell_attrs(&e, limits)?;
+                    if let Some((col, row_ref)) = ref_coord {
+                        if let Some(rn) = current_row_num
+                            && row_ref != rn
+                        {
+                            return Err(PlyResultsError::invalid_xml(
+                                format!(
+                                    "cell reference row {row_ref} disagrees with enclosing row r={rn}"
+                                ),
+                                "inconsistent_cell_ref",
+                            ));
+                        }
+                        cell_col = Some(col);
+                    } else {
+                        cell_col = None;
+                    }
                     in_cell = true;
-                    cell_col = col;
                     cell_type = ctype;
                     in_v = false;
                     in_is = false;
@@ -1293,6 +1429,12 @@ pub(crate) fn parse_worksheet_xml(
                 check_depth(depth + 1, limits)?;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "worksheet root must not be empty",
+                        "invalid_worksheet_root",
+                    ));
+                }
                 if name == "row" && !in_row {
                     if rows.len() >= limits.max_rows {
                         return Err(PlyResultsError::resource_limit(
@@ -1300,11 +1442,46 @@ pub(crate) fn parse_worksheet_xml(
                             "row_limit",
                         ));
                     }
+                    let row_num = parse_row_attr_r(&e, limits.max_rows)?;
+                    if let Some(rn) = row_num
+                        && !seen_row_nums.insert(rn)
+                    {
+                        return Err(PlyResultsError::invalid_xml(
+                            format!("duplicate worksheet row index {rn}"),
+                            "duplicate_row",
+                        ));
+                    }
                     rows.push(Vec::new());
                 } else if in_row && !in_cell && name == "c" {
-                    let (col, _ctype) = parse_cell_attrs(&e, limits)?;
-                    let idx = col.unwrap_or(current_row.len());
-                    place_cell(&mut current_row, idx, String::new(), limits)?;
+                    let (ref_coord, _ctype) = parse_cell_attrs(&e, limits)?;
+                    if let Some((col, row_ref)) = ref_coord {
+                        if let Some(rn) = current_row_num
+                            && row_ref != rn
+                        {
+                            return Err(PlyResultsError::invalid_xml(
+                                format!(
+                                    "cell reference row {row_ref} disagrees with enclosing row r={rn}"
+                                ),
+                                "inconsistent_cell_ref",
+                            ));
+                        }
+                        place_cell(
+                            &mut current_row,
+                            &mut seen_cols_in_row,
+                            col,
+                            String::new(),
+                            limits,
+                        )?;
+                    } else {
+                        let idx = current_row.len();
+                        place_cell(
+                            &mut current_row,
+                            &mut seen_cols_in_row,
+                            idx,
+                            String::new(),
+                            limits,
+                        )?;
+                    }
                 }
             }
             Event::Text(e) => {
@@ -1344,11 +1521,24 @@ pub(crate) fn parse_worksheet_xml(
                 }
             }
             Event::End(e) => {
-                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Err(PlyResultsError::invalid_xml(
+                        "unmatched closing tag in worksheet XML",
+                        "malformed_xml_nesting",
+                    ));
+                }
+                depth -= 1;
                 let qname = e.name();
                 let name = local_name(qname.as_ref());
                 if name == "row" && in_row {
+                    if in_cell {
+                        return Err(PlyResultsError::invalid_xml(
+                            "row closed before cell element completed",
+                            "malformed_xml_nesting",
+                        ));
+                    }
                     in_row = false;
+                    current_row_num = None;
                     rows.push(std::mem::take(&mut current_row));
                 } else if name == "c" && in_cell {
                     let resolved = resolve_cell_value(&cell_buf, cell_type, shared)?;
@@ -1382,9 +1572,16 @@ pub(crate) fn parse_worksheet_xml(
                     total_cell_bytes = next_total;
 
                     let idx = cell_col.unwrap_or(current_row.len());
-                    place_cell(&mut current_row, idx, trimmed, limits)?;
+                    place_cell(
+                        &mut current_row,
+                        &mut seen_cols_in_row,
+                        idx,
+                        trimmed,
+                        limits,
+                    )?;
 
                     in_cell = false;
+                    cell_col = None;
                     in_v = false;
                     in_is = false;
                     in_is_t = false;
@@ -1410,7 +1607,46 @@ pub(crate) fn parse_worksheet_xml(
         }
     }
 
+    if !saw_root || !saw_sheet_data || depth != 0 || in_row || in_cell {
+        return Err(PlyResultsError::invalid_xml(
+            "truncated or structurally incomplete worksheet XML",
+            "truncated_xml",
+        ));
+    }
+
     Ok(rows)
+}
+
+fn parse_row_attr_r(e: &BytesStart<'_>, max_rows: usize) -> Result<Option<u32>, PlyResultsError> {
+    for attr in e.attributes() {
+        let attr = attr.map_err(|err| {
+            PlyResultsError::invalid_xml(format!("malformed row attribute: {err}"), "malformed_xml")
+        })?;
+        if local_name(attr.key.as_ref()) == "r" {
+            let val: &str = attr.value.as_ref();
+            let trimmed = val.trim();
+            let rn = trimmed.parse::<u32>().map_err(|_| {
+                PlyResultsError::invalid_xml(
+                    format!("invalid row reference '{trimmed}'"),
+                    "invalid_row_ref",
+                )
+            })?;
+            if rn == 0 {
+                return Err(PlyResultsError::invalid_xml(
+                    "worksheet row reference must be >= 1",
+                    "invalid_row_ref",
+                ));
+            }
+            if (rn as usize) > max_rows.saturating_mul(4).max(100_000) {
+                return Err(PlyResultsError::resource_limit(
+                    format!("row reference {rn} is outside bounded worksheet range"),
+                    "row_limit",
+                ));
+            }
+            return Ok(Some(rn));
+        }
+    }
+    Ok(None)
 }
 
 fn append_bounded_text(
@@ -1452,8 +1688,8 @@ fn append_bounded_text(
 fn parse_cell_attrs(
     e: &BytesStart<'_>,
     limits: &ParseLimits,
-) -> Result<(Option<usize>, CellType), PlyResultsError> {
-    let mut col = None;
+) -> Result<(Option<(usize, u32)>, CellType), PlyResultsError> {
+    let mut coord = None;
     let mut ctype = CellType::Default;
     for attr in e.attributes() {
         let attr = attr.map_err(|err| {
@@ -1466,7 +1702,7 @@ fn parse_cell_attrs(
         let val: &str = attr.value.as_ref();
         match key {
             "r" => {
-                col = Some(parse_cell_col_index(val, limits.max_columns)?);
+                coord = Some(parse_cell_ref(val, limits.max_columns)?);
             }
             "t" => {
                 ctype = match val.trim().to_ascii_lowercase().as_str() {
@@ -1481,7 +1717,7 @@ fn parse_cell_attrs(
             _ => {}
         }
     }
-    Ok((col, ctype))
+    Ok((coord, ctype))
 }
 
 fn resolve_cell_value(
@@ -1522,34 +1758,7 @@ fn resolve_cell_value(
     }
 }
 
-fn place_cell(
-    row: &mut Vec<String>,
-    col_idx: usize,
-    value: String,
-    limits: &ParseLimits,
-) -> Result<(), PlyResultsError> {
-    if col_idx >= limits.max_columns {
-        return Err(PlyResultsError::resource_limit(
-            format!(
-                "column index {} exceeded max_columns {}",
-                col_idx, limits.max_columns
-            ),
-            "column_limit",
-        ));
-    }
-    if row.len() <= col_idx {
-        row.resize(col_idx + 1, String::new());
-    }
-    row[col_idx] = value;
-    Ok(())
-}
-
-/// Parse an Excel cell reference (`A1` -> `0`, `AA9` -> `26`), checking column limits
-/// progressively before any sparse row allocation.
-pub(crate) fn parse_cell_col_index(
-    reference: &str,
-    max_columns: usize,
-) -> Result<usize, PlyResultsError> {
+fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), PlyResultsError> {
     let trimmed = reference.trim();
     if trimmed.is_empty() {
         return Err(PlyResultsError::invalid_xml(
@@ -1559,9 +1768,9 @@ pub(crate) fn parse_cell_col_index(
     }
     let mut value = 0usize;
     let mut letters = 0usize;
-    let mut digits = 0usize;
+    let mut digits = String::new();
     for ch in trimmed.chars() {
-        if ch.is_ascii_alphabetic() && digits == 0 {
+        if ch.is_ascii_alphabetic() && digits.is_empty() {
             letters += 1;
             let digit = (ch.to_ascii_uppercase() as usize) - ('A' as usize) + 1;
             value = value
@@ -1576,14 +1785,13 @@ pub(crate) fn parse_cell_col_index(
             if value > max_columns {
                 return Err(PlyResultsError::resource_limit(
                     format!(
-                        "cell reference '{trimmed}' column {} exceeds max_columns {max_columns}",
-                        value
+                        "cell reference '{trimmed}' column {value} exceeds max_columns {max_columns}"
                     ),
                     "column_limit",
                 ));
             }
         } else if ch.is_ascii_digit() && letters > 0 {
-            digits += 1;
+            digits.push(ch);
         } else {
             return Err(PlyResultsError::invalid_xml(
                 format!("malformed cell reference '{trimmed}'"),
@@ -1591,11 +1799,52 @@ pub(crate) fn parse_cell_col_index(
             ));
         }
     }
-    if letters == 0 || digits == 0 {
+    if letters == 0 || digits.is_empty() {
         return Err(PlyResultsError::invalid_xml(
             format!("malformed cell reference '{trimmed}'"),
             "invalid_cell_ref",
         ));
     }
-    Ok(value - 1)
+    let row_num = digits.parse::<u32>().map_err(|_| {
+        PlyResultsError::invalid_xml(
+            format!("cell reference '{trimmed}' row number overflow"),
+            "invalid_cell_ref",
+        )
+    })?;
+    if row_num == 0 {
+        return Err(PlyResultsError::invalid_xml(
+            format!("cell reference '{trimmed}' row must be >= 1"),
+            "invalid_cell_ref",
+        ));
+    }
+    Ok((value - 1, row_num))
+}
+
+fn place_cell(
+    row: &mut Vec<String>,
+    seen_cols: &mut HashSet<usize>,
+    col_idx: usize,
+    value: String,
+    limits: &ParseLimits,
+) -> Result<(), PlyResultsError> {
+    if col_idx >= limits.max_columns {
+        return Err(PlyResultsError::resource_limit(
+            format!(
+                "column index {} exceeded max_columns {}",
+                col_idx, limits.max_columns
+            ),
+            "column_limit",
+        ));
+    }
+    if !seen_cols.insert(col_idx) {
+        return Err(PlyResultsError::invalid_xml(
+            format!("duplicate cell coordinate at column index {col_idx}"),
+            "duplicate_cell",
+        ));
+    }
+    if row.len() <= col_idx {
+        row.resize(col_idx + 1, String::new());
+    }
+    row[col_idx] = value;
+    Ok(())
 }

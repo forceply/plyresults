@@ -861,3 +861,164 @@ fn provider_url_validation_and_export_classification() {
     assert_eq!(clean_team_name("Uzbekistan *)"), "Uzbekistan");
     assert_eq!(clean_team_name("Korea (South)"), "Korea (South)");
 }
+
+#[test]
+fn regression_truncated_worksheet_row_is_rejected_not_partial() {
+    let wb = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let rels = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="{NS_PKG}"><Relationship Id="rId1" Type="{NS_REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
+    );
+    let truncated_sheet = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Alice</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Bob</t></is></c>"#
+    );
+    let zip = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", truncated_sheet.as_bytes()),
+    ]);
+    let err = read_xlsx_sheet(&zip).unwrap_err();
+    assert_eq!(err.code, ErrorCode::InvalidXml);
+    assert_eq!(err.detail.as_deref(), Some("truncated_xml"));
+}
+
+#[test]
+fn regression_duplicate_cell_row_and_inconsistent_coords_rejected() {
+    let wb = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let rels = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="{NS_PKG}"><Relationship Id="rId1" Type="{NS_REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#
+    );
+
+    let dup_cell = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="2"><c r="B2"><v>1</v></c><c r="B2"><v>2</v></c></row></sheetData></worksheet>"#
+    );
+    let z1 = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", dup_cell.as_bytes()),
+    ]);
+    let e1 = read_xlsx_sheet(&z1).unwrap_err();
+    assert_eq!(e1.code, ErrorCode::InvalidXml);
+    assert_eq!(e1.detail.as_deref(), Some("duplicate_cell"));
+
+    let dup_row = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="1"><c r="A1"><v>2</v></c></row></sheetData></worksheet>"#
+    );
+    let z2 = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", dup_row.as_bytes()),
+    ]);
+    let e2 = read_xlsx_sheet(&z2).unwrap_err();
+    assert_eq!(e2.code, ErrorCode::InvalidXml);
+    assert_eq!(e2.detail.as_deref(), Some("duplicate_row"));
+
+    let mismatch = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><worksheet xmlns="{NS_MAIN}"><sheetData><row r="2"><c r="A99"><v>1</v></c></row></sheetData></worksheet>"#
+    );
+    let z3 = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", mismatch.as_bytes()),
+    ]);
+    let e3 = read_xlsx_sheet(&z3).unwrap_err();
+    assert_eq!(e3.code, ErrorCode::InvalidXml);
+    assert_eq!(e3.detail.as_deref(), Some("inconsistent_cell_ref"));
+}
+
+#[test]
+fn regression_truncated_shared_strings_and_duplicate_rels_rejected() {
+    let wb = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+    );
+    let dup_rels = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="{NS_PKG}"><Relationship Id="rId1" Type="{NS_REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId1" Type="{NS_REL}/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#
+    );
+    let sheet = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><worksheet xmlns="{NS_MAIN}"><sheetData/></worksheet>"#
+    );
+    let z_rels = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", dup_rels.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ]);
+    let e_rels = read_xlsx_sheet(&z_rels).unwrap_err();
+    assert_eq!(e_rels.code, ErrorCode::InvalidXml);
+    assert_eq!(e_rels.detail.as_deref(), Some("duplicate_relationship_id"));
+
+    let rels = format!(
+        r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="{NS_PKG}"><Relationship Id="rId1" Type="{NS_REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="{NS_REL}/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#
+    );
+    let bad_sst =
+        format!(r#"<?xml version="1.0" encoding="utf-8"?><sst xmlns="{NS_MAIN}"><si><t>Unclosed"#);
+    let z_sst = build_zip(&[
+        RawZipEntry::deflated("xl/workbook.xml", wb.as_bytes()),
+        RawZipEntry::deflated("xl/_rels/workbook.xml.rels", rels.as_bytes()),
+        RawZipEntry::deflated("xl/sharedStrings.xml", bad_sst.as_bytes()),
+        RawZipEntry::deflated("xl/worksheets/sheet1.xml", sheet.as_bytes()),
+    ]);
+    let e_sst = read_xlsx_sheet(&z_sst).unwrap_err();
+    assert_eq!(e_sst.code, ErrorCode::InvalidXml);
+}
+
+#[test]
+fn regression_provider_url_strict_validation() {
+    let scheme = "https";
+    let base_domain = concat!("chess-results", ".com");
+    for bad in [
+        format!("{scheme}://{base_domain}/tnr123garbage.aspx"),
+        format!("{scheme}://{base_domain}/tnr123.html"),
+        format!("{scheme}://{base_domain}:99999/tnr123.aspx"),
+        format!("{scheme}://{base_domain}:abc/tnr123.aspx"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?art=wat"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?art=2&art=9"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?art=99"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?rd=0"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?lan=0"),
+    ] {
+        let err = parse_chess_results_url(&bad).unwrap_err();
+        assert_eq!(
+            err.code,
+            ErrorCode::InvalidInput,
+            "expected InvalidInput for {bad}"
+        );
+    }
+    let ok_ref = parse_chess_results_url(&format!(
+        "{scheme}://s1.{base_domain}:443/tnr1470206.aspx?art=2&ART=2&rd=1&lan=1"
+    ))
+    .unwrap();
+    assert_eq!(ok_ref.tnr, "1470206");
+    assert_eq!(ok_ref.art, 2);
+    assert_eq!(ok_ref.round, Some(1));
+}
+
+#[test]
+fn deterministic_property_and_fuzz_smoke() {
+    let base_domain = concat!("chess-results", ".com");
+    let mut seed: u64 = 0x5EED_F00D_1234_5678;
+    for case in 0..256u32 {
+        let len = (seed % 2048) as usize;
+        let mut buf = Vec::with_capacity(len + 4);
+        if case % 4 == 0 {
+            buf.extend_from_slice(b"PK\x03\x04");
+        }
+        for _ in 0..len {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            buf.push((seed & 0xFF) as u8);
+        }
+        let _ = read_xlsx_sheet(&buf);
+
+        let url_candidate = format!(
+            "https://{base_domain}/tnr{}?art={}&rd={}",
+            case,
+            if case % 7 == 0 { "wat" } else { "2" },
+            if case % 11 == 0 { "0" } else { "1" }
+        );
+        let _ = parse_chess_results_url(&url_candidate);
+    }
+}

@@ -1,0 +1,53 @@
+name: Release (tag-gated, manual confirmation)
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+permissions:
+  contents: read
+jobs:
+  verify-and-publish-gate:
+    runs-on: ubuntu-latest
+    environment: release-approval
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify release manifest state (must be explicitly enabled on tag)
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8")); if(x.packages.some(p=>Array.isArray(p.publish)&&p.publish.length===0)){console.error("Crate publish is still disabled");process.exit(1)}'
+          node -e 'if(require("./package.json").private!==false){console.error("npm private is still true");process.exit(1)}'
+      - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
+        run: |
+          set -euo pipefail
+          ARCHIVE="wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSLO "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/${ARCHIVE}"
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "${ARCHIVE}"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen" "$HOME/.local/bin/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf "${ARCHIVE}" "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl"
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --all-features
+      - run: npm run build:wasm
+      - run: npm test
+      - name: Publish Rust crate first (uncomment only after owner approval)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          echo "Release gate dry-check passed; set CARGO_REGISTRY_TOKEN and enable cargo publish after owner sign-off."
+          cargo package --locked
+      - name: Publish npm WASM package second (uncomment only after owner approval)
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          echo "npm pack dry-check passed; enable npm publish after crates.io checksum verification."
+          npm pack --ignore-scripts --dry-run --json

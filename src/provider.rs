@@ -45,12 +45,26 @@ pub fn is_allowed_chess_results_host(host: &str) -> bool {
     false
 }
 
+/// Supported Chess-results `art` view codes in 0.1.0.
+pub const SUPPORTED_ART_CODES: [u32; 6] = [0, 1, 2, 3, 9, 14];
+
 /// Parse and validate a Chess-results tournament URL into a canonical [`ChessResultsRef`].
 ///
-/// Rejects non-HTTPS/HTTP schemes, credentials in authority, non-allowlisted hosts,
-/// and missing or non-numeric `tnr` identifiers.
+/// Rejects:
+/// - Non-HTTP/HTTPS schemes or embedded credentials (`user:pass@host`)
+/// - Non-allowlisted hosts or malformed/non-numeric ports
+/// - Malformed tournament paths (such as `/tnr123garbage` or missing `.aspx` / trailing garbage)
+/// - Malformed recognized query parameters (`art=wat`, `rd=abc`, `lan=foo`)
+/// - Ambiguous duplicate view/round/language parameters (`art=2&art=9`)
+/// - Unsupported `art` codes (does not silently substitute another view)
 pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsError> {
     let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err(PlyResultsError::invalid_input(
+            "URL must not be empty",
+            "empty_url",
+        ));
+    }
     let rest = trimmed
         .strip_prefix("https://")
         .or_else(|| trimmed.strip_prefix("http://"))
@@ -71,13 +85,29 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
         }
     };
 
-    if authority.contains('@') {
+    if authority.is_empty() || authority.contains('@') || authority.contains('[') {
         return Err(PlyResultsError::invalid_input(
-            "URL must not contain embedded credentials",
-            "disallowed_url_credentials",
+            "URL authority contains credentials or disallowed host syntax",
+            "disallowed_url_authority",
         ));
     }
-    let host = authority.split(':').next().unwrap_or("");
+
+    let host = match authority.split_once(':') {
+        Some((h, port_str)) => {
+            if port_str.is_empty()
+                || !port_str.bytes().all(|b| b.is_ascii_digit())
+                || port_str.parse::<u16>().is_err()
+            {
+                return Err(PlyResultsError::invalid_input(
+                    format!("invalid port in URL authority '{authority}'"),
+                    "invalid_url_port",
+                ));
+            }
+            h
+        }
+        None => authority,
+    };
+
     if !is_allowed_chess_results_host(host) {
         return Err(PlyResultsError::invalid_input(
             format!("host '{host}' is not an allowlisted chess-results domain"),
@@ -91,57 +121,132 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
     };
 
     let lower_path = path.to_ascii_lowercase();
-    let tnr_pos = lower_path.find("/tnr").ok_or_else(|| {
+    let seg = lower_path.strip_prefix('/').unwrap_or(&lower_path);
+    let after_tnr = seg.strip_prefix("tnr").ok_or_else(|| {
         PlyResultsError::invalid_input(
-            "URL path does not contain a /tnr<digits> tournament identifier",
+            format!("URL path '{path}' must be /tnr<digits>.aspx"),
             "missing_tnr",
         )
     })?;
-    let after_tnr = &lower_path[tnr_pos + 4..];
-    let tnr: String = after_tnr.chars().take_while(char::is_ascii_digit).collect();
-    if tnr.is_empty() || tnr.len() > 12 {
+
+    let (digits_part, suffix) = match after_tnr.find('.') {
+        Some(dot) => (&after_tnr[..dot], &after_tnr[dot..]),
+        None => (after_tnr, ""),
+    };
+    if digits_part.is_empty()
+        || digits_part.len() > 12
+        || !digits_part.bytes().all(|b| b.is_ascii_digit())
+    {
         return Err(PlyResultsError::invalid_input(
-            "tournament identifier (tnr) must be 1 to 12 ASCII digits",
+            format!("malformed tournament identifier in path '{path}'"),
             "invalid_tnr",
         ));
     }
+    if !suffix.is_empty() && suffix != ".aspx" {
+        return Err(PlyResultsError::invalid_input(
+            format!("unexpected path suffix '{suffix}' in '{path}'"),
+            "invalid_tnr_path",
+        ));
+    }
 
-    let mut art = 0u32;
-    let mut round = None;
-    let mut language = 1u32;
+    let mut art: Option<u32> = None;
+    let mut round: Option<u32> = None;
+    let mut language: Option<u32> = None;
 
-    for pair in query.split('&') {
-        if pair.is_empty() {
-            continue;
-        }
-        let Some((k, v)) = pair.split_once('=') else {
-            continue;
-        };
-        match k.to_ascii_lowercase().as_str() {
-            "art" => {
-                if let Ok(parsed) = v.parse::<u32>() {
-                    art = parsed;
-                }
+    if !query.is_empty() {
+        for pair in query.split('&') {
+            if pair.is_empty() {
+                return Err(PlyResultsError::invalid_input(
+                    "empty query parameter segment in URL",
+                    "malformed_query_param",
+                ));
             }
-            "rd" => {
-                if let Ok(parsed) = v.parse::<u32>() {
+            let (k, v) = pair.split_once('=').ok_or_else(|| {
+                PlyResultsError::invalid_input(
+                    format!("malformed query parameter '{pair}'"),
+                    "malformed_query_param",
+                )
+            })?;
+            match k.to_ascii_lowercase().as_str() {
+                "art" => {
+                    let parsed = v.parse::<u32>().map_err(|_| {
+                        PlyResultsError::invalid_input(
+                            format!("malformed art parameter '{v}'"),
+                            "invalid_art_param",
+                        )
+                    })?;
+                    if !SUPPORTED_ART_CODES.contains(&parsed) {
+                        return Err(PlyResultsError::invalid_input(
+                            format!("unsupported art view code '{parsed}'"),
+                            "unsupported_art_code",
+                        ));
+                    }
+                    if let Some(prev) = art
+                        && prev != parsed
+                    {
+                        return Err(PlyResultsError::invalid_input(
+                            format!("ambiguous duplicate art parameters: {prev} and {parsed}"),
+                            "ambiguous_art_param",
+                        ));
+                    }
+                    art = Some(parsed);
+                }
+                "rd" => {
+                    let parsed = v.parse::<u32>().map_err(|_| {
+                        PlyResultsError::invalid_input(
+                            format!("malformed rd parameter '{v}'"),
+                            "invalid_round_param",
+                        )
+                    })?;
+                    if parsed == 0 {
+                        return Err(PlyResultsError::invalid_input(
+                            "round number (rd) must be >= 1",
+                            "invalid_round_param",
+                        ));
+                    }
+                    if let Some(prev) = round
+                        && prev != parsed
+                    {
+                        return Err(PlyResultsError::invalid_input(
+                            format!("ambiguous duplicate rd parameters: {prev} and {parsed}"),
+                            "ambiguous_round_param",
+                        ));
+                    }
                     round = Some(parsed);
                 }
-            }
-            "lan" => {
-                if let Ok(parsed) = v.parse::<u32>() {
-                    language = parsed;
+                "lan" => {
+                    let parsed = v.parse::<u32>().map_err(|_| {
+                        PlyResultsError::invalid_input(
+                            format!("malformed lan parameter '{v}'"),
+                            "invalid_language_param",
+                        )
+                    })?;
+                    if parsed == 0 {
+                        return Err(PlyResultsError::invalid_input(
+                            "language code (lan) must be >= 1",
+                            "invalid_language_param",
+                        ));
+                    }
+                    if let Some(prev) = language
+                        && prev != parsed
+                    {
+                        return Err(PlyResultsError::invalid_input(
+                            format!("ambiguous duplicate lan parameters: {prev} and {parsed}"),
+                            "ambiguous_language_param",
+                        ));
+                    }
+                    language = Some(parsed);
                 }
+                _ => {}
             }
-            _ => {}
         }
     }
 
     Ok(ChessResultsRef {
-        tnr,
-        art,
+        tnr: digits_part.to_string(),
+        art: art.unwrap_or(0),
         round,
-        language,
+        language: language.unwrap_or(1),
     })
 }
 
@@ -160,6 +265,24 @@ pub fn build_chess_results_export_url(
             "invalid_tnr",
         ));
     }
+    if !SUPPORTED_ART_CODES.contains(&reference.art) {
+        return Err(PlyResultsError::invalid_input(
+            format!("unsupported art view code '{}'", reference.art),
+            "unsupported_art_code",
+        ));
+    }
+    if reference.language == 0 {
+        return Err(PlyResultsError::invalid_input(
+            "language code (lan) must be >= 1",
+            "invalid_language_param",
+        ));
+    }
+    if reference.round == Some(0) {
+        return Err(PlyResultsError::invalid_input(
+            "round number (rd) must be >= 1",
+            "invalid_round_param",
+        ));
+    }
     let mut url = format!(
         "https://chess-results.com/tnr{}.aspx?lan={}&zeilen=0&turdet=NO&flag=NO&art={}",
         reference.tnr, reference.language, reference.art
@@ -172,10 +295,6 @@ pub fn build_chess_results_export_url(
 }
 
 /// Classify a Chess-results export HTTP response before decoding it as `.xlsx`.
-///
-/// Chess-results frequently returns HTTP `200 OK` with an HTML `"Record not found"`
-/// page or empty body when a tournament or view is not yet published. This helper
-/// surfaces that condition distinctly as [`crate::ErrorCode::NotPublished`].
 pub fn classify_export_response(content_type: &str, bytes: &[u8]) -> Result<(), PlyResultsError> {
     if bytes.is_empty() {
         return Err(PlyResultsError::not_published(
