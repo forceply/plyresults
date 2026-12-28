@@ -60,9 +60,12 @@ jobs:
           set -euo pipefail
           mkdir -p npm-release
           npm pack --ignore-scripts --pack-destination npm-release
-          expected="sha512-$(openssl dgst -sha512 -binary npm-release/plyresults-0.1.0.tgz | openssl base64 -A)"
+          archive="$(realpath npm-release/plyresults-0.1.0.tgz)"
+          # The tag's independently qualified rehearsal archive must match before publishing.
+          echo "54595910796ff9266e4a79fc8e1b37c343bc8d171a0f068e9eb615f7854c9425  $archive" | sha256sum -c -
+          expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
           if ! npm view plyresults@0.1.0 dist.integrity --json >/tmp/npm-integrity.json; then
-            npm publish npm-release/plyresults-0.1.0.tgz --access public --ignore-scripts
+            npm publish "$archive" --access public --ignore-scripts
           fi
           for attempt in $(seq 1 24); do
             if npm view plyresults@0.1.0 dist.integrity --json >/tmp/npm-integrity.json; then
