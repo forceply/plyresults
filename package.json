@@ -10,7 +10,7 @@
     "type": "git",
     "url": "https://github.com/forceply/plyresults"
   },
-  "homepage": "https://forceply.com",
+  "homepage": "https://forceply.com/libraries/plyresults",
   "main": "./pkg/node.js",
   "types": "./pkg/index.d.ts",
   "exports": {
