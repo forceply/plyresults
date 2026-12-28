@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -46,7 +46,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: cargo build --locked --release --target wasm32-unknown-unknown
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
+        run: |
+          set -euo pipefail
+          ARCHIVE="wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSLO "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/${ARCHIVE}"
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "${ARCHIVE}"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen" "$HOME/.local/bin/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf "${ARCHIVE}" "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl"
+      - run: npm run build:wasm
       - run: npm test
       - run: npx --yes @fission-ai/openspec@1.16.0 validate --all --strict --no-interactive

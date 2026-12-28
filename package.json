@@ -2,14 +2,41 @@
   "name": "plyresults",
   "version": "0.1.0",
   "private": true,
-  "description": "Planned generated WebAssembly/TypeScript bindings for PlyResults.",
+  "type": "module",
+  "description": "Typed, bounded WebAssembly/TypeScript parser for official Chess-results tournament spreadsheets.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/forceply/plyresults"
   },
+  "homepage": "https://forceply.com",
+  "main": "./pkg/node.js",
+  "types": "./pkg/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./pkg/index.d.ts",
+        "import": "./pkg/node.js",
+        "default": "./pkg/node.js"
+      },
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/web.js",
+      "default": "./pkg/web.js"
+    },
+    "./node": {
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/node.js"
+    },
+    "./web": {
+      "types": "./pkg/index.d.ts",
+      "import": "./pkg/web.js"
+    },
+    "./wasm": "./pkg/plyresults_bg.wasm"
+  },
+  "sideEffects": false,
   "scripts": {
-    "test": "node scripts/smoke-wasm.mjs"
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "test": "node scripts/test-wasm-parity.mjs"
   },
   "engines": {
     "node": ">=22"
