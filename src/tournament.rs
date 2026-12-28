@@ -10,10 +10,11 @@ use serde::{Deserialize, Serialize};
 pub const TOURNAMENT_SCHEMA_VERSION: u32 = 1;
 
 /// Source knowledge, distinct from explicit zero or empty text.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", content = "value", rename_all = "snake_case")]
 pub enum Fact<T> {
     /// No source assertion.
+    #[default]
     Missing,
     /// Source explicitly encodes uncertainty, or normalization is unsupported.
     Unknown,
@@ -21,6 +22,13 @@ pub enum Fact<T> {
     NotApplicable,
     /// Published or derived value, according to snapshot/record provenance.
     Value(T),
+}
+impl<T> Fact<T> {
+    /// Whether the source does not assert this field. On the JSON wire, omitted
+    /// scalar facts have exactly this meaning. Array positions remain explicit.
+    pub const fn is_missing(&self) -> bool {
+        matches!(self, Self::Missing)
+    }
 }
 impl<T> From<Option<T>> for Fact<T> {
     fn from(value: Option<T>) -> Self {
@@ -92,14 +100,19 @@ pub struct SourceEvidence {
     /// Provider namespace.
     pub provider: TournamentProvider,
     /// Source-scoped event ID; Chess-results tournament ID also scopes the section.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub event_id: Fact<String>,
     /// Optional explicitly identified section; never inferred from a title.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub section_id: Fact<String>,
     /// Explicit provider or caller revision identity.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub revision: Fact<String>,
     /// Observation time as supplied, distinct from event schedule time.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub observed_at: Fact<String>,
     /// Published update label, preserved as text.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub published_update: Fact<String>,
     /// How facts were obtained, not an assertion of finality.
     pub authority: Authority,
@@ -130,23 +143,34 @@ pub enum IdentityNamespace {
 /// The enclosing source event and section scope start-number claims.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Participant {
+    /// Published team affiliation label (not an identity merge).
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub team_name: Fact<String>,
     /// Player or team.
     pub kind: ParticipantKind,
     /// Published display label, never used alone as identity.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub name: Fact<String>,
     /// Provider-local identifier (e.g. start number). Kept as a string.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub provider_id: Fact<String>,
     /// Namespace of provider identifier, independent of another provider's IDs.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub id_namespace: Fact<IdentityNamespace>,
     /// Published FIDE ID claim; does not authorize automatic merge.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub fide_id: Fact<String>,
     /// Published title.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub title: Fact<String>,
     /// Published rating text; zero stays explicit; missing is not zero.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub rating: Fact<String>,
     /// Published federation.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub federation: Fact<String>,
     /// Published club or city.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub club_or_city: Fact<String>,
 }
 
@@ -154,30 +178,61 @@ pub struct Participant {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleTime {
     /// Full source timestamp, when supplied; distinct from local date/time.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub timestamp: Fact<String>,
     /// Scheduled end timestamp when explicitly supplied.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub end_timestamp: Fact<String>,
     /// Published date field or label.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub date: Fact<String>,
     /// Published local time or timestamp field.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub time: Fact<String>,
     /// Timezone only when explicitly established.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub timezone: Fact<String>,
 }
 
+/// Explicit source round state; absence does not imply completion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoundStatus {
+    /// Source marks round finished.
+    Finished,
+    /// Source marks round not finished, not necessarily started.
+    NotFinished,
+    /// Explicit scheduled round.
+    Scheduled,
+    /// Explicit live round.
+    Live,
+    /// Explicit cancelled round.
+    Cancelled,
+    /// Explicit postponed round.
+    Postponed,
+}
 /// Round metadata shared by schedules, games, team matches, and history.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Round {
+    /// Stable provider round ID when explicitly supplied; distinct from displayed number.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub provider_id: Fact<String>,
+    /// Alternative source identifier/slug when available; not a display-name join.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub alternate_id: Fact<String>,
     /// Zero-based source-order occurrence within this view, not invented round number.
     pub order: usize,
     /// Raw provider identifier/number (may be nonnumeric).
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub identifier: Fact<String>,
     /// Published label.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub label: Fact<String>,
     /// Schedule; local values are not silently converted to UTC.
     pub scheduled: ScheduleTime,
     /// Published state, if known; not inferred from absence of results.
-    pub status: Fact<String>,
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub status: Fact<RoundStatus>,
 }
 
 /// Exact decimal representation without floating-point or JS integer narrowing.
@@ -194,6 +249,7 @@ pub struct ScoreText {
     /// Raw source text, including trailing decimal zeroes and locale punctuation.
     pub raw: String,
     /// Decimal only for unambiguous signed decimal or standard half-point notation.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub decimal: Fact<ExactDecimal>,
 }
 impl ScoreText {
@@ -298,12 +354,16 @@ pub enum GameOutcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Side {
     /// Original source label when distinct from normalized participant display.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub raw_label: Fact<String>,
     /// Participant or explicit missing/unknown/not-applicable state.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub participant: Fact<Participant>,
     /// Board color; team match sides themselves have no chess color.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub color: Fact<BoardColor>,
     /// Published cumulative points at source-defined phase, not score of this game.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub points: Fact<ScoreText>,
 }
 
@@ -311,8 +371,10 @@ pub struct Side {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Game {
     /// Provider-assigned game ID, when published. Never inferred from display names.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub provider_id: Fact<String>,
     /// Published board identifier, if any; never synthesized.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub board: Fact<String>,
     /// First source side (white for normal individual pairings; subject for history).
     pub first: Side,
@@ -321,8 +383,10 @@ pub struct Game {
     /// Pairing state as identified by the authoritative provider parser.
     pub status: GameStatus,
     /// Raw lexical result, not necessarily a legal played game outcome.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub result: Fact<String>,
     /// Absolute chess outcome when known; no invented score for forfeit/bye.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub outcome: Fact<GameOutcome>,
 }
 
@@ -330,16 +394,20 @@ pub struct Game {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TeamMatch {
     /// Published match/table number.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub table: Fact<String>,
     /// Home/first team.
     pub first: Side,
     /// Away/second team.
     pub second: Side,
     /// First team match points at source-defined phase.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub first_match_points: Fact<ScoreText>,
     /// Second team match points at source-defined phase.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub second_match_points: Fact<ScoreText>,
     /// Raw published team score; match and game points remain distinct.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub result: Fact<String>,
     /// Pairing state.
     pub status: GameStatus,
@@ -357,6 +425,7 @@ pub struct StandingColumn {
     /// Original visible label.
     pub label: String,
     /// Published definition where available.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub meaning: Fact<String>,
 }
 
@@ -366,12 +435,15 @@ pub struct Standing {
     /// Participant occurrence.
     pub participant: Participant,
     /// Published rank; no inferred ranks.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub rank: Fact<String>,
     /// Rank explicitly shared or forward-filled by the source parser.
     pub rank_shared: bool,
     /// Published match points, distinct from game points.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub match_points: Fact<ScoreText>,
     /// Published game points.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub game_points: Fact<ScoreText>,
     /// Values aligned in source column order, including unknown columns.
     pub values: Vec<Fact<ScoreText>>,
@@ -482,6 +554,7 @@ pub struct TournamentSnapshot {
     /// Source identity, coverage, and authority.
     pub source: SourceEvidence,
     /// Published heading.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub title: Fact<String>,
     /// Canonical published metadata and unrecognized metadata labels.
     pub metadata: SheetMetadata,
@@ -516,6 +589,7 @@ fn participant(kind: EventKind, name: Fact<String>, id: Fact<String>, scoped: bo
         Fact::Missing
     };
     Participant {
+        team_name: Fact::Missing,
         kind,
         name,
         provider_id: id,
@@ -599,6 +673,8 @@ fn round(
     time: &Option<String>,
 ) -> Round {
     Round {
+        provider_id: Fact::Missing,
+        alternate_id: Fact::Missing,
         order,
         identifier: fact(identifier),
         label: fact(label),
@@ -627,6 +703,8 @@ fn owned_round(
     time: Option<String>,
 ) -> Round {
     Round {
+        provider_id: Fact::Missing,
+        alternate_id: Fact::Missing,
         order,
         identifier: identifier.into(),
         label: label.into(),
@@ -1144,10 +1222,29 @@ pub fn provider_support() -> Vec<ProviderSupport> {
     ].into_iter().map(|(provider,level,scope)| ProviderSupport{provider,level,scope:scope.to_owned(),fetch_supported:false}).collect()
 }
 
+/// Request only the room views an application actually needs. Stable output order
+/// is standings, starting list, pairings, schedule, regardless of request order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomViewKind {
+    /// Provisional standings.
+    Standings,
+    /// Derived roster.
+    StartingList,
+    /// Pairings and team board details.
+    Pairings,
+    /// Derived round schedule.
+    Schedule,
+}
 /// Explicit experimental room context. No provider event ID is inferred from name.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExperimentalRoomContext {
+    /// Optional view subset, none requests all four. Empty requests observations only.
+    pub requested_views: Option<Vec<RoomViewKind>>,
+    /// Include separate source-observed typed IDs/games/rounds; default false avoids
+    /// duplicating observed and derived pairing materialization.
+    pub include_observations: bool,
     /// Opt into full original room plus legacy derived table DTOs; default false.
     pub retain_provider_details: bool,
     /// Caller-known identifier of the supplied room/event, if available.
@@ -1164,14 +1261,19 @@ pub struct ExperimentalRoomContext {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservedGame {
     /// Provider round identifier, when supplied.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub round_id: Fact<String>,
     /// Alternative source round slug, not silently reinterpreted.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub round_slug: Fact<String>,
     /// Team match table number, separate from board number.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub table: Fact<String>,
     /// First team's source label.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub first_team: Fact<String>,
     /// Second team's source label.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
     pub second_team: Fact<String>,
     /// Same canonical game type as other tournament views.
     pub game: Game,
@@ -1191,6 +1293,7 @@ fn observed_player(p: &crate::room::ChessComPlayer) -> Participant {
     r.fide_id = fact(&p.fide_id);
     r.federation = p.federation.clone().or_else(|| p.fed.clone()).into();
     r.rating = crate::room::rating(p).into();
+    r.team_name = fact(&p.team);
     r
 }
 /// Experimental multi-view snapshot. No ranking is official and no live feed verified.
@@ -1198,7 +1301,7 @@ fn observed_player(p: &crate::room::ChessComPlayer) -> Participant {
 pub struct ExperimentalRoomSnapshot {
     /// Observed games with source-scoped IDs, original board/table distinction and
     /// colors. Separate from provisional game projections inside derived table views.
-    pub observed_games: Vec<ObservedGame>,
+    pub observed_games: Option<Vec<ObservedGame>>,
     /// Derived table views sharing the same source observation.
     pub views: Vec<TournamentSnapshot>,
     /// Original bounded caller-supplied minimal room projection; includes identity
@@ -1207,9 +1310,9 @@ pub struct ExperimentalRoomSnapshot {
     /// Ranking/scoring assumptions and timestamp interpretation from existing core.
     pub derivation: crate::room::RoomDerivationInfo,
     /// Provider roster occurrences, never joined to derived rows by display name.
-    pub observed_participants: Vec<Participant>,
+    pub observed_participants: Option<Vec<Participant>>,
     /// Provider round identity and ordering claims, independent of derived round labels.
-    pub observed_rounds: Vec<Round>,
+    pub observed_rounds: Option<Vec<Round>>,
     /// Shared derivation diagnostics.
     pub warnings: Vec<ParseWarning>,
 }
@@ -1259,17 +1362,48 @@ pub fn project_experimental_chesscom_room(
             "snapshot_numeric_range",
         ));
     }
-    let derived = crate::room::derive_chesscom_room(&room, limits)?;
-    let pairing = match derived.pairings {
-        crate::room::RoomPairings::Individual(t) => ParsedSheet::IndividualPairings(t),
-        crate::room::RoomPairings::Team(t) => ParsedSheet::TeamPairings(t),
-    };
-    let sheets = [
-        ParsedSheet::Standings(derived.standings),
-        ParsedSheet::StartingList(derived.starting_list),
-        pairing,
-        ParsedSheet::RoundSchedule(derived.schedule),
-    ];
+    use RoomViewKind::{Pairings, Schedule, Standings, StartingList};
+    let default = [Standings, StartingList, Pairings, Schedule];
+    let requested = context.requested_views.as_deref().unwrap_or(&default);
+    if requested.len() > 4
+        || requested
+            .iter()
+            .enumerate()
+            .any(|(i, v)| requested[..i].contains(v))
+    {
+        return Err(PlyResultsError::invalid_input(
+            "duplicate or excessive room view selection",
+            "snapshot_view_selection",
+        ));
+    }
+    let want = |kind| requested.contains(&kind);
+    let (derived, supplementary) = crate::room::derive_parts(
+        &room,
+        limits,
+        want(StartingList) || want(Schedule),
+        want(Pairings),
+    )?;
+    let mut sheets = Vec::with_capacity(requested.len());
+    if want(Standings) {
+        sheets.push(ParsedSheet::Standings(derived.standings));
+    }
+    let (starting, schedule) = supplementary.map_or((None, None), |(a, b)| (Some(a), Some(b)));
+    if want(StartingList)
+        && let Some(t) = starting
+    {
+        sheets.push(ParsedSheet::StartingList(t));
+    }
+    if want(Pairings) {
+        sheets.push(match derived.pairings {
+            crate::room::RoomPairings::Individual(t) => ParsedSheet::IndividualPairings(t),
+            crate::room::RoomPairings::Team(t) => ParsedSheet::TeamPairings(t),
+        });
+    }
+    if want(Schedule)
+        && let Some(t) = schedule
+    {
+        sheets.push(ParsedSheet::RoundSchedule(t));
+    }
     let coverage = match room.complete {
         Some(true) => Coverage::Complete,
         Some(false) => Coverage::Partial,
@@ -1303,108 +1437,111 @@ pub fn project_experimental_chesscom_room(
         v.omitted_provider_detail = !context.retain_provider_details;
         views.push(v);
     }
-    let observed_participants = room.players.iter().map(observed_player).collect();
+    let observed_participants = context
+        .include_observations
+        .then(|| room.players.iter().map(observed_player).collect());
     let mut observation_warnings = vec![];
-    let observed_games = room
-        .games
-        .iter()
-        .map(|g| {
-            let (status, points) = crate::room::result_status(g, &mut observation_warnings);
-            let score = match (status, points) {
-                (PairingStatus::Played, Some((4, 0))) => Fact::Value(GameOutcome::WhiteWin),
-                (PairingStatus::Played, Some((0, 4))) => Fact::Value(GameOutcome::BlackWin),
-                (PairingStatus::Played, Some((2, 2))) => Fact::Value(GameOutcome::Draw),
-                (PairingStatus::Bye | PairingStatus::Forfeit, _) => Fact::NotApplicable,
-                (PairingStatus::Unplayed, _) => {
-                    if g.result.as_ref().is_some_and(|r| !r.is_empty() && r != "*") {
-                        Fact::Unknown
-                    } else {
-                        Fact::Missing
-                    }
-                }
-                _ => Fact::Unknown,
-            };
-            let mut white = observed_player(&g.white);
-            let mut black = observed_player(&g.black);
-            if matches!(white.rating, Fact::Missing) {
-                white.rating = g
-                    .white_elo
-                    .filter(|n| *n >= 0)
-                    .map(|n| n.to_string())
-                    .into();
-            }
-            if matches!(black.rating, Fact::Missing) {
-                black.rating = g
-                    .black_elo
-                    .filter(|n| *n >= 0)
-                    .map(|n| n.to_string())
-                    .into();
-            }
-            ObservedGame {
-                round_id: fact(&g.round_id),
-                round_slug: fact(&g.round_slug),
-                table: g.table.map(|n| n.to_string()).into(),
-                first_team: fact(&g.white_team),
-                second_team: fact(&g.black_team),
-                game: Game {
-                    provider_id: fact(&g.id),
-                    board: g.board.map(|n| n.to_string()).into(),
-                    first: side(
-                        white,
-                        if status == PairingStatus::Bye {
+    let observed_games = context.include_observations.then(|| {
+        room.games
+            .iter()
+            .map(|g| {
+                let (status, points) = crate::room::result_status(g, &mut observation_warnings);
+                let score = match (status, points) {
+                    (PairingStatus::Played, Some((4, 0))) => Fact::Value(GameOutcome::WhiteWin),
+                    (PairingStatus::Played, Some((0, 4))) => Fact::Value(GameOutcome::BlackWin),
+                    (PairingStatus::Played, Some((2, 2))) => Fact::Value(GameOutcome::Draw),
+                    (PairingStatus::Bye | PairingStatus::Forfeit, _) => Fact::NotApplicable,
+                    (PairingStatus::Unplayed, _) => {
+                        if g.result.as_ref().is_some_and(|r| !r.is_empty() && r != "*") {
                             Fact::Unknown
                         } else {
-                            Fact::Value(BoardColor::White)
-                        },
-                        Fact::Missing,
-                    ),
-                    second: if status == PairingStatus::Bye
-                        && g.black.username.is_empty()
-                        && g.black.name.is_none()
-                    {
-                        absent_side(status, Fact::NotApplicable)
-                    } else {
-                        side(black, Fact::Value(BoardColor::Black), Fact::Missing)
-                    },
-                    status: if status == PairingStatus::Unplayed
-                        && g.status.as_deref().is_some_and(|s| {
-                            s.eq_ignore_ascii_case("ongoing") || s.eq_ignore_ascii_case("live")
-                        }) {
-                        GameStatus::Live
-                    } else {
-                        status.into()
-                    },
-                    result: fact(&g.result),
-                    outcome: score,
-                },
-            }
-        })
-        .collect();
-    let observed_rounds = room
-        .rounds
-        .iter()
-        .enumerate()
-        .map(|(i, r)| {
-            let id =
-                r.id.clone()
-                    .or_else(|| r.slug.clone())
-                    .or_else(|| r.round_number.map(|n| n.to_string()));
-            let mut r1 = round(i, &id, &r.name, &None, &None);
-            r1.scheduled.timestamp = fact(&r.start_at);
-            r1.scheduled.end_timestamp = fact(&r.end_at);
-            r1.status = r
-                .finished
-                .map(|f| {
-                    if f {
-                        "finished".to_owned()
-                    } else {
-                        "not_finished".to_owned()
+                            Fact::Missing
+                        }
                     }
-                })
-                .into();
-            r1
-        })
-        .collect();
+                    _ => Fact::Unknown,
+                };
+                let mut white = observed_player(&g.white);
+                let mut black = observed_player(&g.black);
+                if matches!(white.rating, Fact::Missing) {
+                    white.rating = g
+                        .white_elo
+                        .filter(|n| *n >= 0)
+                        .map(|n| n.to_string())
+                        .into();
+                }
+                if matches!(black.rating, Fact::Missing) {
+                    black.rating = g
+                        .black_elo
+                        .filter(|n| *n >= 0)
+                        .map(|n| n.to_string())
+                        .into();
+                }
+                ObservedGame {
+                    round_id: fact(&g.round_id),
+                    round_slug: fact(&g.round_slug),
+                    table: g.table.map(|n| n.to_string()).into(),
+                    first_team: fact(&g.white_team),
+                    second_team: fact(&g.black_team),
+                    game: Game {
+                        provider_id: fact(&g.id),
+                        board: g.board.map(|n| n.to_string()).into(),
+                        first: side(
+                            white,
+                            if status == PairingStatus::Bye {
+                                Fact::Unknown
+                            } else {
+                                Fact::Value(BoardColor::White)
+                            },
+                            Fact::Missing,
+                        ),
+                        second: if status == PairingStatus::Bye
+                            && g.black.username.is_empty()
+                            && g.black.name.is_none()
+                        {
+                            absent_side(status, Fact::NotApplicable)
+                        } else {
+                            side(black, Fact::Value(BoardColor::Black), Fact::Missing)
+                        },
+                        status: if status == PairingStatus::Unplayed
+                            && g.status.as_deref().is_some_and(|s| {
+                                s.eq_ignore_ascii_case("ongoing") || s.eq_ignore_ascii_case("live")
+                            }) {
+                            GameStatus::Live
+                        } else {
+                            status.into()
+                        },
+                        result: fact(&g.result),
+                        outcome: score,
+                    },
+                }
+            })
+            .collect()
+    });
+    let observed_rounds = context.include_observations.then(|| {
+        room.rounds
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let identifier = r.round_number.map(|n| n.to_string());
+                let mut r1 = round(i, &identifier, &r.name, &None, &None);
+                r1.provider_id = fact(&r.id);
+                r1.alternate_id = fact(&r.slug);
+                r1.scheduled.timestamp = fact(&r.start_at);
+                r1.scheduled.end_timestamp = fact(&r.end_at);
+                r1.status = r
+                    .finished
+                    .map(|f| {
+                        if f {
+                            RoundStatus::Finished
+                        } else {
+                            RoundStatus::NotFinished
+                        }
+                    })
+                    .into();
+                r1
+            })
+            .collect()
+    });
     Ok(ExperimentalRoomSnapshot {
         views,
         observed_games,

@@ -16,7 +16,7 @@ Support level SHALL be orthogonal to authority and completeness. Verified is qua
 
 #### Scenario: Unverified room
 - **WHEN** caller-supplied Chess.com room data is decoded
-- **THEN** all derived table views are provisional even when declared complete, observed provider IDs are preserved, no live provider endpoint or official ranking is claimed.
+- **THEN** all derived table views are provisional even when declared complete, observed provider IDs are available through explicit observation opt-in without duplicating derived views by default, no live provider endpoint or official ranking is claimed.
 
 #### Scenario: Revision and identity
 - **WHEN** two observations share a display name or different revisions
@@ -43,3 +43,7 @@ Canonical projection SHALL reuse existing parser/derivation, consume/reuse owned
 #### Scenario: Qualification
 - **WHEN** the candidate is qualified
 - **THEN** representative authorized real XLSX and original synthetic fixture outcomes, native/Node/Web canonical and legacy parity, same-input allocation/timing receipts, platform/MSRV/spec and clean-package rehearsals are recorded; no publication or consumer migration follows without owner authorization.
+
+#### Scenario: Lean wire and selected view
+- **WHEN** an application requests room standings only, or a scalar source fact is missing
+- **THEN** unrequested pairing/roster/schedule and duplicate observation materialization is avoided, selected standings equal the full projection, omitted scalar facts deserialize exactly as Missing, and every explicit Unknown/NotApplicable/Value remains in the wire representation.

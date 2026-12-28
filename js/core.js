@@ -1,6 +1,8 @@
 import * as wasm from './plyresults_bg.js';
 
 export const SCHEMA_VERSION = 1;
+const missingFact=Object.freeze({state:"missing"});
+export function factOrMissing(fact) {return fact===undefined?missingFact:fact;}
 
 /**
  * Structured error matching Rust `plyresults::PlyResultsError`.
@@ -80,6 +82,7 @@ export function createApi(ensureReady) {
 
   return {
     SCHEMA_VERSION,
+    factOrMissing,
     PlyResultsError,
 
     providerSupport() {

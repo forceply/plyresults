@@ -52,11 +52,13 @@ import { parseTournamentXlsx, parseExperimentalChessComRoom, providerSupport } f
 const snapshot = parseTournamentXlsx(xlsxBytes); // local caller-supplied bytes
 const rich = parseTournamentXlsx(xlsxBytes, 'standings', { retain_provider_details: true });
 // Explicit experimental opt-in; caller supplies bounded JSON, not a web URL.
-const provisional = parseExperimentalChessComRoom(roomJsonBytes);
+const provisional = parseExperimentalChessComRoom(roomJsonBytes, { requested_views: ['standings'] });
+// Request raw source observation game/round/roster IDs explicitly if needed.
+const observed = parseExperimentalChessComRoom(roomJsonBytes, { include_observations: true });
 console.log(providerSupport());
 ```
 
-Lean canonical output is the default: existing owned fields are moved where practical rather than retaining two full representations. Set `retain_provider_details: true` for exact original parsed legacy tables/minimal room DTOs (not raw files). Loss visibility is explicit (`omitted_provider_detail`). The canonical team+boards API also uses the existing ambiguity-safe merge and returns its report. See [ADR-005](docs/adr/005-canonical-tournament-facts.md) and [qualification scope](docs/qualification/plyresults-020/RELEASE-SCOPE.md) for guarantees, caveats and release gating. **This candidate is not published.**
+Lean canonical output is the default: existing owned fields are moved where practical rather than retaining two full representations. Set `retain_provider_details: true` for exact original parsed legacy tables/minimal room DTOs (not raw files). Loss visibility is explicit (`omitted_provider_detail`); optional room observations return `null` unless requested. A scalar fact omitted on the wire means `Missing` exactly (Rust deserialization restores it); explicit `Unknown`, `NotApplicable`, zero or other values are never omitted. TypeScript optional fact fields can be normalized with `factOrMissing(field)`. Room view selection skips unnecessary pairing materialization for standings-only consumers. The canonical team+boards API also uses the existing ambiguity-safe merge and returns its report. See [ADR-005](docs/adr/005-canonical-tournament-facts.md) and [qualification scope](docs/qualification/plyresults-020/RELEASE-SCOPE.md) for guarantees, caveats and release gating. **This candidate is not published.**
 
 ## Capabilities & Scope
 

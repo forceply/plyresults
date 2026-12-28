@@ -1,0 +1,31 @@
+{
+  "standings-41.xlsx": {
+    "bytes": 3192,
+    "sha256": "25305ef64ea54bbe4890d6281b653d01190dacba3410e8c19048c21f45592d19"
+  },
+  "standings-500.xlsx": {
+    "bytes": 23247,
+    "sha256": "d34366d2118108bc9ed002355b86d62a645d4c36b025a69683547196557f2513"
+  },
+  "standings-5000.xlsx": {
+    "bytes": 217091,
+    "sha256": "9d7a95dd92d2e36260378ab60ad3c6adac2e7b462f107ae2d440babbdb8bbd90"
+  },
+  "room-64.json": {
+    "bytes": 36260,
+    "sha256": "c869698907ed13111637ee83798b72e9a6330be6283c87b372a2faa45e723dbe"
+  },
+  "room-512.json": {
+    "bytes": 359025,
+    "sha256": "b35143352e6584653016236ed7ba0e9b6ea47380aea25df29029b40cf6089c26"
+  },
+  "room-2500.json": {
+    "bytes": 1786888,
+    "sha256": "4a559802459671bf455f56fc5eddec393f7496a14e08b7ab246dee2ee080084e"
+  },
+  "wasm": {
+    "bytes": 1036986,
+    "sha256": "f3816a99fad51db8c220874920e6d872f0b8c6a79f7542d2c9090d11c9c1368f",
+    "sha512": "b94a9d76a244fb0b8a12d6fcb00d017ee59490c67fc54b22835b8c2bdfd90288f44c444de7d0960a9391e898cc747796404811da2920c3f7736add2a88d89674"
+  }
+}

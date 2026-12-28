@@ -212,6 +212,7 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
     ] {
         let ctx = ExperimentalRoomContext {
             retain_provider_details: true,
+            include_observations: true,
             event_id: Some("synthetic".into()),
             ..Default::default()
         };
@@ -229,6 +230,19 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
         assert!(rich.observed.is_some());
         assert_eq!(rich.observed_games, lean.observed_games);
         assert_eq!(rich.observed_participants, lean.observed_participants);
+        let selected = parse_experimental_chesscom_room(
+            bytes,
+            &ExperimentalRoomContext {
+                event_id: Some("synthetic".into()),
+                requested_views: Some(vec![RoomViewKind::Standings]),
+                ..Default::default()
+            },
+            &RoomLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(selected.views[0], lean.views[0]);
+        assert_eq!(selected.warnings, lean.warnings);
+        assert!(selected.observed_games.is_none());
         let legacy = derive_chesscom_room_json(bytes, &RoomLimits::default()).unwrap();
         assert_eq!(legacy.derivation, rich.derivation);
         assert!(!rich.derivation.authoritative);
@@ -253,6 +267,8 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
         );
         assert!(
             rich.observed_games
+                .as_ref()
+                .unwrap()
                 .iter()
                 .all(|g| matches!(g.game.provider_id, Fact::Value(_)))
         );
@@ -264,17 +280,46 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
     }
     let x = parse_experimental_chesscom_room(
         include_bytes!("../fixtures/room/individual.json"),
-        &Default::default(),
+        &ExperimentalRoomContext {
+            include_observations: true,
+            ..Default::default()
+        },
         &RoomLimits::default(),
     )
     .unwrap();
-    assert_eq!(
-        x.observed_participants[0].name,
-        x.observed_participants[1].name
+    let roster = x.observed_participants.as_ref().unwrap();
+    assert_eq!(roster[0].name, roster[1].name);
+    assert_ne!(roster[0].provider_id, roster[1].provider_id);
+    let selected = parse_experimental_chesscom_room(
+        include_bytes!("../fixtures/room/individual.json"),
+        &ExperimentalRoomContext {
+            requested_views: Some(vec![RoomViewKind::Standings]),
+            ..Default::default()
+        },
+        &RoomLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(selected.views.len(), 1);
+    assert_eq!(selected.views[0], x.views[0]);
+    assert!(
+        selected.observed_games.is_none()
+            && selected.observed_participants.is_none()
+            && selected.observed_rounds.is_none()
     );
-    assert_ne!(
-        x.observed_participants[0].provider_id,
-        x.observed_participants[1].provider_id
+    let duplicate = ExperimentalRoomContext {
+        requested_views: Some(vec![RoomViewKind::Standings, RoomViewKind::Standings]),
+        ..Default::default()
+    };
+    assert_eq!(
+        parse_experimental_chesscom_room(
+            include_bytes!("../fixtures/room/individual.json"),
+            &duplicate,
+            &RoomLimits::default()
+        )
+        .unwrap_err()
+        .detail
+        .as_deref(),
+        Some("snapshot_view_selection")
     );
     assert!(
         parse_experimental_chesscom_room(
@@ -301,6 +346,7 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
 #[test]
 fn design_level_future_facts_round_trip_without_provider_admission() {
     let p = Participant {
+        team_name: Fact::Missing,
         kind: plyresults::EventKind::Player,
         name: Fact::Value("Same name".into()),
         provider_id: Fact::Value("007".into()),
@@ -312,6 +358,8 @@ fn design_level_future_facts_round_trip_without_provider_admission() {
         club_or_city: Fact::NotApplicable,
     };
     let r = Round {
+        provider_id: Fact::Value("round-id".into()),
+        alternate_id: Fact::Missing,
         order: 0,
         identifier: Fact::Value("Final A".into()),
         label: Fact::Missing,
@@ -351,6 +399,15 @@ fn design_level_future_facts_round_trip_without_provider_admission() {
             matches: vec![],
         }],
     };
+    let wire = serde_json::to_value(&view).unwrap();
+    let game = &wire["rounds"][0]["games"][0];
+    assert!(game.get("board").is_none());
+    assert_eq!(game["result"]["state"], "unknown");
+    assert_eq!(game["outcome"]["state"], "not_applicable");
+    assert_eq!(
+        game["first"]["participant"]["value"]["rating"]["value"],
+        "0"
+    );
     assert_eq!(
         serde_json::from_slice::<TournamentView>(&serde_json::to_vec(&view).unwrap()).unwrap(),
         view

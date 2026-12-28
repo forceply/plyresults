@@ -885,12 +885,17 @@ fn individual(
     groups: &[Round<'_>],
     m: &SheetMetadata,
     w: &mut Vec<ParseWarning>,
+    include_pairings: bool,
 ) -> Result<(StandingsTable, RoomPairings), PlyResultsError> {
     let mut scores: Vec<Score> = (0..ix.players.len()).map(|_| Score::default()).collect();
-    let mut rounds = Vec::with_capacity(groups.len());
+    let mut rounds = Vec::with_capacity(if include_pairings { groups.len() } else { 0 });
     let mut scored_games: Vec<(usize, usize, u8, u8)> = Vec::with_capacity(r.games.len());
     for group in groups {
-        let mut rows = Vec::with_capacity(group.games.len());
+        let mut rows = Vec::with_capacity(if include_pairings {
+            group.games.len()
+        } else {
+            0
+        });
         for g in &group.games {
             let (status, score) = result_status(g, w);
             let a = ix.resolve(&g.white);
@@ -913,36 +918,40 @@ fn individual(
                 }
                 scored_games.push((*a, *b, x as u8, y as u8));
             }
-            let pa = a.and_then(|id| ix.players.get(id)).unwrap_or(&g.white);
-            let pb = b.and_then(|id| ix.players.get(id)).unwrap_or(&g.black);
-            rows.push(IndividualPairingRow {
-                board: board(g),
-                white_start_no: None,
-                white_title: pa.title.clone(),
-                white_name: display(pa),
-                white_federation: pa.federation.clone().or_else(|| pa.fed.clone()),
-                white_rating: rating(pa).or_else(|| g.white_elo.map(|n| n.to_string())),
-                white_pts: None,
-                black_start_no: None,
-                black_title: pb.title.clone(),
-                black_name: {
-                    let n = display(pb);
-                    (!n.is_empty()).then_some(n)
-                },
-                black_federation: pb.federation.clone().or_else(|| pb.fed.clone()),
-                black_rating: rating(pb).or_else(|| g.black_elo.map(|n| n.to_string())),
-                black_pts: None,
-                result: nonempty(g.result.as_deref()),
-                status,
+            if include_pairings {
+                let pa = a.and_then(|id| ix.players.get(id)).unwrap_or(&g.white);
+                let pb = b.and_then(|id| ix.players.get(id)).unwrap_or(&g.black);
+                rows.push(IndividualPairingRow {
+                    board: board(g),
+                    white_start_no: None,
+                    white_title: pa.title.clone(),
+                    white_name: display(pa),
+                    white_federation: pa.federation.clone().or_else(|| pa.fed.clone()),
+                    white_rating: rating(pa).or_else(|| g.white_elo.map(|n| n.to_string())),
+                    white_pts: None,
+                    black_start_no: None,
+                    black_title: pb.title.clone(),
+                    black_name: {
+                        let n = display(pb);
+                        (!n.is_empty()).then_some(n)
+                    },
+                    black_federation: pb.federation.clone().or_else(|| pb.fed.clone()),
+                    black_rating: rating(pb).or_else(|| g.black_elo.map(|n| n.to_string())),
+                    black_pts: None,
+                    result: nonempty(g.result.as_deref()),
+                    status,
+                });
+            }
+        }
+        if include_pairings {
+            rounds.push(IndividualPairingRound {
+                round: group.number.clone(),
+                label: group.label.clone(),
+                date: round_date(group),
+                time: round_time(group),
+                rows,
             });
         }
-        rounds.push(IndividualPairingRound {
-            round: group.number.clone(),
-            label: group.label.clone(),
-            date: round_date(group),
-            time: round_time(group),
-            rows,
-        });
     }
     let mut sb_scores = vec![0u64; scores.len()];
     for (a, b, x, y) in scored_games {
@@ -1091,6 +1100,7 @@ fn team(
     groups: &[Round<'_>],
     m: &SheetMetadata,
     w: &mut Vec<ParseWarning>,
+    include_pairings: bool,
 ) -> Result<(StandingsTable, RoomPairings, String), PlyResultsError> {
     let (rules, scoring_basis) = scoring(r, w);
     let mut teams: BTreeMap<String, TeamScore> = BTreeMap::new();
@@ -1195,7 +1205,9 @@ fn team(
                         sums[1] += a;
                     }
                 }
-                boards.push(project_team_board(g, *white_home, ix, status));
+                if include_pairings {
+                    boards.push(project_team_board(g, *white_home, ix, status));
+                }
             }
             if duplicate_board {
                 warn(
@@ -1240,57 +1252,64 @@ fn team(
                     t.finished += 1;
                 }
             }
-            rows.push(TeamPairingRow {
-                board: table_no.map(|n| n.to_string()).unwrap_or_default(),
-                white_team: home.clone(),
-                white_team_raw: home,
-                white_federation: None,
-                white_start_no: None,
-                black_team: away.clone(),
-                black_team_raw: away,
-                black_federation: None,
-                black_start_no: None,
-                white_mp: gain.map(|g| points(g[0])),
-                black_mp: gain.map(|g| points(g[1])),
-                white_pts: (scored > 0).then(|| points(sums[0])),
-                black_pts: (scored > 0).then(|| points(sums[1])),
-                result: (scored > 0).then(|| format!("{} : {}", points(sums[0]), points(sums[1]))),
-                status: if complete {
-                    PairingStatus::Played
-                } else {
-                    PairingStatus::Unplayed
-                },
-                boards,
-            });
+            if include_pairings {
+                rows.push(TeamPairingRow {
+                    board: table_no.map(|n| n.to_string()).unwrap_or_default(),
+                    white_team: home.clone(),
+                    white_team_raw: home,
+                    white_federation: None,
+                    white_start_no: None,
+                    black_team: away.clone(),
+                    black_team_raw: away,
+                    black_federation: None,
+                    black_start_no: None,
+                    white_mp: gain.map(|g| points(g[0])),
+                    black_mp: gain.map(|g| points(g[1])),
+                    white_pts: (scored > 0).then(|| points(sums[0])),
+                    black_pts: (scored > 0).then(|| points(sums[1])),
+                    result: (scored > 0)
+                        .then(|| format!("{} : {}", points(sums[0]), points(sums[1]))),
+                    status: if complete {
+                        PairingStatus::Played
+                    } else {
+                        PairingStatus::Unplayed
+                    },
+                    boards,
+                });
+            }
         }
         for (g, home, away) in unresolved {
             let (status, _) = result_status(g, w);
-            rows.push(TeamPairingRow {
-                board: g.table.map(|n| n.to_string()).unwrap_or_default(),
-                white_team: home.clone(),
-                white_team_raw: home,
-                white_federation: None,
-                white_start_no: None,
-                black_team: away.clone(),
-                black_team_raw: away,
-                black_federation: None,
-                black_start_no: None,
-                white_mp: None,
-                black_mp: None,
-                white_pts: None,
-                black_pts: None,
-                result: None,
-                status: PairingStatus::Unplayed,
-                boards: vec![project_team_board(g, true, ix, status)],
+            if include_pairings {
+                rows.push(TeamPairingRow {
+                    board: g.table.map(|n| n.to_string()).unwrap_or_default(),
+                    white_team: home.clone(),
+                    white_team_raw: home,
+                    white_federation: None,
+                    white_start_no: None,
+                    black_team: away.clone(),
+                    black_team_raw: away,
+                    black_federation: None,
+                    black_start_no: None,
+                    white_mp: None,
+                    black_mp: None,
+                    white_pts: None,
+                    black_pts: None,
+                    result: None,
+                    status: PairingStatus::Unplayed,
+                    boards: vec![project_team_board(g, true, ix, status)],
+                });
+            }
+        }
+        if include_pairings {
+            rounds.push(PairingRound {
+                round: group.number.clone(),
+                label: group.label.clone(),
+                date: round_date(group),
+                time: round_time(group),
+                rows,
             });
         }
-        rounds.push(PairingRound {
-            round: group.number.clone(),
-            label: group.label.clone(),
-            date: round_date(group),
-            time: round_time(group),
-            rows,
-        });
     }
     let mut sorted: Vec<_> = teams.into_values().collect();
     sorted.sort_by(|a, b| {
@@ -1389,7 +1408,7 @@ pub fn derive_chesscom_room_core(
     room: &ChessComRoom,
     limits: &RoomLimits,
 ) -> Result<DerivedRoomCore, PlyResultsError> {
-    derive_parts(room, limits, false).map(|(core, _)| core)
+    derive_parts(room, limits, false, true).map(|(core, _)| core)
 }
 /// Derive standings, starting list, pairings and schedules from typed room facts.
 /// Result is always provisional and never an official ranking.
@@ -1397,7 +1416,7 @@ pub fn derive_chesscom_room(
     room: &ChessComRoom,
     limits: &RoomLimits,
 ) -> Result<DerivedRoomTables, PlyResultsError> {
-    let (core, supplementary) = derive_parts(room, limits, true)?;
+    let (core, supplementary) = derive_parts(room, limits, true, true)?;
     let (starting_list, schedule) =
         supplementary.ok_or_else(|| invalid("missing_derived_schedule"))?;
     Ok(DerivedRoomTables {
@@ -1410,11 +1429,12 @@ pub fn derive_chesscom_room(
         schedule,
     })
 }
-type Supplementary = (StartingListTable, RoundScheduleTable);
-fn derive_parts(
+pub(crate) type Supplementary = (StartingListTable, RoundScheduleTable);
+pub(crate) fn derive_parts(
     room: &ChessComRoom,
     limits: &RoomLimits,
     include_supplementary: bool,
+    include_pairings: bool,
 ) -> Result<(DerivedRoomCore, Option<Supplementary>), PlyResultsError> {
     validate(room, limits)?;
     let mut warnings = vec![];
@@ -1446,9 +1466,23 @@ fn derive_parts(
     let m = meta(room);
     let kind = event_kind(room, &identities);
     let (standings, pairings, scoring_basis) = match kind {
-        EventKind::Team => team(room, &identities, &groups, &m, &mut warnings)?,
+        EventKind::Team => team(
+            room,
+            &identities,
+            &groups,
+            &m,
+            &mut warnings,
+            include_pairings,
+        )?,
         EventKind::Player => {
-            let (s, p) = individual(room, &identities, &groups, &m, &mut warnings)?;
+            let (s, p) = individual(
+                room,
+                &identities,
+                &groups,
+                &m,
+                &mut warnings,
+                include_pairings,
+            )?;
             (s, p, "assumed standard chess game scoring 1-½-0".into())
         }
     };

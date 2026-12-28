@@ -1,0 +1,122 @@
+[
+  {
+    "json_bytes": 1209440,
+    "lane": "legacy",
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 11704,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 4715614,
+    "lane": "canonical_lean",
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 20260,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 5925105,
+    "lane": "canonical_rich",
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 25904,
+    "runtime": "native"
+  },
+  {
+    "lane": "legacy",
+    "json_bytes": 1209440,
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 74172,
+    "runtime": "wasm"
+  },
+  {
+    "lane": "canonical_lean",
+    "json_bytes": 4715614,
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 108864,
+    "runtime": "wasm"
+  },
+  {
+    "lane": "canonical_rich",
+    "json_bytes": 5925105,
+    "status": "ok",
+    "mode": "xlsx",
+    "peak_process_rss_kib": 115652,
+    "runtime": "wasm"
+  },
+  {
+    "json_bytes": 5060950,
+    "lane": "legacy",
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 27460,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 9086451,
+    "lane": "canonical_default",
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 40060,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 18431338,
+    "lane": "canonical_full_observations",
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 60380,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 1634441,
+    "lane": "canonical_selected_standings",
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 19984,
+    "runtime": "native"
+  },
+  {
+    "json_bytes": 30522260,
+    "lane": "canonical_rich",
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 80872,
+    "runtime": "native"
+  },
+  {
+    "lane": "canonical_default",
+    "json_bytes": 9086451,
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 149992,
+    "runtime": "wasm"
+  },
+  {
+    "lane": "canonical_full_observations",
+    "json_bytes": 18431338,
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 223352,
+    "runtime": "wasm"
+  },
+  {
+    "lane": "canonical_selected_standings",
+    "json_bytes": 1634441,
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 94600,
+    "runtime": "wasm"
+  },
+  {
+    "lane": "canonical_rich",
+    "json_bytes": 30522260,
+    "status": "ok",
+    "mode": "room",
+    "peak_process_rss_kib": 267576,
+    "runtime": "wasm"
+  }
+]

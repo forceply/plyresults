@@ -72,7 +72,9 @@ mod bench {
                     parse_experimental_chesscom_room(
                         bytes,
                         &ExperimentalRoomContext {
-                            retain_provider_details: lane == 2,
+                            retain_provider_details: lane == 4,
+                            include_observations: matches!(lane, 2 | 4),
+                            requested_views: (lane == 3).then(|| vec![RoomViewKind::Standings]),
                             ..Default::default()
                         },
                         &RoomLimits::default(),
@@ -115,15 +117,39 @@ mod bench {
         let bytes = std::fs::read(&args[2]).unwrap();
         let iters: usize = args.get(3).map_or(21, |n| n.parse().unwrap());
         assert!(iters > 2);
-        let mut times: [Vec<f64>; 3] = Default::default();
+        let labels: &[_] = if room {
+            &[
+                "legacy",
+                "canonical_default",
+                "canonical_full_observations",
+                "canonical_selected_standings",
+                "canonical_rich",
+            ]
+        } else {
+            &["legacy", "canonical_lean", "canonical_rich"]
+        };
+        let lanes = labels.len();
+        // Optional one-shot full output lane for external process RSS measurement.
+        if let Ok(label) = std::env::var("PLYRESULTS_SINGLE_LANE") {
+            let lane = labels.iter().position(|x| *x == label).expect("known lane");
+            let out = execute(&bytes, room, lane);
+            let json = serde_json::to_vec(&out).unwrap();
+            println!(
+                "{}",
+                serde_json::json!({"lane":label,"json_bytes":json.len(),"status":"ok"})
+            );
+            black_box(json);
+            return;
+        }
+        let mut times = vec![Vec::<f64>::new(); lanes];
         for i in 0..3 {
-            for lane in 0..3 {
-                drop(black_box(execute(&bytes, room, (i + lane) % 3)));
+            for lane in 0..lanes {
+                drop(black_box(execute(&bytes, room, (i + lane) % lanes)));
             }
         }
         for i in 0..iters {
-            for j in 0..3 {
-                let lane = (i + j) % 3;
+            for j in 0..lanes {
+                let lane = (i + j) % lanes;
                 let start = Instant::now();
                 let out = execute(black_box(&bytes), room, lane);
                 black_box(&out);
@@ -132,7 +158,7 @@ mod bench {
             }
         }
         let mut reports = vec![];
-        for lane in 0..3 {
+        for lane in 0..lanes {
             CALLS.store(0, Relaxed);
             REQUEST.store(0, Relaxed);
             LIVE.store(0, Relaxed);
@@ -144,7 +170,7 @@ mod bench {
             let mut sorted = times[lane].clone();
             sorted.sort_by(f64::total_cmp);
             let r = Receipt {
-                lane: ["legacy", "canonical_lean", "canonical_rich"][lane],
+                lane: labels[lane],
                 raw_ms: times[lane].clone(),
                 p50_ms: sorted[(iters - 1) / 2],
                 p95_ms: sorted[((iters as f64 * 0.95).ceil() as usize) - 1],
@@ -160,12 +186,31 @@ mod bench {
         match (execute(&bytes, room, 1), execute(&bytes, room, 2)) {
             (Output::Canonical(a), Output::Canonical(b)) => assert_eq!(a.view, b.view),
             (Output::CanonicalRoom(a), Output::CanonicalRoom(b)) => {
-                assert_eq!(a.observed_games, b.observed_games);
+                assert!(a.observed_games.is_none() && b.observed_games.is_some());
                 for (a, b) in a.views.iter().zip(&b.views) {
                     assert_eq!(a.view, b.view);
                 }
             }
             _ => unreachable!(),
+        }
+        if room {
+            let (
+                Output::CanonicalRoom(full),
+                Output::CanonicalRoom(selected),
+                Output::CanonicalRoom(rich),
+            ) = (
+                execute(&bytes, true, 2),
+                execute(&bytes, true, 3),
+                execute(&bytes, true, 4),
+            )
+            else {
+                unreachable!()
+            };
+            assert_eq!(full.views[0], selected.views[0]);
+            assert_eq!(full.observed_games, rich.observed_games);
+            for (a, b) in full.views.iter().zip(&rich.views) {
+                assert_eq!(a.view, b.view);
+            }
         }
         println!("{}",serde_json::to_string(&serde_json::json!({"input_bytes":bytes.len(),"iterations":iters,"timed":"parse plus owned result, serialization excluded; rotated lane order; allocation measured separately","lanes":reports})).unwrap());
     }

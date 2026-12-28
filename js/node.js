@@ -34,6 +34,7 @@ const api = createApi(() => {
 
 export { PlyResultsError, SCHEMA_VERSION };
 export const {
+  factOrMissing,
   providerSupport,
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,

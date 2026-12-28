@@ -1,0 +1,19 @@
+{
+  "captured_xlsx": 25,
+  "manifest_xlsx_and_html_hashes_matched": 25,
+  "canonical_exact_legacy_extension": 25,
+  "canonical_lean_rich_exact": 25,
+  "canonical_semantic_assertions": 18786,
+  "covered_shapes": {
+    "starting_list": 4,
+    "standings": 9,
+    "individual_pairings": 4,
+    "round_schedule": 3,
+    "player_history": 1,
+    "team_pairings": 2,
+    "board_pairings": 2
+  },
+  "caller_reference_rejected_then_unassociated_local": {},
+  "verified_lan_zero_capture_pairs": 2,
+  "private_rows_or_payload_exported": false
+}

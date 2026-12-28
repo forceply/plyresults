@@ -167,7 +167,7 @@ for (const entry of manifest.fixtures) {
   const natRef = runNative(['parse_url', url]);
   assert.deepStrictEqual(nodeApi.parseChessResultsUrl(url), natRef.value);
   for(const lan of ['0','-1','0&lan=1','invalid']){
-    const u=\`https://\${domain}/tnr123.aspx?art=1&lan=\${lan}\`;
+    const u=`https://${domain}/tnr123.aspx?art=1&lan=${lan}`;
     const expected=runNative(['parse_url',u]);
     for(const api of [nodeApi,webApi]){
       let actual;try{actual={ok:true,value:api.parseChessResultsUrl(u)}}catch(e){actual={ok:false,error:e.toJSON()}}
@@ -216,7 +216,7 @@ for(const entry of manifest.fixtures){
 for(const name of ['individual','team','ambiguous']) {
   const filename=path.join(rootDir,'fixtures','room',name+'.json');const bytes=readFileSync(filename);
   for(const retain of [false,true]){
-    const ctx={retain_provider_details:retain};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
+    const ctx={retain_provider_details:retain,include_observations:true};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
     for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseExperimentalChessComRoom(bytes,ctx)),expected,`Room parity ${name} ${retain}`);
     canonicalChecks++;
   }
@@ -225,6 +225,12 @@ for(const name of ['individual','team','ambiguous']) {
  const team=path.join(fixturesDir,'team-pairings-art2.xlsx'),board=path.join(fixturesDir,'board-pairings-art3.xlsx');
  const ctx={retain_provider_details:true},expected=runNative(['canonical_merge',team,board,JSON.stringify(ctx)]);
  for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseTournamentTeamPairingsWithBoards(readFileSync(team),readFileSync(board),ctx)),expected);
+ canonicalChecks++;
+}
+{
+ const filename=path.join(rootDir,'fixtures','room','individual.json');const bytes=readFileSync(filename);
+ const ctx={requested_views:['standings']};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
+ for(const api of [nodeApi,webApi]) {const actual=api.parseExperimentalChessComRoom(bytes,ctx);assert.deepStrictEqual(actual,expected.value);assert.equal(actual.observed_games,null);assert.deepStrictEqual(api.factOrMissing(undefined),{state:'missing'});}
  canonicalChecks++;
 }
 console.log(`PASS: ${canonicalChecks} canonical native == Node WASM == Web WASM parity cases.`);
