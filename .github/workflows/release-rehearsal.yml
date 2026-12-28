@@ -4,30 +4,82 @@ on:
 permissions:
   contents: read
 jobs:
-  inspect-scaffold-archives:
+  rehearse-release-archives:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
         with:
           targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify publication remains disabled
+      - name: Verify candidate identity (rehearsal cannot publish)
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8")); if(x.packages.some(p=>!Array.isArray(p.publish)||p.publish.length))process.exit(1)'
-          node -e 'if(require("./package.json").private!==true)process.exit(1)'
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.1.0"||!p.publish?.includes("crates-io"))process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.1.0"||p.private!==false)process.exit(1)'
+      - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
+        run: |
+          set -euo pipefail
+          ARCHIVE="wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSLO "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/${ARCHIVE}"
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "${ARCHIVE}"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen" "$HOME/.local/bin/wasm-bindgen"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          rm -rf "${ARCHIVE}" "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl"
       - run: cargo test --locked --all-features
-      - run: cargo build --locked --release --target wasm32-unknown-unknown
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:wasm
       - run: npm test
-      - name: Inspect local archive inputs only
+      - run: node scripts/qualify-comparators.mjs
+      - name: Pack non-publishing crate and npm archives with SHA-256 receipts
         run: |
-          cargo package --list --locked
-          npm pack --ignore-scripts --dry-run --json
-          echo 'Scaffold-only rehearsal: no qualified parser, generated package or publish step.'
-      # Expand to archive consumers/digests/ABI once implementation is qualified.
-      # No token access, tag, release, publication, deployment or artifact upload.
+          set -euo pipefail
+          mkdir -p rehearsal-out
+          cargo package --locked
+          cp target/package/plyresults-*.crate rehearsal-out/
+          npm pack --ignore-scripts --pack-destination rehearsal-out
+          sha256sum rehearsal-out/plyresults-*.crate rehearsal-out/plyresults-*.tgz pkg/plyresults_bg.wasm | tee rehearsal-out/SHA256SUMS.txt
+      - name: Verify clean external Rust consumer from unpacked .crate
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rehearsal-rust/app/src
+          tar -xzf rehearsal-out/plyresults-*.crate -C /tmp/rehearsal-rust
+          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.1.0" }' > /tmp/rehearsal-rust/app/Cargo.toml
+          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
+          cargo run --manifest-path /tmp/rehearsal-rust/app/Cargo.toml --release
+      - name: Verify clean external npm + TypeScript consumer from unpacked .tgz
+        run: |
+          set -euo pipefail
+          TGZ="$(realpath rehearsal-out/plyresults-*.tgz)"
+          FIX="$(realpath fixtures/admitted/team-standings-annotated.xlsx)"
+          mkdir -p /tmp/rehearsal-npm
+          cd /tmp/rehearsal-npm
+          printf '%s\n' '{"name":"rehearsal-npm","private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund "$TGZ" typescript@5.8.3 @types/node@22
+          printf '%s\n' '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}' > tsconfig.json
+          cat > check.ts << 'TS'
+          import { readFileSync } from "node:fs";
+          import { parseXlsxStandings, PlyResultsError, type StandingsTable } from "plyresults";
+          const st: StandingsTable = parseXlsxStandings(readFileSync(process.env.FIX_PATH!));
+          if (st.kind !== "team" || st.rows.length !== 4) throw new Error("unexpected table");
+          try { parseXlsxStandings(new Uint8Array([1, 2, 3])); throw new Error("expected err"); }
+          catch (e) { if (!(e instanceof PlyResultsError) || e.code !== "invalid_archive") throw e; }
+          console.log("Rehearsal npm+TS consumer OK");
+          TS
+          ./node_modules/.bin/tsc --noEmit
+          FIX_PATH="$FIX" node --experimental-strip-types check.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plyresults-0.1.0-rehearsal-evidence
+          path: |
+            rehearsal-out/plyresults-*.crate
+            rehearsal-out/plyresults-*.tgz
+            rehearsal-out/SHA256SUMS.txt
+            target/qualification/qualification-report.json
+          if-no-files-found: error
+      - name: Cleanup local rehearsal directory
+        run: rm -rf rehearsal-out /tmp/rehearsal-rust /tmp/rehearsal-npm

@@ -1,0 +1,233 @@
+import * as wasm from './plyresults_bg.js';
+
+export const SCHEMA_VERSION = 1;
+
+/**
+ * Structured error matching Rust `plyresults::PlyResultsError`.
+ */
+export class PlyResultsError extends Error {
+  /**
+   * @param {string} code
+   * @param {string} message
+   * @param {string | null} [detail]
+   */
+  constructor(code, message, detail = null) {
+    super(detail ? `${code} (${detail}): ${message}` : `${code}: ${message}`);
+    this.name = 'PlyResultsError';
+    this.code = code;
+    this.rawMessage = message;
+    this.detail = detail;
+  }
+
+  toJSON() {
+    return {
+      code: this.code,
+      message: this.rawMessage,
+      detail: this.detail,
+    };
+  }
+}
+
+function decodeError(err) {
+  if (err instanceof PlyResultsError) {
+    return err;
+  }
+  const raw = typeof err === 'string' ? err : err?.message ?? String(err);
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.code === 'string' && typeof parsed.message === 'string') {
+      return new PlyResultsError(parsed.code, parsed.message, parsed.detail ?? null);
+    }
+  } catch {
+    // Fall through to generic invalid_input wrapper
+  }
+  return new PlyResultsError('invalid_input', raw, null);
+}
+
+function toUint8Array(input) {
+  if (input instanceof Uint8Array) {
+    return input;
+  }
+  if (input instanceof ArrayBuffer) {
+    return new Uint8Array(input);
+  }
+  if (ArrayBuffer.isView(input)) {
+    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  }
+  throw new PlyResultsError(
+    'invalid_input',
+    'expected Uint8Array, ArrayBuffer, or ArrayBufferView',
+    'invalid_bytes_input',
+  );
+}
+
+function serializeLimits(limits) {
+  if (limits === undefined || limits === null) {
+    return undefined;
+  }
+  return JSON.stringify(limits);
+}
+
+export function createApi(ensureReady) {
+  function callJson(fn, ...args) {
+    ensureReady();
+    try {
+      return JSON.parse(fn(...args));
+    } catch (err) {
+      throw decodeError(err);
+    }
+  }
+
+  return {
+    SCHEMA_VERSION,
+    PlyResultsError,
+
+    defaultParseLimits() {
+      return callJson(wasm.default_parse_limits_json);
+    },
+
+    readXlsxSheet(bytes, limits) {
+      return callJson(wasm.read_xlsx_sheet_json, toUint8Array(bytes), serializeLimits(limits));
+    },
+
+    parseXlsxStandings(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_standings_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxStartingList(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_starting_list_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxTeamPairings(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_team_pairings_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxBoardPairings(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_board_pairings_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxIndividualPairings(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_individual_pairings_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxRoundSchedule(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_round_schedule_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxPlayerHistory(bytes, limits) {
+      return callJson(
+        wasm.parse_xlsx_player_history_json,
+        toUint8Array(bytes),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxAs(bytes, kind, limits) {
+      return callJson(
+        wasm.parse_xlsx_as_json,
+        toUint8Array(bytes),
+        String(kind),
+        serializeLimits(limits),
+      );
+    },
+
+    parseXlsxAuto(bytes, limits) {
+      return callJson(wasm.parse_xlsx_auto_json, toUint8Array(bytes), serializeLimits(limits));
+    },
+
+    mergePairingsWithBoards(pairings, boards) {
+      return callJson(
+        wasm.merge_pairings_with_boards_json,
+        JSON.stringify(pairings),
+        JSON.stringify(boards),
+      );
+    },
+
+    cleanTeamName(raw) {
+      ensureReady();
+      return wasm.clean_team_name_wasm(String(raw));
+    },
+
+    isAllowedChessResultsHost(host) {
+      ensureReady();
+      return wasm.is_allowed_chess_results_host_wasm(String(host));
+    },
+
+    classifyExportResponse(contentType, bytes) {
+      ensureReady();
+      try {
+        wasm.classify_export_response_wasm(String(contentType), toUint8Array(bytes));
+      } catch (err) {
+        throw decodeError(err);
+      }
+    },
+
+    parseChessResultsUrl(url) {
+      return callJson(wasm.parse_chess_results_url_json, String(url));
+    },
+
+    buildChessResultsExportUrl(reference) {
+      ensureReady();
+      try {
+        return wasm.build_chess_results_export_url_json(JSON.stringify(reference));
+      } catch (err) {
+        throw decodeError(err);
+      }
+    },
+
+    deriveRoundScheduleFromPairings(pairings) {
+      return callJson(
+        wasm.derive_round_schedule_from_pairings_json,
+        JSON.stringify(pairings),
+      );
+    },
+
+    deriveTeamSchedule(pairings, teamName) {
+      return callJson(
+        wasm.derive_team_schedule_json,
+        JSON.stringify(pairings),
+        String(teamName),
+      );
+    },
+
+    derivePlayerScheduleFromTeamPairings(pairings, playerName) {
+      return callJson(
+        wasm.derive_player_schedule_from_team_pairings_json,
+        JSON.stringify(pairings),
+        String(playerName),
+      );
+    },
+
+    derivePlayerScheduleFromIndividualPairings(pairings, playerName) {
+      return callJson(
+        wasm.derive_player_schedule_from_individual_pairings_json,
+        JSON.stringify(pairings),
+        String(playerName),
+      );
+    },
+  };
+}

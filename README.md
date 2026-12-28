@@ -2,44 +2,153 @@
 
 # PlyResults
 
-**Chess tournament results, ready to use.**
+**Typed, bounded chess tournament results parsing — one Rust core for native apps and Node/Web WASM.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![CI](https://github.com/forceply/plyresults/actions/workflows/ci.yml/badge.svg)](https://github.com/forceply/plyresults/actions/workflows/ci.yml)
 
 </div>
 
-PlyResults is an independent ForcePly project for turning tournament standings, rankings, pairings and schedules into typed, predictable data. The planned native Rust library and generated WebAssembly/TypeScript bindings will share one parser, so desktop applications and web services can interpret the same tournament consistently.
+PlyResults is a standalone MIT library that parses official Chess-results `.xlsx` tournament exports—both individual and team events—into stable, versioned, typed records using a single `#![forbid(unsafe_code)]` Rust implementation:
 
-**Status: design and initial scaffold.** There is no supported parser API, validated output, package publication, or performance claim yet. See the [implementation proposal](openspec/changes/extract-and-qualify-tournament-results-parser/proposal.md).
+- **Native Rust crate (`plyresults`):** Minimal dependency graph (`miniz_oxide`, `quick-xml`, `serde`; MSRV `1.88`) with zero network, filesystem, or UI dependencies.
+- **Generated npm package (`plyresults`):** Compiled from the exact same Rust core to WebAssembly (`wasm32-unknown-unknown`) with strict TypeScript declarations, zero npm runtime dependencies, and dual Node/server (`plyresults`) + browser/edge (`plyresults/web`) ESM entrypoints.
 
-## Planned capabilities
+> **0.1.0 release:** Native Rust publication is independently qualified and tag-gated. The npm WASM package has a separate manual registry-publication stage; verify availability before installing it.
 
-- Recognize individual and team tournament tables, semantic column labels and annotated tie-break criteria, including ties and sparse/language-varying exports.
-- Parse standings, starting rankings, round/team/board pairings, and supported player/team schedules from admitted tournament spreadsheet exports, initially Chess-results XLSX.
-- Return typed results and actionable, distinct errors for unavailable, malformed, unsupported or resource-limited input; never fabricate data.
-- Keep parsing host-independent, deterministic and bounded. Network access, refreshing, authentication, caching and rendering are separate concerns.
-- Provide generated Rust-backed WASM/TypeScript interfaces for JavaScript applications without a second parser.
+## Capabilities & Scope
 
-## Development
+See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output support matrix and explicit non-goals.
 
-Rust 1.88 is the proposed minimum (verified scaffold CI); Node 22 is used for WASM smoke checks. Package publication is disabled until independent qualification and owner approval.
+- **Supported sheets:** Team and individual standings (`art=0`/`art=1`), starting rank lists (`art=0`), team round pairings (`art=2`), team board-by-board pairings (`art=3`) with validated round + team-name merging (`MergeReport`), individual pairings (`art=2`), round schedules (`art=14`), player history cards (`art=9`), and derived round/team/player schedules.
+- **Semantic fidelity:** Multilingual and reordered headers, footer tie-break annotations (`Tie BreakN:` / `WertungN:`), forward-filled shared ranks (`rank_shared`), preserved unknown columns, and strict distinction between missing (`None`/`null`), zero (`"0"`), `unplayed`, `bye`, and `forfeit`.
+- **Progressive untrusted-archive safety:** Enforces input size, ZIP entry count, per-entry and aggregate actual decompressed bytes, compression ratio (defeating zip bombs before allocation), CRC-32 and local/central header consistency, path traversal and duplicate entry rejection, forbidden `<!DOCTYPE>`/DTD, XML depth/events, row/column/sparse-index (`XFD1`) caps, and cell-byte limits. Never decompresses embedded flag images or evaluates formulas/macros.
+- **Pure boundaries:** Core parsing never performs HTTP requests or caching. Optional network-free helpers validate allowlisted Chess-results URLs and classify HTML `"Record not found"` responses as `ErrorCode::NotPublished`.
+
+## Usage
+
+### Native Rust
 
 ```sh
-cargo test --locked
-cargo fmt --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
-rustup target add wasm32-unknown-unknown
-cargo build --locked --release --target wasm32-unknown-unknown
-npm test
-openspec validate --all --strict
+cargo add plyresults@0.1.0
 ```
 
-The WASM smoke validates and instantiates the empty scaffold artifact only; it does not demonstrate parsing support. Read [AGENTS.md](AGENTS.md), [architecture decisions](docs/adr/README.md), and [contributing](CONTRIBUTING.md).
+```rust
+use plyresults::{
+    merge_pairings_with_boards, parse_xlsx_board_pairings, parse_xlsx_standings,
+    parse_xlsx_standings_with_limits, parse_xlsx_team_pairings, EventKind, ParseLimits,
+};
 
-## ForcePly ecosystem
+fn example(
+    standings_xlsx: &[u8],
+    pairings_xlsx: &[u8],
+    boards_xlsx: &[u8],
+) -> Result<(), plyresults::PlyResultsError> {
+    let standings = parse_xlsx_standings(standings_xlsx)?;
+    assert_eq!(standings.kind, EventKind::Team);
 
-Built as an independent reusable library in the [ForcePly ecosystem](https://github.com/forceply). See [forceply.com](https://forceply.com) for released libraries. Tournament structure is separate from game rules, PGN interchange and chess database formats. No dependency on any application or database driver is required by this project's design.
+    // Custom progressive bounds:
+    let strict = ParseLimits { max_rows: 2_000, ..ParseLimits::default() };
+    let _bounded = parse_xlsx_standings_with_limits(standings_xlsx, &strict)?;
+
+    // Merge art=2 team pairings with art=3 individual board pairings (never guesses ambiguous matches):
+    let mut pairings = parse_xlsx_team_pairings(pairings_xlsx)?;
+    let boards = parse_xlsx_board_pairings(boards_xlsx)?;
+    let report = merge_pairings_with_boards(&mut pairings, &boards);
+    assert!(report.ambiguous_matches.is_empty());
+    Ok(())
+}
+```
+
+### Node.js / TypeScript (Generated WASM)
+
+The following API is available from a locally built package. Check npm registry availability before using `npm install plyresults@0.1.0`.
+
+```ts
+import { readFileSync } from 'node:fs';
+import {
+  parseXlsxStandings,
+  parseXlsxTeamPairings,
+  parseXlsxBoardPairings,
+  mergePairingsWithBoards,
+  PlyResultsError,
+} from 'plyresults';
+
+try {
+  const standings = parseXlsxStandings(readFileSync('standings.xlsx'));
+  const pairings = parseXlsxTeamPairings(readFileSync('pairings-art2.xlsx'));
+  const boards = parseXlsxBoardPairings(readFileSync('boards-art3.xlsx'));
+  const { table, report } = mergePairingsWithBoards(pairings, boards);
+  console.log(standings.rows.length, table.rounds.length, report.matched_matches);
+} catch (err) {
+  if (err instanceof PlyResultsError) {
+    console.error(err.code, err.detail, err.rawMessage);
+  }
+}
+```
+
+### Next.js Server-Only Integration (App Router / Vercel)
+
+Configure `serverExternalPackages` in `next.config.mjs` so Next.js traces `plyresults_bg.wasm` into the server function bundle without leaking WASM into client browser chunks:
+
+```js
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  serverExternalPackages: ['plyresults'],
+};
+export default nextConfig;
+```
+
+```ts
+// app/api/tournament/route.ts
+import { NextResponse } from 'next/server';
+import { parseXlsxAuto, PlyResultsError } from 'plyresults';
+
+export const runtime = 'nodejs';
+
+export async function POST(req: Request) {
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  try {
+    return NextResponse.json(parseXlsxAuto(bytes));
+  } catch (err) {
+    if (err instanceof PlyResultsError) {
+      return NextResponse.json(err.toJSON(), { status: 422 });
+    }
+    throw err;
+  }
+}
+```
+
+## Benchmarks
+
+Development baseline measurements (pre-final locale fixes, not a claim of exact final-release timings) on Linux x86_64 (Intel Xeon E5-1620 v2 @ 3.70 GHz), `rustc 1.97.1` (`opt-level = "s"`, LTO), `wasm-bindgen 0.2.131`, `Node.js v24.13.0` over identical synthetic `.xlsx` inputs. Native Rust and Node WASM produced identical JSON SHA-256 digests on each measured baseline workload. Full methodology, fixture SHA-256s, and comparator licenses live in [docs/PROVENANCE_AND_COMPARISONS.md](docs/PROVENANCE_AND_COMPARISONS.md).
+
+### Full Semantic Parsing vs. Decode-Only Comparators
+
+| Workload | `plyresults` Native (Full Semantic) | `plyresults` WASM (Full Semantic) | `calamine 0.41.0` (Rust, Decode-Only*) | `exceljs 4.4.0` (Node, Decode-Only*) |
+| :--- | :---: | :---: | :---: | :---: |
+| 41 rows (`4.2 KB`) | **0.474 ms** (RSS 3.1 MiB) | **1.041 ms** | 0.311 ms | 4.022 ms |
+| 500 rows (`26.1 KB`) | **4.557 ms** (RSS 4.0 MiB) | **9.256 ms** | 2.870 ms | 17.140 ms |
+| 5,000 rows (`241.4 KB`) | **44.785 ms** (RSS 13.0 MiB) | **93.005 ms** | 29.301 ms | 178.987 ms |
+
+<sub>*Unequal workload: `calamine` (68 Rust crates) and `exceljs` (193 npm packages) perform generic cell extraction only without tournament header/tiebreak/shared-rank/pairing semantics or progressive zip-bomb ratio enforcement. On native decode-only, `calamine` is ~1.35x–1.5x faster than `plyresults` (`0.420 ms` / `4.113 ms` / `44.018 ms` at `opt-level = "s"`).</sub>
+
+- **Development baseline WASM artifact size:** `539.5 KiB` raw / `160.0 KiB` gzipped (`0` npm runtime dependencies).
+- **Initialization:** `2.02 ms` standalone Node.js `initSync()`, `5.09 ms` Next.js 15 server cold init (`0.63 ms` warm median parse across 25 requests; `0` matches in `.next/static`).
+- **Adversarial rejection:** 1 MiB zip bomb rejected in `0.0007 ms` native / `0.034 ms` WASM; `XFD1` sparse column overflow rejected in `0.010 ms` native / `0.051 ms` WASM.
+
+## Development & Verification
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked --all-features
+cargo +1.88.0 test --locked --all-features
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --all-features
+npm run build:wasm
+npm test
+openspec validate --all --strict --no-interactive
+```
 
 ## License
 
-MIT. Any admitted third-party component retains its original license and attribution. Chess-results and other provider names identify intended input sources, not affiliation or endorsement; data rights and provider access conditions remain separate from this library's license.
+MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Chess-results and other provider names identify intended input formats only, not affiliation or endorsement.

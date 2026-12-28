@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "policy": "Public GitHub CI uses only redistributable/synthetic fixtures. Non-redistributable provider HTML/XLSX captures remain local/private and are never published without explicit rights.",
+  "admitted_reference_cases": [
+    {
+      "id": "ref-tnr1470206-art0",
+      "provider": "chess-results.com",
+      "tnr": "1470206",
+      "art": 0,
+      "format": "team-swiss",
+      "language": "en",
+      "source_url": "https://chess-results.com/tnr1470206.aspx?lan=1&art=0",
+      "capture_date": "2026-09-17",
+      "permission_status": "local-private-oracle-only",
+      "redistributable_in_public_ci": false,
+      "expected_summary": {
+        "kind": "team",
+        "rows": 41,
+        "rank1_name": "Poland",
+        "rank1_match_points": "13",
+        "rank1_game_points": "21"
+      }
+    },
+    {
+      "id": "ref-tnr1393997-art1",
+      "provider": "chess-results.com",
+      "tnr": "1393997",
+      "art": 1,
+      "format": "individual",
+      "language": "en",
+      "source_url": "https://chess-results.com/tnr1393997.aspx?lan=1&art=1",
+      "capture_date": "2026-09-05",
+      "permission_status": "local-private-oracle-only",
+      "redistributable_in_public_ci": false,
+      "expected_summary": {
+        "kind": "player",
+        "rows": 6,
+        "rank1_name": "McShane, Luke J",
+        "rank1_game_points": "0"
+      }
+    },
+    {
+      "id": "ref-tnr1470206-art2-art3",
+      "provider": "chess-results.com",
+      "tnr": "1470206",
+      "art": 2,
+      "format": "team-swiss-pairings-boards",
+      "language": "en",
+      "source_url": "https://chess-results.com/tnr1470206.aspx?lan=1&art=2",
+      "capture_date": "2026-09-17",
+      "permission_status": "local-private-oracle-only",
+      "redistributable_in_public_ci": false,
+      "expected_summary": {
+        "rounds": 7,
+        "total_team_matches": 147,
+        "merged_board_matches": 140
+      }
+    }
+  ]
+}
