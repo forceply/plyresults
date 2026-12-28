@@ -686,8 +686,8 @@ fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32, PlyResultsError> {
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
-const CRC32_TABLE: [u32; 256] = {
-    let mut table = [0u32; 256];
+const CRC32_TABLES: [[u32; 256]; 4] = {
+    let mut tables = [[0u32; 256]; 4];
     let mut i = 0usize;
     while i < 256 {
         let mut c = i as u32;
@@ -700,16 +700,37 @@ const CRC32_TABLE: [u32; 256] = {
             };
             j += 1;
         }
-        table[i] = c;
+        tables[0][i] = c;
         i += 1;
     }
-    table
+    let mut level = 1;
+    while level < 4 {
+        let mut index = 0;
+        while index < 256 {
+            let prior = tables[level - 1][index];
+            tables[level][index] = tables[0][(prior & 0xff) as usize] ^ (prior >> 8);
+            index += 1;
+        }
+        level += 1;
+    }
+    tables
 };
 
 fn crc32_update(mut state: u32, bytes: &[u8]) -> u32 {
-    for &b in bytes {
+    // Four-byte reflected IEEE CRC update; identical incremental state,
+    // no alignment assumptions or unsafe loads.
+    let mut chunks = bytes.chunks_exact(4);
+    for chunk in &mut chunks {
+        let word = state ^ u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        let b = word.to_le_bytes();
+        state = CRC32_TABLES[3][usize::from(b[0])]
+            ^ CRC32_TABLES[2][usize::from(b[1])]
+            ^ CRC32_TABLES[1][usize::from(b[2])]
+            ^ CRC32_TABLES[0][usize::from(b[3])];
+    }
+    for &b in chunks.remainder() {
         let idx = ((state ^ u32::from(b)) & 0xFF) as usize;
-        state = CRC32_TABLE[idx] ^ (state >> 8);
+        state = CRC32_TABLES[0][idx] ^ (state >> 8);
     }
     state
 }
@@ -1335,7 +1356,7 @@ pub(crate) fn parse_worksheet_xml(
     let mut in_row = false;
     let mut current_row_num: Option<u32> = None;
     let mut current_row: Vec<String> = Vec::new();
-    let mut seen_cols_in_row: HashSet<usize> = HashSet::new();
+    let mut seen_cols_in_row = SeenColumns::default();
 
     let mut in_cell = false;
     let mut cell_col: Option<usize> = None;
@@ -1829,9 +1850,34 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
     Ok((value - 1, row_num))
 }
 
+// Default worksheet width is 256. Track it with four stack words;
+// caller-selected larger widths use a sparse fallback without preallocation.
+#[derive(Default)]
+struct SeenColumns {
+    small: [u64; 4],
+    wide: HashSet<usize>,
+}
+impl SeenColumns {
+    fn clear(&mut self) {
+        self.small = [0; 4];
+        self.wide.clear();
+    }
+    fn insert(&mut self, col: usize) -> bool {
+        if col < 256 {
+            let word = &mut self.small[col / 64];
+            let bit = 1u64 << (col % 64);
+            let is_new = *word & bit == 0;
+            *word |= bit;
+            is_new
+        } else {
+            self.wide.insert(col)
+        }
+    }
+}
+
 fn place_cell(
     row: &mut Vec<String>,
-    seen_cols: &mut HashSet<usize>,
+    seen_cols: &mut SeenColumns,
     col_idx: usize,
     value: String,
     limits: &ParseLimits,
@@ -1856,4 +1902,75 @@ fn place_cell(
     }
     row[col_idx] = value;
     Ok(())
+}
+
+#[cfg(test)]
+mod optimized_path_tests {
+    use super::*;
+
+    #[test]
+    fn crc_matches_bitwise_reference_at_every_length_and_chunk_split() {
+        let bytes: Vec<u8> = (0..129).map(|i| (i * 71) as u8).collect();
+        for len in 0..=bytes.len() {
+            let data = &bytes[..len];
+            let mut oracle = u32::MAX;
+            for &b in data {
+                oracle ^= u32::from(b);
+                for _ in 0..8 {
+                    oracle = if oracle & 1 != 0 {
+                        (oracle >> 1) ^ 0xedb8_8320
+                    } else {
+                        oracle >> 1
+                    };
+                }
+            }
+            assert_eq!(crc32_ieee(data), !oracle);
+            for split in 0..=len {
+                let state = crc32_update(u32::MAX, &data[..split]);
+                assert_eq!(crc32_update(state, &data[split..]), oracle);
+            }
+        }
+        assert_eq!(crc32_ieee(b"123456789"), 0xcbf4_3926);
+    }
+
+    #[test]
+    fn checked_columns_remain_exact_at_bitmap_and_wide_boundary() {
+        let mut seen = SeenColumns::default();
+        for col in [0, 63, 64, 127, 128, 191, 192, 255, 256, 4096] {
+            assert!(seen.insert(col));
+            assert!(!seen.insert(col));
+        }
+        seen.clear();
+        for col in [0, 255, 256, 4096] {
+            assert!(seen.insert(col));
+        }
+        let limits = ParseLimits {
+            max_columns: 300,
+            ..ParseLimits::default()
+        };
+        let sheet = "<worksheet><sheetData><row r='1'><c r='IV1'><v>1</v></c><c r='IW1'><v>2</v></c></row></sheetData></worksheet>";
+        let rows = parse_worksheet_xml(sheet, &[], &limits).unwrap();
+        assert_eq!(rows[0][255], "1");
+        assert_eq!(rows[0][256], "2");
+        let bad = sheet.replace("r='IV1'", "r='IW1'");
+        assert!(parse_worksheet_xml(&bad, &[], &limits).is_err());
+    }
+
+    #[test]
+    fn borrowed_cell_values_still_enforce_limits_and_entity_rules() {
+        assert!(matches!(
+            unescape_xml_text("literal").unwrap(),
+            Cow::Borrowed("literal")
+        ));
+        assert_eq!(unescape_xml_text("A&amp;B").unwrap(), "A&B");
+        assert!(unescape_xml_text("&not_admitted;").is_err());
+        assert!(parse_cell_ref("A1x", 256).is_err());
+        assert_eq!(parse_cell_ref("a000001", 256).unwrap(), (0, 1));
+        let limits = ParseLimits {
+            max_cell_bytes: 3,
+            ..ParseLimits::default()
+        };
+        let xml = "<worksheet><sheetData><row r='1'><c r='A1' t='s'><v>0</v></c></row></sheetData></worksheet>";
+        assert!(parse_worksheet_xml(xml, &["abcd".to_owned()], &limits).is_err());
+    }
 }
