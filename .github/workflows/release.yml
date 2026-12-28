@@ -1,7 +1,7 @@
 name: Native Rust release
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v0.2.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,9 +22,9 @@ jobs:
       - name: Validate candidate and immutable tag
         run: |
           set -euo pipefail
-          test "$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys;p=json.load(sys.stdin)["packages"][0];assert p["name"]=="plyresults" and p["publish"]==["crates-io"];print(p["version"])')" = 0.1.0
+          test "$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys;p=json.load(sys.stdin)["packages"][0];assert p["name"]=="plyresults" and p["publish"]==["crates-io"];print(p["version"])')" = 0.2.0
           if [[ "$GITHUB_EVENT_NAME" = push ]]; then
-            test "$GITHUB_REF" = refs/tags/v0.1.0
+            test "$GITHUB_REF" = refs/tags/v0.2.0
             git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           fi
       - run: cargo fmt --all -- --check
@@ -35,9 +35,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-out
-          cp target/package/plyresults-0.1.0.crate release-out/
-          (cd release-out && sha256sum plyresults-0.1.0.crate > SHA256SUMS.txt)
-          tar -tzf release-out/plyresults-0.1.0.crate
+          cp target/package/plyresults-0.2.0.crate release-out/
+          (cd release-out && sha256sum plyresults-0.2.0.crate > SHA256SUMS.txt)
+          tar -tzf release-out/plyresults-0.2.0.crate
       - name: Preflight registry credential presence
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
@@ -76,14 +76,14 @@ jobs:
           test -n "$CARGO_REGISTRY_TOKEN"
           (cd release-out && sha256sum -c SHA256SUMS.txt)
           cargo package --locked
-          cmp release-out/plyresults-0.1.0.crate target/package/plyresults-0.1.0.crate
-          url=https://static.crates.io/crates/plyresults/plyresults-0.1.0.crate
+          cmp release-out/plyresults-0.2.0.crate target/package/plyresults-0.2.0.crate
+          url=https://static.crates.io/crates/plyresults/plyresults-0.2.0.crate
           if ! curl -fsSL --max-time 20 "$url" -o /tmp/published-plyresults.crate; then
             cargo publish --locked
           fi
           for attempt in $(seq 1 24); do
             if curl -fsSL --max-time 20 "$url" -o /tmp/published-plyresults.crate; then
-              cmp release-out/plyresults-0.1.0.crate /tmp/published-plyresults.crate
+              cmp release-out/plyresults-0.2.0.crate /tmp/published-plyresults.crate
               break
             fi
             test "$attempt" -lt 24
@@ -95,10 +95,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! gh release view v0.1.0 >/dev/null 2>&1; then
-            gh release create v0.1.0 --verify-tag --title 'PlyResults 0.1.0' --notes-file docs/RELEASE-NOTES-0.1.0.md release-out/plyresults-0.1.0.crate release-out/SHA256SUMS.txt
+          if ! gh release view v0.2.0 >/dev/null 2>&1; then
+            gh release create v0.2.0 --verify-tag --title 'PlyResults 0.2.0' --notes-file docs/RELEASE-NOTES-0.2.0.md release-out/plyresults-0.2.0.crate release-out/SHA256SUMS.txt
           else
             mkdir -p /tmp/already-released
-            gh release download v0.1.0 -p plyresults-0.1.0.crate -D /tmp/already-released
-            cmp release-out/plyresults-0.1.0.crate /tmp/already-released/plyresults-0.1.0.crate
+            gh release download v0.2.0 -p plyresults-0.2.0.crate -D /tmp/already-released
+            cmp release-out/plyresults-0.2.0.crate /tmp/already-released/plyresults-0.2.0.crate
           fi
