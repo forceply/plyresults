@@ -5,7 +5,7 @@ const [op, file, repsRaw] = process.argv.slice(2);
 const reps=Number(repsRaw??1);
 if (!(Number.isInteger(reps)&&reps>0&&reps<=100)) throw Error('invalid repetitions');
 const t0=performance.now();
-const library=op==='exceljs'? await import('exceljs'):await import('plyresults/node');
+const library=op==='exceljs'? await import('exceljs'):await import(process.env.PLYRESULTS_QUAL_MODULE ?? 'plyresults/node');
 if(op!=='exceljs') library.initSync();
 const initMs=performance.now()-t0;
 const input=readFileSync(file);

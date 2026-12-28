@@ -1118,7 +1118,14 @@ fn check_depth(depth: usize, limits: &ParseLimits) -> Result<(), PlyResultsError
 }
 
 fn local_name(raw: &str) -> &str {
-    match raw.rfind(':') {
+    // XML names are usually very short and unprefixed; a bounded byte
+    // search avoids general-purpose memrchr dispatch on those names.
+    let colon = if raw.len() <= 16 {
+        raw.as_bytes().iter().rposition(|&b| b == b':')
+    } else {
+        raw.rfind(':')
+    };
+    match colon {
         Some(pos) => &raw[pos + 1..],
         None => raw,
     }
@@ -1797,10 +1804,10 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
     let mut value = 0usize;
     let mut letters = 0usize;
     let mut digits_start = None;
-    for (offset, ch) in trimmed.char_indices() {
+    for (offset, ch) in trimmed.bytes().enumerate() {
         if ch.is_ascii_alphabetic() && digits_start.is_none() {
             letters += 1;
-            let digit = (ch.to_ascii_uppercase() as usize) - ('A' as usize) + 1;
+            let digit = usize::from(ch.to_ascii_uppercase() - b'A') + 1;
             value = value
                 .checked_mul(26)
                 .and_then(|v| v.checked_add(digit))
