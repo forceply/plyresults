@@ -17,7 +17,10 @@ use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::{DataFormat, MZFlush, MZStatus};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 const EOCD_SIG: u32 = 0x0605_4b50;
 const CD_SIG: u32 = 0x0201_4b50;
@@ -924,7 +927,7 @@ fn extract_sheet_rid(e: &BytesStart<'_>) -> Result<Option<String>, PlyResultsErr
         let key = attr.key.as_ref();
         if key == "r:id" || (local_name(key) == "id" && key.contains(':')) {
             let val: &str = attr.value.as_ref();
-            return Ok(Some(unescape_xml_text(val)?));
+            return Ok(Some(unescape_xml_text(val)?.into_owned()));
         }
     }
     Ok(None)
@@ -1020,7 +1023,7 @@ fn collect_rel(
         })?;
         let key = local_name(attr.key.as_ref());
         let val: &str = attr.value.as_ref();
-        let val = unescape_xml_text(val)?;
+        let val = unescape_xml_text(val)?.into_owned();
         match key {
             "Id" => id = Some(val),
             "Type" => rel_type = val,
@@ -1101,9 +1104,9 @@ fn local_name(raw: &str) -> &str {
 }
 
 /// Unescape XML predefined entities, numeric character references, and legacy `&nbsp;`.
-pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
+pub(crate) fn unescape_xml_text(raw: &str) -> Result<Cow<'_, str>, PlyResultsError> {
     if !raw.contains('&') {
-        return Ok(raw.to_string());
+        return Ok(Cow::Borrowed(raw));
     }
     let mut out = String::with_capacity(raw.len());
     let mut i = 0usize;
@@ -1162,7 +1165,7 @@ pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
         }
         i = i + 1 + semi + 1;
     }
-    Ok(out)
+    Ok(Cow::Owned(out))
 }
 
 /// Parse OOXML `xl/sharedStrings.xml` with strict progressive limits and structural completeness.
@@ -1542,7 +1545,7 @@ pub(crate) fn parse_worksheet_xml(
                     rows.push(std::mem::take(&mut current_row));
                 } else if name == "c" && in_cell {
                     let resolved = resolve_cell_value(&cell_buf, cell_type, shared)?;
-                    let trimmed = resolved.trim().to_string();
+                    let trimmed = resolved.trim();
                     if trimmed.len() > limits.max_cell_bytes {
                         return Err(PlyResultsError::resource_limit(
                             format!(
@@ -1576,7 +1579,7 @@ pub(crate) fn parse_worksheet_xml(
                         &mut current_row,
                         &mut seen_cols_in_row,
                         idx,
-                        trimmed,
+                        trimmed.to_owned(),
                         limits,
                     )?;
 
@@ -1705,13 +1708,19 @@ fn parse_cell_attrs(
                 coord = Some(parse_cell_ref(val, limits.max_columns)?);
             }
             "t" => {
-                ctype = match val.trim().to_ascii_lowercase().as_str() {
-                    "s" => CellType::SharedString,
-                    "inlinestr" => CellType::InlineStr,
-                    "b" => CellType::Bool,
-                    "str" => CellType::FormulaStr,
-                    "e" => CellType::Error,
-                    _ => CellType::Default,
+                let val = val.trim();
+                ctype = if val.eq_ignore_ascii_case("s") {
+                    CellType::SharedString
+                } else if val.eq_ignore_ascii_case("inlinestr") {
+                    CellType::InlineStr
+                } else if val.eq_ignore_ascii_case("b") {
+                    CellType::Bool
+                } else if val.eq_ignore_ascii_case("str") {
+                    CellType::FormulaStr
+                } else if val.eq_ignore_ascii_case("e") {
+                    CellType::Error
+                } else {
+                    CellType::Default
                 };
             }
             _ => {}
@@ -1720,16 +1729,16 @@ fn parse_cell_attrs(
     Ok((coord, ctype))
 }
 
-fn resolve_cell_value(
-    raw: &str,
+fn resolve_cell_value<'a>(
+    raw: &'a str,
     ctype: CellType,
-    shared: &[String],
-) -> Result<String, PlyResultsError> {
+    shared: &'a [String],
+) -> Result<&'a str, PlyResultsError> {
     match ctype {
         CellType::SharedString => {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
-                return Ok(String::new());
+                return Ok("");
             }
             let idx = trimmed.parse::<usize>().map_err(|_| {
                 PlyResultsError::invalid_xml(
@@ -1737,7 +1746,7 @@ fn resolve_cell_value(
                     "invalid_shared_string_index",
                 )
             })?;
-            shared.get(idx).cloned().ok_or_else(|| {
+            shared.get(idx).map(String::as_str).ok_or_else(|| {
                 PlyResultsError::invalid_xml(
                     format!(
                         "shared string index {idx} out of bounds (table size {})",
@@ -1748,13 +1757,11 @@ fn resolve_cell_value(
             })
         }
         CellType::Bool => match raw.trim() {
-            "1" => Ok("TRUE".to_string()),
-            "0" => Ok("FALSE".to_string()),
-            other => Ok(other.to_string()),
+            "1" => Ok("TRUE"),
+            "0" => Ok("FALSE"),
+            other => Ok(other),
         },
-        CellType::InlineStr | CellType::FormulaStr | CellType::Default | CellType::Error => {
-            Ok(raw.to_string())
-        }
+        CellType::InlineStr | CellType::FormulaStr | CellType::Default | CellType::Error => Ok(raw),
     }
 }
 
@@ -1768,9 +1775,9 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
     }
     let mut value = 0usize;
     let mut letters = 0usize;
-    let mut digits = String::new();
-    for ch in trimmed.chars() {
-        if ch.is_ascii_alphabetic() && digits.is_empty() {
+    let mut digits_start = None;
+    for (offset, ch) in trimmed.char_indices() {
+        if ch.is_ascii_alphabetic() && digits_start.is_none() {
             letters += 1;
             let digit = (ch.to_ascii_uppercase() as usize) - ('A' as usize) + 1;
             value = value
@@ -1791,7 +1798,7 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
                 ));
             }
         } else if ch.is_ascii_digit() && letters > 0 {
-            digits.push(ch);
+            digits_start.get_or_insert(offset);
         } else {
             return Err(PlyResultsError::invalid_xml(
                 format!("malformed cell reference '{trimmed}'"),
@@ -1799,18 +1806,20 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
             ));
         }
     }
-    if letters == 0 || digits.is_empty() {
+    if letters == 0 || digits_start.is_none() {
         return Err(PlyResultsError::invalid_xml(
             format!("malformed cell reference '{trimmed}'"),
             "invalid_cell_ref",
         ));
     }
-    let row_num = digits.parse::<u32>().map_err(|_| {
-        PlyResultsError::invalid_xml(
-            format!("cell reference '{trimmed}' row number overflow"),
-            "invalid_cell_ref",
-        )
-    })?;
+    let row_num = trimmed[digits_start.expect("checked above")..]
+        .parse::<u32>()
+        .map_err(|_| {
+            PlyResultsError::invalid_xml(
+                format!("cell reference '{trimmed}' row number overflow"),
+                "invalid_cell_ref",
+            )
+        })?;
     if row_num == 0 {
         return Err(PlyResultsError::invalid_xml(
             format!("cell reference '{trimmed}' row must be >= 1"),
