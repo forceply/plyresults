@@ -1,7 +1,6 @@
 use calamine::{Reader, Xlsx};
 use serde_json::{Value, json};
 use std::{
-    alloc::{GlobalAlloc, Layout, System},
     env, fs,
     hint::black_box,
     io::Cursor,
@@ -9,10 +8,14 @@ use std::{
     time::Instant,
 };
 // Instrumentation belongs only to this isolated executable, not the published library.
+#[cfg(feature = "instrument-alloc")]
+use std::alloc::{GlobalAlloc, Layout, System};
+#[cfg(feature = "instrument-alloc")]
 struct Counting;
 static CALLS: AtomicU64 = AtomicU64::new(0);
 static BYTES: AtomicU64 = AtomicU64::new(0);
 // SAFETY: forward exactly the allocator's layout/ptr contracts to System.
+#[cfg(feature = "instrument-alloc")]
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         CALLS.fetch_add(1, Relaxed);
@@ -33,6 +36,7 @@ unsafe impl GlobalAlloc for Counting {
         unsafe { System.dealloc(p, l) }
     }
 }
+#[cfg(feature = "instrument-alloc")]
 #[global_allocator]
 static ALLOC: Counting = Counting;
 fn peak_rss_kib() -> Option<u64> {
@@ -91,6 +95,6 @@ fn main() {
     }
     println!(
         "{}",
-        json!({"value":value,"timings_ns":timings,"allocation_calls_and_requested_bytes":allocations,"peak_rss_kib":peak_rss_kib()})
+        json!({"value":value,"timings_ns":timings,"allocation_calls_and_requested_bytes":if cfg!(feature="instrument-alloc") {Some(allocations)} else {None},"peak_rss_kib":peak_rss_kib()})
     );
 }
