@@ -179,3 +179,22 @@ fn zero_fide_does_not_merge_players_and_named_round_is_not_numbered() {
     assert_eq!(t.schedule.entries[0].label.as_deref(), Some("Semifinal"));
     assert!(t.warnings.iter().any(|w| w.code == "round_number_unknown"));
 }
+
+#[test]
+fn padded_numeric_game_reference_matches_only_a_published_unique_round_number() {
+    let t=derive(br#"{"rounds":[{"id":"r001","name":"Round 1"},{"id":"r002","name":"Round 2"}],"games":[{"id":1,"roundSlug":"01","white":{"username":"a"},"black":{"username":"b"},"result":"1-0"}]}"#);
+    let RoomPairings::Individual(p) = t.pairings else {
+        panic!()
+    };
+    assert_eq!(p.rounds.len(), 2);
+    assert_eq!(p.rounds[0].rows.len(), 1);
+    assert!(p.rounds[1].rows.is_empty());
+    let bad=br#"{"rounds":[{"id":"one","name":"Round 1"},{"id":"two","name":"Round 1"}],"games":[{"id":1,"roundSlug":"01","white":{"username":"a"},"black":{"username":"b"},"result":"1-0"}]}"#;
+    assert_eq!(
+        derive_chesscom_room_json(bad, &RoomLimits::default())
+            .unwrap_err()
+            .detail
+            .as_deref(),
+        Some("ambiguous_round_reference")
+    );
+}

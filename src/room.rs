@@ -68,6 +68,7 @@ pub struct ChessComPlayer {
     /// Alternative classical rating field.
     pub elo_classical: Option<i64>,
     /// Alternative FIDE rating field.
+    #[serde(alias = "fide_rating")]
     pub fide_rating: Option<i64>,
     /// Published skill title.
     pub title: Option<String>,
@@ -103,8 +104,10 @@ pub struct ChessComRoomGame {
     /// Participant with Black pieces.
     pub black: ChessComPlayer,
     /// Published alternative White rating.
+    #[serde(alias = "white_elo")]
     pub white_elo: Option<i64>,
     /// Published alternative Black rating.
+    #[serde(alias = "black_elo")]
     pub black_elo: Option<i64>,
     /// Published White team when present.
     #[serde(alias = "white_team", alias = "whiteTeamName")]
@@ -179,12 +182,16 @@ pub struct ChessComRoom {
     #[serde(alias = "fide_rated", alias = "isFideRated")]
     pub fide_rated: Option<bool>,
     /// Published start in epoch seconds/milliseconds.
+    #[serde(alias = "start_time")]
     pub start_time: Option<i64>,
     /// Alternative numeric start field.
+    #[serde(alias = "start_date")]
     pub start_date: Option<i64>,
     /// Published end in epoch seconds/milliseconds.
+    #[serde(alias = "end_time")]
     pub end_time: Option<i64>,
     /// Alternative numeric end field.
+    #[serde(alias = "end_date")]
     pub end_date: Option<i64>,
     /// Published start string, preserved when present.
     pub start_at: Option<String>,
@@ -672,6 +679,19 @@ fn round_groups<'a>(
                 .or_insert(Some(i));
         }
     }
+    let mut numeric: HashMap<u32, Option<usize>> = HashMap::new();
+    for (i, group) in out.iter().enumerate() {
+        if let Some(n) = group.number.as_deref().and_then(|s| s.parse::<u32>().ok()) {
+            numeric
+                .entry(n)
+                .and_modify(|entry| {
+                    if *entry != Some(i) {
+                        *entry = None
+                    }
+                })
+                .or_insert(Some(i));
+        }
+    }
     let mut extra: HashMap<Option<&str>, usize> = HashMap::new();
     let mut ids: HashMap<&str, &ChessComRoomGame> = HashMap::with_capacity(r.games.len());
     for g in &r.games {
@@ -703,7 +723,10 @@ fn round_groups<'a>(
         .into_iter()
         .flatten()
         {
-            if let Some(x) = aliases.get(a) {
+            let candidate = aliases
+                .get(a)
+                .or_else(|| a.parse::<u32>().ok().and_then(|n| numeric.get(&n)));
+            if let Some(x) = candidate {
                 let idx = x.ok_or_else(|| invalid("ambiguous_round_reference"))?;
                 if matched.is_some_and(|old| old != idx) {
                     return Err(invalid("ambiguous_round_reference"));
