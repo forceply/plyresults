@@ -18,13 +18,12 @@ assert(WebAssembly.validate(wasmBytes), 'WASM binary must validate');
 webApi.initSync(wasmBytes);
 
 // Build native oracle CLI once
-execFileSync('cargo', ['build', '--locked', '--example', 'native_oracle_cli'], {
+execFileSync('cargo', ['build', '--locked', '--features', 'room-json', '--example', 'native_oracle_cli'], {
   cwd: rootDir,
   stdio: 'inherit',
 });
 const nativeBin = path.join(
-  rootDir,
-  'target',
+  process.env.CARGO_TARGET_DIR ? path.resolve(rootDir, process.env.CARGO_TARGET_DIR) : path.join(rootDir, 'target'),
   'debug',
   'examples',
   process.platform === 'win32' ? 'native_oracle_cli.exe' : 'native_oracle_cli',
@@ -167,6 +166,15 @@ for (const entry of manifest.fixtures) {
   const url = `https://s1.${domain}/tnr1470206.aspx?lan=1&art=3&rd=2`;
   const natRef = runNative(['parse_url', url]);
   assert.deepStrictEqual(nodeApi.parseChessResultsUrl(url), natRef.value);
+  for(const lan of ['0','-1','0&lan=1','invalid']){
+    const u=\`https://\${domain}/tnr123.aspx?art=1&lan=\${lan}\`;
+    const expected=runNative(['parse_url',u]);
+    for(const api of [nodeApi,webApi]){
+      let actual;try{actual={ok:true,value:api.parseChessResultsUrl(u)}}catch(e){actual={ok:false,error:e.toJSON()}}
+      assert.deepStrictEqual(actual,expected);
+      if(actual.ok) assert.equal(api.buildChessResultsExportUrl(actual.value),runNative(['build_url',JSON.stringify(actual.value)]).value);
+    }
+  }
   const natBuilt = runNative(['build_url', JSON.stringify(natRef.value)]);
   assert.strictEqual(nodeApi.buildChessResultsExportUrl(natRef.value), natBuilt.value);
 
@@ -184,3 +192,39 @@ for (const entry of manifest.fixtures) {
 }
 
 console.log(`PASS: ${checked} native == Node WASM == Web WASM parity checks succeeded across ${manifest.fixtures.length} admitted fixtures.`);
+
+// Unified model parity: exact native, Node and Web output, both lean and full.
+let canonicalChecks=0;
+const capture = (fn) => { try { return {ok:true,value:fn()}; } catch(e) { return {ok:false,error:e.toJSON()}; } };
+const supports=runNative(['provider_support']);
+for(const api of [nodeApi,webApi]) assert.deepStrictEqual(api.providerSupport(),supports.value);
+canonicalChecks++;
+for(const entry of manifest.fixtures){
+  if(entry.op==='read_sheet') continue;
+  const f=path.join(fixturesDir,entry.name);const bytes=readFileSync(f);
+  for(const retain of [false,true]){
+    const ctx={retain_provider_details:retain};
+    const expected=runNative(['canonical',f,entry.op,JSON.stringify(ctx)]);
+    for(const api of [nodeApi,webApi]) {
+      const actual=capture(()=>api.parseTournamentXlsx(bytes,entry.op,ctx));
+      assert.deepStrictEqual(actual,expected,`Canonical parity ${entry.name} ${retain}`);
+      if(actual.ok&&retain) assert.deepStrictEqual(actual.value.provider_details.sheet,api.parseXlsxAs(bytes,entry.op));
+    }
+    canonicalChecks++;
+  }
+}
+for(const name of ['individual','team','ambiguous']) {
+  const filename=path.join(rootDir,'fixtures','room',name+'.json');const bytes=readFileSync(filename);
+  for(const retain of [false,true]){
+    const ctx={retain_provider_details:retain};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
+    for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseExperimentalChessComRoom(bytes,ctx)),expected,`Room parity ${name} ${retain}`);
+    canonicalChecks++;
+  }
+}
+{
+ const team=path.join(fixturesDir,'team-pairings-art2.xlsx'),board=path.join(fixturesDir,'board-pairings-art3.xlsx');
+ const ctx={retain_provider_details:true},expected=runNative(['canonical_merge',team,board,JSON.stringify(ctx)]);
+ for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseTournamentTeamPairingsWithBoards(readFileSync(team),readFileSync(board),ctx)),expected);
+ canonicalChecks++;
+}
+console.log(`PASS: ${canonicalChecks} canonical native == Node WASM == Web WASM parity cases.`);

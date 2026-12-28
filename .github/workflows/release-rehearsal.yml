@@ -1,7 +1,7 @@
 name: Non-publishing package rehearsal
 on:
   push:
-    branches: [feat/qualify-plyresults-020-xlsx-release]
+    branches: [feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
           mkdir -p /tmp/rehearsal-rust/app/src
           tar -xzf rehearsal-out/plyresults-*.crate -C /tmp/rehearsal-rust
           printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.2.0" }' > /tmp/rehearsal-rust/app/Cargo.toml
-          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
+          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind, ParseLimits, tournament::{parse_tournament_xlsx, ChessResultsContext, TournamentView}};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    let canonical = parse_tournament_xlsx(&bytes, None, &ChessResultsContext::default(), &ParseLimits::default()).unwrap();' '    assert!(matches!(canonical.view, TournamentView::Standings { .. }));' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
           cargo run --manifest-path /tmp/rehearsal-rust/app/Cargo.toml --release
       - name: Verify clean external npm + TypeScript consumer from unpacked .tgz
         run: |
@@ -65,9 +65,12 @@ jobs:
           printf '%s\n' '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}' > tsconfig.json
           cat > check.ts << 'TS'
           import { readFileSync } from "node:fs";
-          import { parseXlsxStandings, PlyResultsError, type StandingsTable } from "plyresults";
+          import { parseXlsxStandings, parseTournamentXlsx, providerSupport, PlyResultsError, type StandingsTable, type TournamentSnapshot } from "plyresults";
           const st: StandingsTable = parseXlsxStandings(readFileSync(process.env.FIX_PATH!));
           if (st.kind !== "team" || st.rows.length !== 4) throw new Error("unexpected table");
+          const snapshot: TournamentSnapshot = parseTournamentXlsx(readFileSync(process.env.FIX_PATH!));
+          if (snapshot.view.kind !== "standings" || snapshot.view.rows.length !== 4 || snapshot.provider_details !== null) throw new Error("unexpected canonical view");
+          if (providerSupport().find(p => p.provider === "chess_com")?.level !== "experimental") throw new Error("unexpected provider level");
           try { parseXlsxStandings(new Uint8Array([1, 2, 3])); throw new Error("expected err"); }
           catch (e) { if (!(e instanceof PlyResultsError) || e.code !== "invalid_archive") throw e; }
           console.log("Rehearsal npm+TS consumer OK");

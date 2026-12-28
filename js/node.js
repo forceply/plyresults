@@ -34,6 +34,10 @@ const api = createApi(() => {
 
 export { PlyResultsError, SCHEMA_VERSION };
 export const {
+  providerSupport,
+  parseTournamentXlsx,
+  parseTournamentTeamPairingsWithBoards,
+  parseExperimentalChessComRoom,
   defaultParseLimits,
   readXlsxSheet,
   parseXlsxStandings,

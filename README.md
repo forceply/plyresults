@@ -23,6 +23,41 @@ PlyResults makes chess tournament information reusable in native applications, w
 
 > **Install the released version:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 registry packages are checksum-verified. The optimized XLSX parser is a 0.2.0 release candidate; published 0.1.0 remains unchanged.
 
+## Unified tournament model (0.2 development candidate)
+
+One typed model for standings, starting lists, games, team matches, round schedules and player histories, independent of provider. Existing table APIs remain available and do not pay projection overhead. A canonical view contains explicit source/authority/coverage metadata, source-scoped identity claims, exact decimal score text, and distinct missing/unknown/not-applicable/value states. It never guesses identity from a name, invents a missing board or treats provisional calculated standings as official.
+
+| Source | Support | Scope |
+|---|---|---|
+| Chess-results | **Verified** | Official published XLSX table contract; independently checked real and synthetic outcomes |
+| Chess.com | **Experimental** | Explicit opt-in caller-supplied room JSON; synthetic tests only; no verified live feed |
+| Lichess broadcasts | **Planned** | Documented snapshot adapter not yet implemented |
+| FIDE TRF | **Planned** | Local report file adapter not yet implemented |
+| Swiss-Manager | **Planned** | Local tournament file adapter not yet implemented |
+
+These are ForcePly qualification levels, not provider endorsement or guarantees of all source values. All source transport remains the host application's responsibility. Experimental derived rankings are never official.
+
+```rust
+use plyresults::{ParseLimits, tournament::{parse_tournament_xlsx, ChessResultsContext, provider_support}};
+fn example(bytes: &[u8]) -> Result<(), plyresults::PlyResultsError> {
+    let snapshot = parse_tournament_xlsx(bytes, None, &ChessResultsContext::default(), &ParseLimits::default())?;
+    println!("{:?}", snapshot.source.authority);
+    let supported = provider_support();
+    Ok(())
+}
+```
+
+```ts
+import { parseTournamentXlsx, parseExperimentalChessComRoom, providerSupport } from 'plyresults';
+const snapshot = parseTournamentXlsx(xlsxBytes); // local caller-supplied bytes
+const rich = parseTournamentXlsx(xlsxBytes, 'standings', { retain_provider_details: true });
+// Explicit experimental opt-in; caller supplies bounded JSON, not a web URL.
+const provisional = parseExperimentalChessComRoom(roomJsonBytes);
+console.log(providerSupport());
+```
+
+Lean canonical output is the default: existing owned fields are moved where practical rather than retaining two full representations. Set `retain_provider_details: true` for exact original parsed legacy tables/minimal room DTOs (not raw files). Loss visibility is explicit (`omitted_provider_detail`). The canonical team+boards API also uses the existing ambiguity-safe merge and returns its report. See [ADR-005](docs/adr/005-canonical-tournament-facts.md) and [qualification scope](docs/qualification/plyresults-020/RELEASE-SCOPE.md) for guarantees, caveats and release gating. **This candidate is not published.**
+
 ## Capabilities & Scope
 
 See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output support matrix and explicit non-goals.
@@ -138,7 +173,7 @@ export async function POST(req: Request) {
 
 Read the [competitive benchmark methodology, full timing/memory results and real official-export fidelity evidence](docs/qualification/plyresults-020/RECEIPT.md), including measured tradeoffs and limitations.
 
-The experimental provider-room interface is deferred to a separate development change; no live Chess.com room support is claimed or introduced in this release candidate.
+The optional Chess.com room projection is experimental and accepts caller-supplied JSON only. No live Chess.com endpoint or automated provider access is qualified.
 
 ### Historical 0.1.0 development baseline
 

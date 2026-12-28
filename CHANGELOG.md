@@ -6,7 +6,9 @@ All notable changes to PlyResults are documented in this file.
 
 - Optimize bounded OOXML decoding and semantic parsing while preserving typed Chess-results output and errors.
 - Qualify equal-grid comparisons with Calamine/ExcelJS, native/Node/Web parity and official-export equivalence; see `docs/qualification/plyresults-020/RECEIPT.md` for measurements and limitations.
-- The experimental Chess.com room interface remains a separate development change; no new provider API or transport support is included in 0.2.0.
+- Accept real Chess-results export language selector `lan=0` without weakening URL validation; verified on two authorized XLSX/HTML capture pairs.
+- Add provider-neutral canonical tournament snapshots and exact score/identity/provenance model with optional lossless original parsed details, Rust and generated WASM/TypeScript. Existing table APIs and parser hot paths remain unchanged.
+- Add explicitly experimental caller-supplied Chess.com room JSON projection through the existing bounded semantic core; synthetic qualification only. No live provider fetching or official ranking claim. Lichess, FIDE TRF and Swiss-Manager remain planned.
 
 ## [0.1.0] - 2026-12-28 (Rust and npm published separately)
 

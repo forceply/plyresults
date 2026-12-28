@@ -1,0 +1,30 @@
+// Public synthetic fixtures only; serve exact packaged Web WASM in real browser realms.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as nodeApi from '../pkg/node.js';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const pw=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+const specimens=[
+ {file:'fixtures/admitted/team-standings-annotated.xlsx',kind:'standings'},
+ {file:'fixtures/admitted/individual-pairings-art2.xlsx',kind:'individual_pairings'},
+ {file:'fixtures/admitted/round-schedule-art14.xlsx',kind:'round_schedule'},
+ {file:'fixtures/room/individual.json',room:true},
+ {file:'fixtures/room/team.json',room:true},
+ {file:'fixtures/room/ambiguous.json',room:true},
+];
+const capture=fn=>{try{return {ok:true,value:fn()}}catch(e){return {ok:false,error:e.toJSON()}}};
+const expected=specimens.map(s=>{const bytes=readFileSync(path.join(root,s.file));return capture(()=>s.room?nodeApi.parseExperimentalChessComRoom(bytes):nodeApi.parseTournamentXlsx(bytes,s.kind));});
+const paths=new Set(['pkg/web.js','pkg/core.js','pkg/plyresults_bg.js','pkg/plyresults_bg.wasm',...specimens.map(s=>s.file)]);
+const server=createServer((req,res)=>{const name=req.url.slice(1);if(!name){res.setHeader('content-type','text/html');res.end('<!doctype html><title>PlyResults synthetic browser qualification</title>');return;}if(!paths.has(name)){res.statusCode=404;res.end();return;}res.setHeader('content-type',name.endsWith('.js')?'text/javascript':name.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(readFileSync(path.join(root,name)));});
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});const base=`http://127.0.0.1:${server.address().port}/`;
+try{for(const engine of ['chromium','firefox','webkit']){
+ const browser=await pw[engine].launch({headless:true});try{
+  const context=await browser.newContext();await context.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  const page=await context.newPage();await page.goto(base);
+  const actual=await page.evaluate(async specimens=>{const api=await import('/pkg/web.js');await api.init();const outputs=[];for(const s of specimens){const bytes=new Uint8Array(await (await fetch('/'+s.file)).arrayBuffer());try{outputs.push({ok:true,value:s.room?api.parseExperimentalChessComRoom(bytes):api.parseTournamentXlsx(bytes,s.kind)})}catch(e){outputs.push({ok:false,error:e.toJSON()})}}return {outputs,support:api.providerSupport()};},specimens);
+  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
+ }finally{await browser.close();}
+}}finally{await new Promise(resolve=>server.close(resolve));}

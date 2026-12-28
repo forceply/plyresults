@@ -17,7 +17,7 @@ pub struct ChessResultsRef {
     pub art: u32,
     /// Optional validated numeric round selector (`rd`).
     pub round: Option<u32>,
-    /// Optional language code (`lan`, defaults to `1` = English).
+    /// Language code (`lan`, 0 is valid; defaults to 1 when absent).
     pub language: u32,
 }
 
@@ -221,12 +221,6 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
                             "invalid_language_param",
                         )
                     })?;
-                    if parsed == 0 {
-                        return Err(PlyResultsError::invalid_input(
-                            "language code (lan) must be >= 1",
-                            "invalid_language_param",
-                        ));
-                    }
                     if let Some(prev) = language
                         && prev != parsed
                     {
@@ -269,12 +263,6 @@ pub fn build_chess_results_export_url(
         return Err(PlyResultsError::invalid_input(
             format!("unsupported art view code '{}'", reference.art),
             "unsupported_art_code",
-        ));
-    }
-    if reference.language == 0 {
-        return Err(PlyResultsError::invalid_input(
-            "language code (lan) must be >= 1",
-            "invalid_language_param",
         ));
     }
     if reference.round == Some(0) {

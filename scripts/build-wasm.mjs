@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgDir = path.join(rootDir, 'pkg');
 const jsDir = path.join(rootDir, 'js');
-const wasmTarget = path.join(rootDir, 'target', 'wasm32-unknown-unknown', 'release', 'plyresults.wasm');
+const wasmTarget = path.join(process.env.CARGO_TARGET_DIR ? path.resolve(rootDir, process.env.CARGO_TARGET_DIR) : path.join(rootDir, 'target'), 'wasm32-unknown-unknown', 'release', 'plyresults.wasm');
 
 const EXPECTED_WASM_BINDGEN = '0.2.131';
 

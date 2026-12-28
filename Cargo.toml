@@ -19,6 +19,8 @@ include = [
     "CHANGELOG.md",
     "THIRD_PARTY_NOTICES.md",
     "docs/COVERAGE_MATRIX.md",
+    "docs/CHESSCOM_ROOM_PROVENANCE.md",
+    "docs/adr/*.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
 ]
 
@@ -27,9 +29,11 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 default = []
-wasm = ["dep:wasm-bindgen", "dep:serde_json"]
+room-json = ["dep:serde_json"]
+wasm = ["dep:wasm-bindgen", "room-json"]
 
 [dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["std"] }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
 quick-xml = { version = "0.43.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }

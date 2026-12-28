@@ -53,6 +53,43 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     let op = args.get(1).map(String::as_str).unwrap_or("");
     match op {
+        "provider_support" => emit(Ok(plyresults::tournament::provider_support())),
+        "canonical" => {
+            let bytes = fs::read(&args[2]).unwrap();
+            let kind: Option<TableKind> = if args[3] == "auto" {
+                None
+            } else {
+                Some(serde_json::from_value(serde_json::Value::String(args[3].clone())).unwrap())
+            };
+            let context = serde_json::from_str(&args[4]).unwrap();
+            let limits = parse_limits(args.get(5).map(String::as_str));
+            emit(plyresults::tournament::parse_tournament_xlsx(
+                &bytes, kind, &context, &limits,
+            ));
+        }
+        "canonical_merge" => {
+            let team = fs::read(&args[2]).unwrap();
+            let boards = fs::read(&args[3]).unwrap();
+            let context = serde_json::from_str(&args[4]).unwrap();
+            emit(
+                plyresults::tournament::parse_tournament_team_pairings_with_boards(
+                    &team,
+                    &boards,
+                    &context,
+                    &ParseLimits::default(),
+                ),
+            );
+        }
+        #[cfg(feature = "room-json")]
+        "canonical_room" => {
+            let bytes = fs::read(&args[2]).unwrap();
+            let context = serde_json::from_str(&args[3]).unwrap();
+            emit(plyresults::tournament::parse_experimental_chesscom_room(
+                &bytes,
+                &context,
+                &plyresults::room::RoomLimits::default(),
+            ));
+        }
         "default_limits" => emit(Ok(ParseLimits::default())),
         "read_sheet" => {
             let bytes = fs::read(&args[2]).unwrap();

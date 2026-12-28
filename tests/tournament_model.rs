@@ -1,0 +1,358 @@
+use plyresults::{
+    ChessResultsRef, ParseLimits, TableKind, parse_xlsx_as_with_limits, tournament::*,
+};
+const FIXTURES: &[(&[u8], TableKind, u32)] = &[
+    (
+        include_bytes!("../fixtures/admitted/team-standings-annotated.xlsx"),
+        TableKind::Standings,
+        1,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/individual-standings-multilingual-de.xlsx"),
+        TableKind::Standings,
+        1,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/starting-list-individual.xlsx"),
+        TableKind::StartingList,
+        0,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/team-pairings-art2.xlsx"),
+        TableKind::TeamPairings,
+        2,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/board-pairings-art3.xlsx"),
+        TableKind::BoardPairings,
+        3,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/individual-pairings-art2.xlsx"),
+        TableKind::IndividualPairings,
+        2,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/round-schedule-art14.xlsx"),
+        TableKind::RoundSchedule,
+        14,
+    ),
+    (
+        include_bytes!("../fixtures/admitted/player-history-inline-color.xlsx"),
+        TableKind::PlayerHistory,
+        9,
+    ),
+];
+fn context(art: u32, retain: bool) -> ChessResultsContext {
+    ChessResultsContext {
+        reference: Some(ChessResultsRef {
+            tnr: "12345".into(),
+            art,
+            round: None,
+            language: 1,
+        }),
+        retain_provider_details: retain,
+        ..Default::default()
+    }
+}
+#[test]
+fn every_sheet_round_trips_exact_legacy_and_lean_view() {
+    for &(bytes, kind, art) in FIXTURES {
+        let legacy = parse_xlsx_as_with_limits(bytes, kind, &ParseLimits::default()).unwrap();
+        let rich = parse_tournament_xlsx(
+            bytes,
+            Some(kind),
+            &context(art, true),
+            &ParseLimits::default(),
+        )
+        .unwrap();
+        let lean = parse_tournament_xlsx(
+            bytes,
+            Some(kind),
+            &context(art, false),
+            &ParseLimits::default(),
+        )
+        .unwrap();
+        assert_eq!(rich.view, lean.view);
+        assert_eq!(rich.source, lean.source);
+        assert_eq!(rich.metadata, lean.metadata);
+        assert_eq!(rich.warnings, lean.warnings);
+        assert!(!rich.omitted_provider_detail);
+        assert!(lean.omitted_provider_detail);
+        assert!(lean.provider_details.is_none());
+        assert_eq!(rich.source.authority, Authority::OfficialPublished);
+        assert_eq!(rich.source.support, SupportLevel::Verified);
+        assert!(
+            matches!(rich.provider_details,Some(ProviderDetails::ChessResults{sheet,..}) if sheet==legacy)
+        );
+        assert_eq!(
+            serde_json::from_slice::<TournamentSnapshot>(&serde_json::to_vec(&lean).unwrap())
+                .unwrap(),
+            lean
+        );
+    }
+}
+#[test]
+fn scores_are_exact_and_uncertainty_is_not_zero() {
+    for (raw, coefficient, scale) in [
+        ("0", "0", 0),
+        ("0.00", "0", 2),
+        ("1½", "15", 1),
+        ("½", "5", 1),
+        ("-0.25", "-25", 2),
+        ("9007199254740993.0020", "90071992547409930020", 4),
+    ] {
+        let v = ScoreText::new(raw.into());
+        assert_eq!(v.raw, raw);
+        assert_eq!(
+            v.decimal,
+            Fact::Value(ExactDecimal {
+                coefficient: coefficient.into(),
+                scale
+            })
+        );
+    }
+    for raw in ["?", "1,234", "+--", "1e3", "abc", "1.2.3"] {
+        assert_eq!(ScoreText::new(raw.into()).decimal, Fact::Unknown);
+    }
+    assert_ne!(
+        Fact::<ScoreText>::Missing,
+        Fact::Value(ScoreText::new("0".into()))
+    );
+    assert_ne!(Fact::<ScoreText>::Unknown, Fact::NotApplicable);
+}
+#[test]
+fn official_individual_pairings_preserve_results_and_byes() {
+    let s = parse_tournament_xlsx(
+        FIXTURES[5].0,
+        Some(TableKind::IndividualPairings),
+        &context(2, false),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    let TournamentView::Pairings { rounds, .. } = s.view else {
+        panic!()
+    };
+    assert!(rounds.iter().enumerate().all(|(i, r)| r.round.order == i));
+    let games: Vec<_> = rounds.iter().flat_map(|r| &r.games).collect();
+    assert!(
+        games
+            .iter()
+            .any(|g| g.status == GameStatus::Played && matches!(g.outcome, Fact::Value(_)))
+    );
+    assert!(
+        games
+            .iter()
+            .filter(|g| g.status == GameStatus::Bye)
+            .all(|g| g.outcome == Fact::NotApplicable)
+    );
+    assert!(games.iter().all(|g| g.provider_id == Fact::Missing));
+}
+#[test]
+fn source_context_is_validated_and_unknown_scope_not_invented() {
+    let local = parse_tournament_xlsx(
+        FIXTURES[0].0,
+        Some(TableKind::Standings),
+        &Default::default(),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(local.source.event_id, Fact::Missing);
+    assert_eq!(local.source.authority, Authority::SourceReported);
+    assert_eq!(local.source.coverage, Coverage::Unknown);
+    assert_eq!(
+        parse_tournament_xlsx(
+            FIXTURES[0].0,
+            Some(TableKind::Standings),
+            &context(2, false),
+            &ParseLimits::default()
+        )
+        .unwrap_err()
+        .detail
+        .as_deref(),
+        Some("snapshot_view_mismatch")
+    );
+    let c = ChessResultsContext {
+        revision: Some("x".repeat(100)),
+        ..Default::default()
+    };
+    let limits = ParseLimits {
+        max_cell_bytes: 20,
+        ..Default::default()
+    };
+    assert_eq!(
+        parse_tournament_xlsx(FIXTURES[0].0, Some(TableKind::Standings), &c, &limits)
+            .unwrap_err()
+            .detail
+            .as_deref(),
+        Some("snapshot_context_limit")
+    );
+    assert_eq!(
+        provider_support()
+            .iter()
+            .map(|p| p.level)
+            .collect::<Vec<_>>(),
+        vec![
+            SupportLevel::Verified,
+            SupportLevel::Experimental,
+            SupportLevel::Planned,
+            SupportLevel::Planned,
+            SupportLevel::Planned
+        ]
+    );
+    assert!(provider_support().iter().all(|p| !p.fetch_supported));
+}
+#[cfg(feature = "room-json")]
+#[test]
+fn experimental_rooms_same_primitives_never_official_or_name_joined() {
+    use plyresults::room::{RoomLimits, derive_chesscom_room_json};
+    for bytes in [
+        include_bytes!("../fixtures/room/individual.json").as_slice(),
+        include_bytes!("../fixtures/room/team.json").as_slice(),
+    ] {
+        let ctx = ExperimentalRoomContext {
+            retain_provider_details: true,
+            event_id: Some("synthetic".into()),
+            ..Default::default()
+        };
+        let rich = parse_experimental_chesscom_room(bytes, &ctx, &RoomLimits::default()).unwrap();
+        let lean = parse_experimental_chesscom_room(
+            bytes,
+            &ExperimentalRoomContext {
+                retain_provider_details: false,
+                ..ctx
+            },
+            &RoomLimits::default(),
+        )
+        .unwrap();
+        assert!(lean.observed.is_none());
+        assert!(rich.observed.is_some());
+        assert_eq!(rich.observed_games, lean.observed_games);
+        assert_eq!(rich.observed_participants, lean.observed_participants);
+        let legacy = derive_chesscom_room_json(bytes, &RoomLimits::default()).unwrap();
+        assert_eq!(legacy.derivation, rich.derivation);
+        assert!(!rich.derivation.authoritative);
+        assert_eq!(rich.views.len(), 4);
+        for (r, l) in rich.views.iter().zip(&lean.views) {
+            assert_eq!(r.source.support, SupportLevel::Experimental);
+            assert_eq!(r.source.authority, Authority::DerivedProvisional);
+            assert_eq!(r.view, l.view);
+            assert!(l.provider_details.is_none());
+            assert!(matches!(
+                r.provider_details,
+                Some(ProviderDetails::ChessComDerived { .. })
+            ));
+        }
+        let TournamentView::Standings { rows, .. } = &rich.views[0].view else {
+            panic!()
+        };
+        assert_eq!(rows.len(), legacy.standings.rows.len());
+        assert!(
+            rows.iter()
+                .all(|r| r.participant.provider_id == Fact::Missing)
+        );
+        assert!(
+            rich.observed_games
+                .iter()
+                .all(|g| matches!(g.game.provider_id, Fact::Value(_)))
+        );
+        assert_eq!(
+            serde_json::from_slice::<ExperimentalRoomSnapshot>(&serde_json::to_vec(&lean).unwrap())
+                .unwrap(),
+            lean
+        );
+    }
+    let x = parse_experimental_chesscom_room(
+        include_bytes!("../fixtures/room/individual.json"),
+        &Default::default(),
+        &RoomLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        x.observed_participants[0].name,
+        x.observed_participants[1].name
+    );
+    assert_ne!(
+        x.observed_participants[0].provider_id,
+        x.observed_participants[1].provider_id
+    );
+    assert!(
+        parse_experimental_chesscom_room(
+            include_bytes!("../fixtures/room/ambiguous.json"),
+            &Default::default(),
+            &RoomLimits::default()
+        )
+        .is_err()
+    );
+    let unsafe_number =
+        br#"{"name":"synthetic","players":[{"username":"x","rating":9007199254740993}]}"#;
+    assert_eq!(
+        parse_experimental_chesscom_room(
+            unsafe_number,
+            &Default::default(),
+            &RoomLimits::default()
+        )
+        .unwrap_err()
+        .detail
+        .as_deref(),
+        Some("snapshot_numeric_range")
+    );
+}
+#[test]
+fn design_level_future_facts_round_trip_without_provider_admission() {
+    let p = Participant {
+        kind: plyresults::EventKind::Player,
+        name: Fact::Value("Same name".into()),
+        provider_id: Fact::Value("007".into()),
+        id_namespace: Fact::Value(IdentityNamespace::FideTrfSeed),
+        fide_id: Fact::Missing,
+        title: Fact::Missing,
+        rating: Fact::Value("0".into()),
+        federation: Fact::Unknown,
+        club_or_city: Fact::NotApplicable,
+    };
+    let r = Round {
+        order: 0,
+        identifier: Fact::Value("Final A".into()),
+        label: Fact::Missing,
+        scheduled: ScheduleTime {
+            timestamp: Fact::Value("2026-12-28T15:00:00+02:00".into()),
+            end_timestamp: Fact::Missing,
+            date: Fact::Missing,
+            time: Fact::Missing,
+            timezone: Fact::Value("Europe/Athens".into()),
+        },
+        status: Fact::Unknown,
+    };
+    let g = Game {
+        provider_id: Fact::Missing,
+        board: Fact::Missing,
+        first: Side {
+            raw_label: Fact::Missing,
+            participant: Fact::Value(p),
+            color: Fact::Unknown,
+            points: Fact::Missing,
+        },
+        second: Side {
+            raw_label: Fact::Missing,
+            participant: Fact::NotApplicable,
+            color: Fact::NotApplicable,
+            points: Fact::Missing,
+        },
+        status: GameStatus::Withdrawn,
+        result: Fact::Unknown,
+        outcome: Fact::NotApplicable,
+    };
+    let view = TournamentView::Pairings {
+        participant_kind: plyresults::EventKind::Player,
+        rounds: vec![RoundPairings {
+            round: r,
+            games: vec![g],
+            matches: vec![],
+        }],
+    };
+    assert_eq!(
+        serde_json::from_slice::<TournamentView>(&serde_json::to_vec(&view).unwrap()).unwrap(),
+        view
+    );
+}

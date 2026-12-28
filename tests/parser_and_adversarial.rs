@@ -977,7 +977,9 @@ fn regression_provider_url_strict_validation() {
         format!("{scheme}://{base_domain}/tnr123.aspx?art=2&art=9"),
         format!("{scheme}://{base_domain}/tnr123.aspx?art=99"),
         format!("{scheme}://{base_domain}/tnr123.aspx?rd=0"),
-        format!("{scheme}://{base_domain}/tnr123.aspx?lan=0"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?lan=-1"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?lan=0&lan=1"),
+        format!("{scheme}://{base_domain}/tnr123.aspx?lan=invalid"),
     ] {
         let err = parse_chess_results_url(&bad).unwrap_err();
         assert_eq!(
@@ -993,6 +995,23 @@ fn regression_provider_url_strict_validation() {
     assert_eq!(ok_ref.tnr, "1470206");
     assert_eq!(ok_ref.art, 2);
     assert_eq!(ok_ref.round, Some(1));
+    // Authorized real provider captures establish lan=0 is valid. Synthetic ID
+    // and URL here avoid publishing fixture identities.
+    let zero =
+        parse_chess_results_url(&format!("{scheme}://{base_domain}/tnr123.aspx?art=1&lan=0"))
+            .unwrap();
+    assert_eq!(zero.language, 0);
+    assert!(
+        build_chess_results_export_url(&zero)
+            .unwrap()
+            .contains("lan=0&")
+    );
+    assert_eq!(
+        parse_chess_results_url(&format!("{scheme}://{base_domain}/tnr123.aspx?art=1"))
+            .unwrap()
+            .language,
+        1
+    );
 }
 
 #[test]

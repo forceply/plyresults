@@ -1,7 +1,7 @@
 name: Competitive qualification (non-publishing)
 on:
   push:
-    branches: [feat/qualify-real-provider-competitors, feat/derive-chesscom-room-tables, feat/qualify-plyresults-020-xlsx-release]
+    branches: [feat/qualify-real-provider-competitors, feat/derive-chesscom-room-tables, feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
   pull_request:
   workflow_dispatch:
     inputs:

@@ -293,3 +293,103 @@ pub fn derive_player_schedule_from_individual_pairings_json(
     let schedule = crate::derive_player_schedule_from_individual_pairings(&pairings, player_name);
     to_js_json(&schedule)
 }
+
+/// Return provider admission and exact scope metadata.
+#[wasm_bindgen]
+pub fn provider_support_json() -> Result<String, JsValue> {
+    to_js_json(&crate::tournament::provider_support())
+}
+
+fn parse_snapshot_context(
+    context_json: Option<String>,
+    limits: &ParseLimits,
+) -> Result<crate::tournament::ChessResultsContext, JsValue> {
+    match context_json {
+        None => Ok(crate::tournament::ChessResultsContext::default()),
+        Some(raw) => {
+            if raw.len() > limits.max_input_bytes {
+                return Err(to_js_err(PlyResultsError::resource_limit(
+                    "snapshot context JSON too large",
+                    "snapshot_context_limit",
+                )));
+            }
+            serde_json::from_str(&raw).map_err(|_| {
+                to_js_err(PlyResultsError::invalid_input(
+                    "invalid snapshot context",
+                    "snapshot_context_json",
+                ))
+            })
+        }
+    }
+}
+/// Parse the same bounded Chess-results workbook to canonical tournament facts.
+#[wasm_bindgen]
+pub fn parse_tournament_xlsx_json(
+    bytes: &[u8],
+    kind: Option<String>,
+    context_json: Option<String>,
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = parse_optional_limits(limits_json)?;
+    let context = parse_snapshot_context(context_json, &limits)?;
+    let kind = kind.as_deref().map(parse_table_kind).transpose()?;
+    to_js_json(
+        &crate::tournament::parse_tournament_xlsx(bytes, kind, &context, &limits)
+            .map_err(to_js_err)?,
+    )
+}
+/// Merge two official workbooks through the existing provider merger and canonical projection.
+#[wasm_bindgen]
+pub fn parse_tournament_team_pairings_with_boards_json(
+    team: &[u8],
+    boards: &[u8],
+    context_json: Option<String>,
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = parse_optional_limits(limits_json)?;
+    let context = parse_snapshot_context(context_json, &limits)?;
+    to_js_json(
+        &crate::tournament::parse_tournament_team_pairings_with_boards(
+            team, boards, &context, &limits,
+        )
+        .map_err(to_js_err)?,
+    )
+}
+/// Opt-in experimental room derivation; no verified live provider integration.
+#[wasm_bindgen]
+pub fn parse_experimental_chesscom_room_json(
+    bytes: &[u8],
+    context_json: Option<String>,
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = match limits_json {
+        None => crate::room::RoomLimits::default(),
+        Some(raw) => serde_json::from_str::<crate::room::RoomLimits>(&raw).map_err(|_| {
+            to_js_err(PlyResultsError::invalid_input(
+                "invalid room limits",
+                "invalid_room_limits",
+            ))
+        })?,
+    };
+    let context = match context_json {
+        None => crate::tournament::ExperimentalRoomContext::default(),
+        Some(raw) => {
+            if raw.len() > limits.max_json_bytes {
+                return Err(to_js_err(PlyResultsError::resource_limit(
+                    "snapshot context JSON too large",
+                    "snapshot_context_limit",
+                )));
+            }
+            serde_json::from_str(&raw).map_err(|_| {
+                to_js_err(PlyResultsError::invalid_input(
+                    "invalid room context",
+                    "snapshot_context_json",
+                ))
+            })?
+        }
+    };
+    to_js_json(
+        &crate::tournament::parse_experimental_chesscom_room(bytes, &context, &limits)
+            .map_err(to_js_err)?,
+    )
+}

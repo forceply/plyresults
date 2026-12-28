@@ -59,4 +59,9 @@ jobs:
           rm -rf "${ARCHIVE}" "wasm-bindgen-0.2.131-x86_64-unknown-linux-musl"
       - run: npm run build:wasm
       - run: npm test
+      - name: Real-browser canonical parity (public synthetic fixtures only)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/plyresults-browser" --no-audit --no-fund --ignore-scripts playwright@1.57.0
+          "$RUNNER_TEMP/plyresults-browser/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/plyresults-browser/node_modules/playwright/index.mjs" node scripts/test-browser-canonical.mjs
       - run: npx --yes @fission-ai/openspec@1.16.0 validate --all --strict --no-interactive
