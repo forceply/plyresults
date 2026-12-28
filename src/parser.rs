@@ -122,7 +122,7 @@ fn classify_header(key: &str) -> Role {
         | "командные очки" => Role::MatchPoints,
         "pts" | "points" | "gp" | "game points" | "gamepoints" | "ptos" | "punkte"
         | "brettpunkte" | "pkt" | "очки" | "נקודות" | "p" => Role::GamePoints,
-        "games" | "spiele" | "partidas" | "partien" | "parties" | "игры" | "משחקים" => {
+        "games" | "spiele" | "anz" | "partidas" | "partien" | "parties" | "игры" | "משחקים" => {
             Role::Games
         }
         "+" | "w" | "won" | "g" | "v" => Role::Plus,
@@ -130,9 +130,9 @@ fn classify_header(key: &str) -> Role {
         "-" | "l" | "lost" => Role::Minus,
         "rtg" | "elo" | "rating" | "dwz" | "fide rtg" | "elointern" | "rtgi" | "rtgn"
         | "fide-elo" | "рейтинг" | "מד כושר" | "elofide" => Role::Rating,
-        "sno" | "no" | "nr" | "start no" | "startnr" | "snr" | "stno" | "n°" | "№" | "номер"
-        | "מס" => Role::StartNo,
-        "fideid" | "fide id" | "fide-id" | "id" | "fide-nr" => Role::FideId,
+        "sno" | "no" | "nr" | "start no" | "startnr" | "snr" | "stno" | "no.ini" | "no. ini"
+        | "n°" | "№" | "номер" | "מס" => Role::StartNo,
+        "fideid" | "fide id" | "fide-id" | "fide-nr" => Role::FideId,
         "club/city"
         | "club"
         | "verein"
@@ -144,19 +144,17 @@ fn classify_header(key: &str) -> Role {
         | "клуб"
         | "מועדון" => Role::ClubOrCity,
         "" => Role::Ignore,
-        _ => match key
-            .strip_prefix("tb")
-            .or_else(|| key.strip_prefix("bh"))
-            .and_then(|rest| {
-                if key.starts_with("tb") {
-                    rest.trim().parse::<usize>().ok()
-                } else {
-                    None
-                }
-            }) {
-            Some(number) => Role::Tiebreak(number),
-            None => Role::Other,
-        },
+        _ => {
+            let tb_rest = key
+                .strip_prefix("tb")
+                .or_else(|| key.strip_prefix("wtg"))
+                .or_else(|| key.strip_prefix("desempate"))
+                .or_else(|| key.strip_prefix("des"));
+            match tb_rest.and_then(|rest| rest.trim().parse::<usize>().ok()) {
+                Some(number) => Role::Tiebreak(number),
+                None => Role::Other,
+            }
+        }
     }
 }
 
@@ -170,9 +168,17 @@ fn is_footer_row(row: &[String]) -> bool {
     key.starts_with("annotation")
         || key.starts_with("tie break")
         || key.starts_with("anmerkung")
+        || key.starts_with("anotación")
+        || key.starts_with("anotacion")
         || key.starts_with("wertung")
+        || key.starts_with("wtg")
+        || key.starts_with("desempate")
         || key.starts_with("you find all details")
+        || key.starts_with("sie finden alle details")
+        || key.starts_with("encontrará todos los detalles")
         || key.starts_with("chess-tournament-results-server")
+        || key.starts_with("der schachturnier-ergebnis-server")
+        || key.starts_with("servidor de resultados")
         || key.starts_with("alle details zu diesem turnier")
         || key.starts_with("vous trouverez tous les détails")
 }
@@ -296,6 +302,7 @@ fn extract_sheet_metadata(rows: &[Vec<String>], limit_row: usize) -> SheetMetada
         let lower = line.to_lowercase();
         if lower.starts_with("from the tournament-database")
             || lower.starts_with("aus der turnierdatenbank")
+            || lower.starts_with("de la base de datos de torneos")
             || parse_round_heading_details(row).is_some()
         {
             continue;
@@ -303,6 +310,9 @@ fn extract_sheet_metadata(rows: &[Vec<String>], limit_row: usize) -> SheetMetada
         if let Some(rest) = lower
             .strip_prefix("last update")
             .or_else(|| lower.strip_prefix("letzte aktualisierung"))
+            .or_else(|| lower.strip_prefix("die seite wurde zuletzt aktualisiert am"))
+            .or_else(|| lower.strip_prefix("última actualización"))
+            .or_else(|| lower.strip_prefix("ultima actualizacion"))
         {
             let value = line[line.len() - rest.len()..].trim();
             if !value.is_empty() {
@@ -348,12 +358,24 @@ fn extract_sheet_metadata(rows: &[Vec<String>], limit_row: usize) -> SheetMetada
     meta
 }
 
+fn is_banner_or_timestamp_line(line: &str) -> bool {
+    let lower = line.trim().to_lowercase();
+    lower.starts_with("from the tournament-database")
+        || lower.starts_with("aus der turnierdatenbank")
+        || lower.starts_with("de la base de datos de torneos")
+        || lower.starts_with("last update")
+        || lower.starts_with("letzte aktualisierung")
+        || lower.starts_with("die seite wurde zuletzt aktualisiert")
+        || lower.starts_with("última actualización")
+        || lower.starts_with("ultima actualizacion")
+}
+
 fn sheet_title(rows: &[Vec<String>], header_pos: usize) -> Option<String> {
     for row in rows[..header_pos.min(rows.len())].iter().rev() {
         let filled: Vec<&String> = row.iter().filter(|cell| !cell.trim().is_empty()).collect();
         if filled.len() == 1 && parse_round_heading_details(row).is_none() {
             let candidate = filled[0].trim();
-            if !candidate.is_empty() {
+            if !candidate.is_empty() && !is_banner_or_timestamp_line(candidate) {
                 return Some(candidate.to_string());
             }
         }
@@ -373,6 +395,8 @@ fn tiebreak_meanings(rows: &[Vec<String>]) -> HashMap<usize, String> {
             .strip_prefix("tie break")
             .or_else(|| lower.strip_prefix("tiebreak"))
             .or_else(|| lower.strip_prefix("wertung"))
+            .or_else(|| lower.strip_prefix("wtg"))
+            .or_else(|| lower.strip_prefix("desempate"))
         else {
             continue;
         };
@@ -398,6 +422,7 @@ fn annotated_role(meaning: &str) -> Option<Role> {
     let lower = meaning.trim().to_lowercase();
     if lower.starts_with("matchpoint")
         || lower.starts_with("match point")
+        || lower.starts_with("matchpunkte")
         || lower.starts_with("mannschaftspunkt")
     {
         return Some(Role::MatchPoints);
@@ -405,6 +430,8 @@ fn annotated_role(meaning: &str) -> Option<Role> {
     if lower.contains("game-point")
         || lower.contains("game point")
         || lower.starts_with("brettpunkte")
+        || lower.starts_with("spielepunkte")
+        || lower.starts_with("partienpunkte")
     {
         return Some(Role::GamePoints);
     }
@@ -413,7 +440,13 @@ fn annotated_role(meaning: &str) -> Option<Role> {
 
 fn skill_title(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    if !trimmed.is_empty() && trimmed.len() <= 8 && trimmed.chars().all(char::is_alphabetic) {
+    if !trimmed.is_empty()
+        && trimmed.len() <= 8
+        && trimmed.chars().any(char::is_alphabetic)
+        && trimmed
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '+' || c == '-')
+    {
         Some(trimmed.to_string())
     } else {
         None
@@ -452,14 +485,25 @@ fn column_for(
     })
 }
 
+/// Observed provider layout for bilingual team names: two adjacent team
+/// columns. Never guess that a mixed team/player column pair is bilingual.
+fn is_adjacent_bilingual_pair(indices: &[usize], keys: &[String]) -> bool {
+    indices.len() == 2
+        && indices[1] == indices[0] + 1
+        && indices.iter().all(|i| is_team_name_header(&keys[*i]))
+}
+
 fn find_standings_header(rows: &[Vec<String>]) -> Option<usize> {
     rows.iter().position(|row| {
-        let roles: Vec<Role> = row
+        let keys: Vec<String> = row.iter().map(|cell| header_key(cell)).collect();
+        let roles: Vec<Role> = keys.iter().map(|key| classify_header(key)).collect();
+        let name_indices: Vec<usize> = roles
             .iter()
-            .map(|cell| classify_header(&header_key(cell)))
+            .enumerate()
+            .filter_map(|(i, r)| (*r == Role::Name).then_some(i))
             .collect();
-        let name_count = roles.iter().filter(|r| **r == Role::Name).count();
-        roles.contains(&Role::Rank) && name_count == 1
+        roles.contains(&Role::Rank)
+            && (name_indices.len() == 1 || is_adjacent_bilingual_pair(&name_indices, &keys))
     })
 }
 
@@ -482,13 +526,14 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         .enumerate()
         .filter_map(|(i, r)| (*r == Role::Name).then_some(i))
         .collect();
-    if name_indices.len() != 1 {
+    if name_indices.len() != 1 && !is_adjacent_bilingual_pair(&name_indices, &keys) {
         return Err(PlyResultsError::shape_changed(
             "ambiguous standings header: multiple name/team columns found",
             "ambiguous_standings_header",
         ));
     }
     let name_idx = name_indices[0];
+    let secondary_name_idx = (name_indices.len() == 2).then(|| name_indices[1]);
 
     let kind = if is_team_name_header(&keys[name_idx]) {
         EventKind::Team
@@ -535,7 +580,21 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         if Some(index) == mp_idx || Some(index) == gp_idx {
             continue;
         }
-        if let Some(column) = column_for(role, index, &header[index], &meanings) {
+        if Some(index) == secondary_name_idx {
+            columns.push(StandingsColumn {
+                key: format!("extra{index}"),
+                label: header[index].trim().to_string(),
+                meaning: None,
+            });
+            column_indices.push(index);
+            continue;
+        }
+        if let Some(mut column) = column_for(role, index, &header[index], &meanings) {
+            // Several providers publish Rtg, RtgI and RtgN together. Preserve
+            // each value under a distinct stable key, never duplicate `rtg`.
+            if columns.iter().any(|c| c.key == column.key) {
+                column.key = format!("extra{index}");
+            }
             columns.push(column);
             column_indices.push(index);
         }
@@ -557,7 +616,9 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         if is_footer_row(row) {
             break;
         }
-        let Some(name) = cell_opt(row, name_idx) else {
+        let Some(name) =
+            cell_opt(row, name_idx).or_else(|| secondary_name_idx.and_then(|i| cell_opt(row, i)))
+        else {
             continue;
         };
         let raw_rank = rank_idx.and_then(|index| cell_opt(row, index));
@@ -697,18 +758,21 @@ pub fn parse_starting_list_sheet(
     for (index, role) in roles.iter().enumerate() {
         if matches!(
             role,
-            Role::StartNo
-                | Role::Name
-                | Role::Federation
-                | Role::Title
-                | Role::Rating
-                | Role::FideId
-                | Role::ClubOrCity
-                | Role::Ignore
-        ) {
+            Role::StartNo | Role::Name | Role::Federation | Role::Title | Role::Ignore
+        ) || Some(index) == rtg_idx
+            || Some(index) == fide_id_idx
+            || Some(index) == club_idx
+        {
             continue;
         }
-        if let Some(column) = column_for(role, index, &header[index], &empty_meanings) {
+        if let Some(mut column) = column_for(role, index, &header[index], &empty_meanings) {
+            if matches!(role, Role::Rating | Role::FideId | Role::ClubOrCity)
+                || columns
+                    .iter()
+                    .any(|c: &StandingsColumn| c.key == column.key)
+            {
+                column.key = format!("extra{index}");
+            }
             columns.push(column);
             column_indices.push(index);
         }
@@ -848,7 +912,9 @@ fn is_result_header(key: &str) -> bool {
 struct TeamPairingColumns {
     board_idx: usize,
     white_team_idx: usize,
+    white_team_alt_idx: Option<usize>,
     black_team_idx: usize,
+    black_team_alt_idx: Option<usize>,
     white_sno_idx: Option<usize>,
     black_sno_idx: Option<usize>,
     white_fed_idx: Option<usize>,
@@ -869,11 +935,22 @@ fn detect_team_pairing_columns(row: &[String]) -> Option<TeamPairingColumns> {
         .enumerate()
         .filter_map(|(i, k)| is_team_name_header(k).then_some(i))
         .collect();
-    if team_cols.len() != 2 {
-        return None;
-    }
-    let white_team_idx = team_cols[0];
-    let black_team_idx = team_cols[1];
+    let (white_team_idx, white_team_alt_idx, black_team_idx, black_team_alt_idx) =
+        if team_cols.len() == 2 {
+            (team_cols[0], None, team_cols[1], None)
+        } else if team_cols.len() == 4
+            && team_cols[1] == team_cols[0] + 1
+            && team_cols[3] == team_cols[2] + 1
+        {
+            (
+                team_cols[1],
+                Some(team_cols[0]),
+                team_cols[2],
+                Some(team_cols[3]),
+            )
+        } else {
+            return None;
+        };
     if black_team_idx <= white_team_idx + 1 {
         return None;
     }
@@ -922,7 +999,9 @@ fn detect_team_pairing_columns(row: &[String]) -> Option<TeamPairingColumns> {
         })
         .unwrap_or(0);
 
-    let white_sno_idx = keys[..white_team_idx]
+    let left_team_start = white_team_alt_idx.unwrap_or(white_team_idx);
+    let right_team_end = black_team_alt_idx.unwrap_or(black_team_idx);
+    let white_sno_idx = keys[..left_team_start]
         .iter()
         .enumerate()
         .skip(board_idx + 1)
@@ -930,13 +1009,15 @@ fn detect_team_pairing_columns(row: &[String]) -> Option<TeamPairingColumns> {
     let black_sno_idx = keys
         .iter()
         .enumerate()
-        .skip(black_team_idx + 1)
+        .skip(right_team_end + 1)
         .find_map(|(i, k)| is_sno(k).then_some(i));
 
     Some(TeamPairingColumns {
         board_idx,
         white_team_idx,
+        white_team_alt_idx,
         black_team_idx,
+        black_team_alt_idx,
         white_sno_idx,
         black_sno_idx,
         white_fed_idx: find_left(&is_fed),
@@ -962,8 +1043,12 @@ fn parse_team_pairing_row(row: &[String], cols: &TeamPairingColumns) -> Option<T
     if board.parse::<u32>().is_err() {
         return None;
     }
-    let white_raw = cell_at(row, cols.white_team_idx);
-    let black_raw = cell_at(row, cols.black_team_idx);
+    let white_raw = cell_opt(row, cols.white_team_idx)
+        .or_else(|| cols.white_team_alt_idx.and_then(|i| cell_opt(row, i)))
+        .unwrap_or_default();
+    let black_raw = cell_opt(row, cols.black_team_idx)
+        .or_else(|| cols.black_team_alt_idx.and_then(|i| cell_opt(row, i)))
+        .unwrap_or_default();
     let (white_team, white_fed_suffix) = split_team_name_and_federation(&white_raw);
     let (black_team, black_fed_suffix) = split_team_name_and_federation(&black_raw);
     if white_team.is_empty() || black_team.is_empty() {
@@ -1102,9 +1187,30 @@ fn is_board_marker_header(cell: &str) -> bool {
 
 /// Parse an `art=3` board-by-board team pairings sheet.
 pub fn parse_board_pairings_sheet(rows: &[Vec<String>]) -> Result<PairingsTable, PlyResultsError> {
+    #[derive(Clone, Copy)]
+    struct BoardMatchLayout {
+        home_title_col: usize,
+        home_name_col: usize,
+        home_rtg_col: usize,
+        away_title_col: usize,
+        away_name_col: usize,
+        away_rtg_col: usize,
+        result_col: usize,
+    }
+    let default_layout = BoardMatchLayout {
+        home_title_col: 1,
+        home_name_col: 2,
+        home_rtg_col: 3,
+        away_title_col: 5,
+        away_name_col: 6,
+        away_rtg_col: 7,
+        result_col: 8,
+    };
+
     let mut rounds = Vec::new();
     let mut current_round: Option<PairingRound> = None;
     let mut current_match: Option<TeamPairingRow> = None;
+    let mut current_layout = default_layout;
     let mut first_round_pos: Option<usize> = None;
 
     for (row_idx, row) in rows.iter().enumerate() {
@@ -1146,12 +1252,38 @@ pub fn parse_board_pairings_sheet(rows: &[Vec<String>]) -> Result<PairingsTable,
             {
                 r.rows.push(match_row);
             }
-            let board = cell_at(row, 1);
-            let white_raw = cell_at(row, 2);
-            let black_raw = cell_at(row, 6);
+            let dash_idx = row
+                .iter()
+                .enumerate()
+                .skip(3)
+                .find_map(|(i, c)| (c.trim() == "-").then_some(i))
+                .unwrap_or(4);
+            let away_title_col = dash_idx + 1;
+            let away_name_col = dash_idx + 2;
+            let away_rtg_col = dash_idx + 3;
+            let result_col = row
+                .iter()
+                .enumerate()
+                .skip(away_rtg_col + 1)
+                .rev()
+                .find_map(|(i, c)| (!c.trim().is_empty()).then_some(i))
+                .unwrap_or(away_rtg_col + 1);
+            current_layout = BoardMatchLayout {
+                home_title_col: 1,
+                home_name_col: 2,
+                home_rtg_col: 3,
+                away_title_col,
+                away_name_col,
+                away_rtg_col,
+                result_col,
+            };
+
+            let board = cell_at(row, current_layout.home_title_col);
+            let white_raw = cell_at(row, current_layout.home_name_col);
+            let black_raw = cell_at(row, current_layout.away_name_col);
             let (white_team, white_fed) = split_team_name_and_federation(&white_raw);
             let (black_team, black_fed) = split_team_name_and_federation(&black_raw);
-            let result = cell_opt(row, 8);
+            let result = cell_opt(row, current_layout.result_col);
             let status =
                 classify_pairing_status(non_empty_opt(&black_team).as_deref(), result.as_deref());
             let final_result = if status == PairingStatus::Unplayed {
@@ -1165,11 +1297,11 @@ pub fn parse_board_pairings_sheet(rows: &[Vec<String>]) -> Result<PairingsTable,
                 white_team,
                 white_team_raw: white_raw,
                 white_federation: white_fed,
-                white_start_no: cell_opt(row, 1),
+                white_start_no: cell_opt(row, current_layout.home_title_col),
                 black_team,
                 black_team_raw: black_raw,
                 black_federation: black_fed,
-                black_start_no: cell_opt(row, 5),
+                black_start_no: cell_opt(row, current_layout.away_title_col),
                 white_mp: None,
                 black_mp: None,
                 white_pts: None,
@@ -1190,13 +1322,15 @@ pub fn parse_board_pairings_sheet(rows: &[Vec<String>]) -> Result<PairingsTable,
             } else {
                 first.clone()
             };
-            let home_title = cell_opt(row, 1);
-            let (home_name, home_color) = clean_player_name_and_color(&cell_at(row, 2));
-            let home_rating = cell_opt(row, 3);
-            let away_title = cell_opt(row, 5);
-            let (away_name, away_color) = clean_player_name_and_color(&cell_at(row, 6));
-            let away_rating = cell_opt(row, 7);
-            let raw_result = cell_opt(row, 8);
+            let home_title = cell_opt(row, current_layout.home_title_col);
+            let (home_name, home_color) =
+                clean_player_name_and_color(&cell_at(row, current_layout.home_name_col));
+            let home_rating = cell_opt(row, current_layout.home_rtg_col);
+            let away_title = cell_opt(row, current_layout.away_title_col);
+            let (away_name, away_color) =
+                clean_player_name_and_color(&cell_at(row, current_layout.away_name_col));
+            let away_rating = cell_opt(row, current_layout.away_rtg_col);
+            let raw_result = cell_opt(row, current_layout.result_col);
 
             let home_is_bye = home_name.is_empty() || is_bye_label(&home_name);
             let away_is_bye = away_name.is_empty() || is_bye_label(&away_name);
@@ -1806,14 +1940,8 @@ pub fn parse_player_history_sheet(
         }
         let raw_name = cell_opt(row, name_idx);
         let opponent_name = raw_name.filter(|n| !is_bye_label(n));
-        let raw_result = cell_opt(row, res_idx);
-        let status = classify_pairing_status(opponent_name.as_deref(), raw_result.as_deref());
-        let result = if status == PairingStatus::Unplayed {
-            None
-        } else {
-            raw_result
-        };
-        let color = color_idx
+        let raw_result_full = cell_opt(row, res_idx);
+        let mut color = color_idx
             .and_then(|i| cell_opt(row, i))
             .map(|c| match c.to_lowercase().as_str() {
                 "w" | "white" | "weiß" | "weiss" | "б" => BoardColor::White,
@@ -1821,6 +1949,34 @@ pub fn parse_player_history_sheet(
                 _ => BoardColor::Unknown,
             })
             .unwrap_or(BoardColor::Unknown);
+        let raw_result = raw_result_full.map(|r| {
+            let trimmed = r.trim();
+            if color == BoardColor::Unknown {
+                if let Some(rest) = trimmed
+                    .strip_prefix("w ")
+                    .or_else(|| trimmed.strip_prefix("W "))
+                {
+                    color = BoardColor::White;
+                    return rest.trim().to_string();
+                }
+                if let Some(rest) = trimmed
+                    .strip_prefix("b ")
+                    .or_else(|| trimmed.strip_prefix("B "))
+                    .or_else(|| trimmed.strip_prefix("s "))
+                    .or_else(|| trimmed.strip_prefix("S "))
+                {
+                    color = BoardColor::Black;
+                    return rest.trim().to_string();
+                }
+            }
+            trimmed.to_string()
+        });
+        let status = classify_pairing_status(opponent_name.as_deref(), raw_result.as_deref());
+        let result = if status == PairingStatus::Unplayed {
+            None
+        } else {
+            raw_result
+        };
 
         out_rows.push(PlayerHistoryRow {
             round,
@@ -1849,7 +2005,21 @@ pub fn parse_player_history_sheet(
         .extra
         .iter()
         .find(|e| e.label.eq_ignore_ascii_case("name") || e.label.eq_ignore_ascii_case("player"))
-        .map(|e| e.value.clone());
+        .map(|e| e.value.clone())
+        .or_else(|| {
+            rows[..header_pos].iter().find_map(|r| {
+                let filled: Vec<&str> = r
+                    .iter()
+                    .map(|c| c.trim())
+                    .filter(|c| !c.is_empty())
+                    .collect();
+                if filled.len() == 2 && is_player_name_header(&header_key(filled[0])) {
+                    Some(filled[1].to_string())
+                } else {
+                    None
+                }
+            })
+        });
 
     Ok(PlayerHistoryTable {
         schema_version: SCHEMA_VERSION,

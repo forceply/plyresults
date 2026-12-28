@@ -1,7 +1,7 @@
 {
   "name": "plyresults",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Typed, bounded WebAssembly/TypeScript parser for official Chess-results tournament spreadsheets.",
   "license": "MIT",
@@ -46,6 +46,8 @@
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "CHANGELOG.md",
+    "docs/COVERAGE_MATRIX.md",
+    "docs/PROVENANCE_AND_COMPARISONS.md",
     "pkg/"
   ]
 }

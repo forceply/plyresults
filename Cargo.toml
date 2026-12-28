@@ -10,7 +10,7 @@ homepage = "https://forceply.com"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = false
+publish = ["crates-io"]
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -18,6 +18,8 @@ include = [
     "README.md",
     "CHANGELOG.md",
     "THIRD_PARTY_NOTICES.md",
+    "docs/COVERAGE_MATRIX.md",
+    "docs/PROVENANCE_AND_COMPARISONS.md",
 ]
 
 [lib]

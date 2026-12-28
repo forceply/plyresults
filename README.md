@@ -13,7 +13,7 @@ PlyResults is a standalone MIT library that parses official Chess-results `.xlsx
 - **Native Rust crate (`plyresults`):** Minimal dependency graph (`miniz_oxide`, `quick-xml`, `serde`; MSRV `1.88`) with zero network, filesystem, or UI dependencies.
 - **Generated npm package (`plyresults`):** Compiled from the exact same Rust core to WebAssembly (`wasm32-unknown-unknown`) with strict TypeScript declarations, zero npm runtime dependencies, and dual Node/server (`plyresults`) + browser/edge (`plyresults/web`) ESM entrypoints.
 
-> **Release status (0.1.0 RC):** Implementation and qualification are complete on the release-candidate branch; registry publication gates remain closed (`publish = false`, `"private": true`) pending owner sign-off.
+> **0.1.0 release:** Native Rust publication is independently qualified and tag-gated. The npm WASM package has a separate manual registry-publication stage; verify availability before installing it.
 
 ## Capabilities & Scope
 
@@ -27,6 +27,10 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 ## Usage
 
 ### Native Rust
+
+```sh
+cargo add plyresults@0.1.0
+```
 
 ```rust
 use plyresults::{
@@ -56,6 +60,8 @@ fn example(
 ```
 
 ### Node.js / TypeScript (Generated WASM)
+
+The following API is available from a locally built package. Check npm registry availability before using `npm install plyresults@0.1.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -114,7 +120,7 @@ export async function POST(req: Request) {
 
 ## Benchmarks
 
-Measured on Linux x86_64 (Intel Xeon E5-1620 v2 @ 3.70 GHz), `rustc 1.97.1` (`opt-level = "s"`, LTO), `wasm-bindgen 0.2.131`, `Node.js v24.13.0` over identical synthetic `.xlsx` inputs. Native Rust and Node WASM produce identical JSON SHA-256 digests on every workload. Full methodology, fixture SHA-256s, and comparator licenses live in [docs/PROVENANCE_AND_COMPARISONS.md](docs/PROVENANCE_AND_COMPARISONS.md).
+Development baseline measurements (pre-final locale fixes, not a claim of exact final-release timings) on Linux x86_64 (Intel Xeon E5-1620 v2 @ 3.70 GHz), `rustc 1.97.1` (`opt-level = "s"`, LTO), `wasm-bindgen 0.2.131`, `Node.js v24.13.0` over identical synthetic `.xlsx` inputs. Native Rust and Node WASM produced identical JSON SHA-256 digests on each measured baseline workload. Full methodology, fixture SHA-256s, and comparator licenses live in [docs/PROVENANCE_AND_COMPARISONS.md](docs/PROVENANCE_AND_COMPARISONS.md).
 
 ### Full Semantic Parsing vs. Decode-Only Comparators
 
@@ -126,7 +132,7 @@ Measured on Linux x86_64 (Intel Xeon E5-1620 v2 @ 3.70 GHz), `rustc 1.97.1` (`op
 
 <sub>*Unequal workload: `calamine` (68 Rust crates) and `exceljs` (193 npm packages) perform generic cell extraction only without tournament header/tiebreak/shared-rank/pairing semantics or progressive zip-bomb ratio enforcement. On native decode-only, `calamine` is ~1.35x–1.5x faster than `plyresults` (`0.420 ms` / `4.113 ms` / `44.018 ms` at `opt-level = "s"`).</sub>
 
-- **WASM artifact size:** `531.6 KiB` raw / `157.2 KiB` gzipped (`0` npm runtime dependencies).
+- **Development baseline WASM artifact size:** `539.5 KiB` raw / `160.0 KiB` gzipped (`0` npm runtime dependencies).
 - **Initialization:** `2.02 ms` standalone Node.js `initSync()`, `5.09 ms` Next.js 15 server cold init (`0.63 ms` warm median parse across 25 requests; `0` matches in `.next/static`).
 - **Adversarial rejection:** 1 MiB zip bomb rejected in `0.0007 ms` native / `0.034 ms` WASM; `XFD1` sparse column overflow rejected in `0.010 ms` native / `0.051 ms` WASM.
 

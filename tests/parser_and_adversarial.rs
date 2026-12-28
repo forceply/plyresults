@@ -1022,3 +1022,170 @@ fn deterministic_property_and_fuzz_smoke() {
         let _ = parse_chess_results_url(&url_candidate);
     }
 }
+
+#[test]
+fn regression_multilingual_bilingual_and_rating_identity_columns() {
+    // Synthetic, independently constructed from documented provider column roles.
+    let starting = build_xlsx_from_rows(&[
+        vec!["Synthetic starting rank"],
+        vec!["No.", "Name", "ID", "FideID", "Rtg", "RtgI", "RtgN"],
+        vec!["1", "Example, A", "213", "987654", "2450", "2440", "2460"],
+    ]);
+    let list = parse_xlsx_starting_list(&starting).unwrap();
+    assert_eq!(list.rows[0].fide_id.as_deref(), Some("987654"));
+    assert_eq!(list.rows[0].rating.as_deref(), Some("2450"));
+    assert_eq!(
+        list.rows[0].values,
+        vec![Some("213".into()), Some("2440".into()), Some("2460".into())]
+    );
+    assert_eq!(
+        list.columns
+            .iter()
+            .map(|c| c.key.as_str())
+            .collect::<Vec<_>>(),
+        ["extra2", "extra5", "extra6"]
+    );
+
+    let standings = build_xlsx_from_rows(&[
+        vec!["De la base de datos de torneos"],
+        vec!["Clasificación sintética"],
+        vec!["Última actualización 2026/01/01"],
+        vec!["Rk.", "No.Ini.", "Nombre", "Elo", "RtgI", "RtgN", "Des 1"],
+        vec!["1", "8", "Example, A", "2450", "2440", "2460", "5.5"],
+        vec!["Desempate1: points (game-points)"],
+    ]);
+    let table = parse_xlsx_standings(&standings).unwrap();
+    assert_eq!(table.title.as_deref(), Some("Clasificación sintética"));
+    assert_eq!(table.rows[0].start_no.as_deref(), Some("8"));
+    assert_eq!(table.rows[0].game_points.as_deref(), Some("5.5"));
+    assert_eq!(
+        table
+            .columns
+            .iter()
+            .map(|c| c.key.as_str())
+            .collect::<Vec<_>>(),
+        ["rtg", "extra4", "extra5"]
+    );
+    assert_eq!(table.rows[0].values.len(), table.columns.len());
+
+    let team = build_xlsx_from_rows(&[
+        vec!["Synthetic team standings"],
+        vec!["Rk.", "Team", "Team", "Anz", "Wtg1", "Wtg2"],
+        vec!["1", "Example Team", "地方隊", "3", "5", "10.5"],
+        vec!["Wtg1: Matchpunkte (2, 1, 0)"],
+        vec!["Wtg2: Spielepunkte"],
+    ]);
+    let table = parse_xlsx_standings(&team).unwrap();
+    assert_eq!(table.kind, EventKind::Team);
+    assert_eq!(table.rows[0].name, "Example Team");
+    assert_eq!(table.rows[0].match_points.as_deref(), Some("5"));
+    assert_eq!(table.rows[0].game_points.as_deref(), Some("10.5"));
+    assert_eq!(table.rows[0].values[0].as_deref(), Some("地方隊"));
+    assert_eq!(table.columns[0].key, "extra2");
+    let ambiguous = build_xlsx_from_rows(&[
+        vec!["Rk.", "Team", "Name", "Pts."],
+        vec!["1", "Team A", "Player A", "2"],
+    ]);
+    assert_eq!(
+        parse_xlsx_standings(&ambiguous).unwrap_err().code,
+        ErrorCode::ShapeChanged
+    );
+}
+
+#[test]
+fn regression_bilingual_team_and_shifted_board_pairings_and_inline_color() {
+    let team = build_xlsx_from_rows(&[
+        vec!["Round 1"],
+        vec![
+            "No.", "SNo", "Team", "Team", "MP", "Res.", ":", "Res.", "MP", "Team", "Team", "SNo",
+        ],
+        vec![
+            "1",
+            "11",
+            "地方甲",
+            "Example A",
+            "2",
+            "2",
+            ":",
+            "0",
+            "0",
+            "Example B",
+            "地方乙",
+            "12",
+        ],
+    ]);
+    let board = build_xlsx_from_rows(&[
+        vec!["Round 1"],
+        vec![
+            "Bo.",
+            "11",
+            "Example A",
+            "Rtg",
+            "",
+            "-",
+            "12",
+            "Example B",
+            "Rtg",
+            "",
+            "2 : 0",
+        ],
+        vec![
+            "1/1",
+            "IM+",
+            "Example One (w)",
+            "2200",
+            "",
+            "-",
+            "FM",
+            "Example Two (b)",
+            "2150",
+            "",
+            "1 - 0",
+        ],
+        vec![
+            "1/2",
+            "",
+            "Example Three (b)",
+            "2000",
+            "",
+            "-",
+            "",
+            "Example Four (w)",
+            "1950",
+            "",
+            "1 - 0",
+        ],
+    ]);
+    let mut teams = parse_xlsx_team_pairings(&team).unwrap();
+    let boards = parse_xlsx_board_pairings(&board).unwrap();
+    assert_eq!(teams.rounds[0].rows[0].white_team, "Example A");
+    assert_eq!(teams.rounds[0].rows[0].black_team, "Example B");
+    assert_eq!(
+        boards.rounds[0].rows[0].boards[0].home_title.as_deref(),
+        Some("IM+")
+    );
+    assert_eq!(
+        boards.rounds[0].rows[0].boards[0].away_rating.as_deref(),
+        Some("2150")
+    );
+    assert_eq!(
+        boards.rounds[0].rows[0].boards[1].white_name.as_deref(),
+        Some("Example Four")
+    );
+    assert_eq!(
+        merge_pairings_with_boards(&mut teams, &boards).matched_matches,
+        1
+    );
+    let history = build_xlsx_from_rows(&[
+        vec!["Name", "Example, A"],
+        vec!["Rd.", "Bo.", "Name", "Res."],
+        vec!["1", "1", "Example B", "w 1"],
+        vec!["2", "1", "Example C", "s ½"],
+    ]);
+    let table = parse_xlsx_player_history(&history).unwrap();
+    assert_eq!(table.player_name.as_deref(), Some("Example, A"));
+    assert_eq!(table.rows[0].color, BoardColor::White);
+    assert_eq!(table.rows[0].result.as_deref(), Some("1"));
+    assert_eq!(table.rows[1].color, BoardColor::Black);
+    assert_eq!(table.rows[1].result.as_deref(), Some("½"));
+}

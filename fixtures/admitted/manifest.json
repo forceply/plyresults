@@ -75,6 +75,54 @@
       "sha256": "61c6cc58052f04d988bbc832c78aa54ea0e80f78aa21420ab4bd94a473d4316e"
     },
     {
+      "name": "starting-list-distinct-identities.xlsx",
+      "op": "starting_list",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1314,
+      "sha256": "6de638757633fe2ed2890f50581e3873c86a2a63b3a0905a12e156b67cd484ef"
+    },
+    {
+      "name": "standings-multilingual-es.xlsx",
+      "op": "standings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1413,
+      "sha256": "0be9451a3115a7fc525991692e9769ffaa197aa9fc034cbe3524cc2337aa49c5"
+    },
+    {
+      "name": "standings-bilingual-team.xlsx",
+      "op": "standings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1354,
+      "sha256": "46725430b5d65829d937539faf3ac8083523c77d3b1fca30c8be185e420a268f"
+    },
+    {
+      "name": "team-pairings-bilingual.xlsx",
+      "op": "team_pairings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1360,
+      "sha256": "de16d0816e7315c4ac539064c8d3c688d1def0ed87e86c7c3bd0f0e2b5c66c7a"
+    },
+    {
+      "name": "board-pairings-shifted.xlsx",
+      "op": "board_pairings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1404,
+      "sha256": "70769544d1da50b31085f499aeccf9ab895c57d6aae39e7d3c9d88cfd9ef85ce"
+    },
+    {
+      "name": "player-history-inline-color.xlsx",
+      "op": "player_history",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1290,
+      "sha256": "212934e6892f94c739e6c33f1cd14a010df2f9abbd9d468f06887bf34794543e"
+    },
+    {
       "name": "adv-legacy-xls.bin",
       "op": "standings",
       "expect_ok": false,

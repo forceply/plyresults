@@ -308,6 +308,50 @@ const files = [
       },
     ]),
   },
+  {
+    name: 'starting-list-distinct-identities.xlsx', op: 'starting_list', expect_ok: true,
+    bytes: buildXlsx([
+      ['Synthetic starting rank'],
+      ['No.', 'Name', 'ID', 'FideID', 'Rtg', 'RtgI', 'RtgN'],
+      ['1', 'Example, A', '213', '987654', '2450', '2440', '2460'],
+    ]),
+  },
+  {
+    name: 'standings-multilingual-es.xlsx', op: 'standings', expect_ok: true,
+    bytes: buildXlsx([
+      ['De la base de datos de torneos'], ['Clasificación sintética'], ['Última actualización 2026/01/01'],
+      ['Rk.', 'No.Ini.', 'Nombre', 'Elo', 'RtgI', 'RtgN', 'Des 1'],
+      ['1', '8', 'Example, A', '2450', '2440', '2460', '5.5'], ['Desempate1: points (game-points)'],
+    ]),
+  },
+  {
+    name: 'standings-bilingual-team.xlsx', op: 'standings', expect_ok: true,
+    bytes: buildXlsx([
+      ['Synthetic team standings'], ['Rk.', 'Team', 'Team', 'Anz', 'Wtg1', 'Wtg2'],
+      ['1', 'Example Team', '地方隊', '3', '5', '10.5'], ['Wtg1: Matchpunkte (2, 1, 0)'], ['Wtg2: Spielepunkte'],
+    ]),
+  },
+  {
+    name: 'team-pairings-bilingual.xlsx', op: 'team_pairings', expect_ok: true,
+    bytes: buildXlsx([
+      ['Round 1'], ['No.', 'SNo', 'Team', 'Team', 'MP', 'Res.', ':', 'Res.', 'MP', 'Team', 'Team', 'SNo'],
+      ['1', '11', '地方甲', 'Example A', '2', '2', ':', '0', '0', 'Example B', '地方乙', '12'],
+    ]),
+  },
+  {
+    name: 'board-pairings-shifted.xlsx', op: 'board_pairings', expect_ok: true,
+    bytes: buildXlsx([
+      ['Round 1'], ['Bo.', '11', 'Example A', 'Rtg', '', '-', '12', 'Example B', 'Rtg', '', '2 : 0'],
+      ['1/1', 'IM+', 'Example One (w)', '2200', '', '-', 'FM', 'Example Two (b)', '2150', '', '1 - 0'],
+      ['1/2', '', 'Example Three (b)', '2000', '', '-', '', 'Example Four (w)', '1950', '', '1 - 0'],
+    ]),
+  },
+  {
+    name: 'player-history-inline-color.xlsx', op: 'player_history', expect_ok: true,
+    bytes: buildXlsx([
+      ['Name', 'Example, A'], ['Rd.', 'Bo.', 'Name', 'Res.'], ['1', '1', 'Example B', 'w 1'], ['2', '1', 'Example C', 's ½'],
+    ]),
+  },
   // Adversarial cases
   {
     name: 'adv-legacy-xls.bin',

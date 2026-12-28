@@ -10,16 +10,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.97.1
         with:
           targets: wasm32-unknown-unknown
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify publication gates remain closed
+      - name: Verify candidate identity (rehearsal cannot publish)
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8")); if(x.packages.some(p=>!Array.isArray(p.publish)||p.publish.length))process.exit(1)'
-          node -e 'if(require("./package.json").private!==true)process.exit(1)'
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.1.0"||!p.publish?.includes("crates-io"))process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.1.0"||p.private!==false)process.exit(1)'
       - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
         run: |
           set -euo pipefail
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p rehearsal-out
-          cargo package --locked --no-verify
+          cargo package --locked
           cp target/package/plyresults-*.crate rehearsal-out/
           npm pack --ignore-scripts --pack-destination rehearsal-out
           sha256sum rehearsal-out/plyresults-*.crate rehearsal-out/plyresults-*.tgz pkg/plyresults_bg.wasm | tee rehearsal-out/SHA256SUMS.txt

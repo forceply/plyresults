@@ -2,7 +2,7 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.1.0] - Unreleased (Release Candidate — awaiting owner approval)
+## [0.1.0] - 2026-12-28 (native release candidate; npm published separately)
 
 ### Added
 - **Pure, bounded Rust OOXML `.xlsx` decoder (`src/xlsx.rs`, `src/limits.rs`):** `#![forbid(unsafe_code)]`, streaming ZIP + `miniz_oxide` DEFLATE + IEEE CRC-32 + `quick-xml` parser with progressive pre-allocation `ParseLimits` (compressed size, entry count, per-entry and aggregate decompressed bytes, compression ratio, path traversal, duplicate entries, CRC/header consistency, forbidden `<!DOCTYPE>`/DTD, XML depth/events, row/column/sparse-index, and cell-size ceilings).
@@ -12,4 +12,8 @@ All notable changes to PlyResults are documented in this file.
   - Pure derived schedule builders (`derive_round_schedule_from_pairings`, `derive_team_schedule`, `derive_player_schedule_from_team_pairings`, `derive_player_schedule_from_individual_pairings`).
 - **Optional network-free provider helpers (`src/provider.rs`):** Allowlisted Chess-results URL validation (`parse_chess_results_url`, `build_chess_results_export_url`, `is_allowed_chess_results_host`) and `NotPublished` export classification (`classify_export_response`).
 - **Generated WebAssembly / TypeScript package (`wasm` feature, `pkg/`):** Single Rust core compiled to `wasm32-unknown-unknown` with `wasm-bindgen 0.2.131`, dual Node (`plyresults`) and browser/edge (`plyresults/web`) ESM entrypoints, strict `index.d.ts` declarations, and exact output/error parity with native Rust.
-- **Qualification & documentation:** 20 admitted synthetic + adversarial fixtures (`fixtures/admitted/manifest.json`), 40-check Native==Node==Web parity suite, external Rust/npm/Next.js 15 server-only consumer verification, paired benchmarks (`docs/PROVENANCE_AND_COMPARISONS.md`), and coverage matrix (`docs/COVERAGE_MATRIX.md`).
+- **Qualification & documentation:** 26 admitted synthetic + adversarial fixtures (`fixtures/admitted/manifest.json`), 58-check Native==Node==Web parity suite, external Rust/npm/Next.js 15 server-only consumer verification, paired benchmarks (`docs/PROVENANCE_AND_COMPARISONS.md`), and coverage matrix (`docs/COVERAGE_MATRIX.md`).
+
+### Fixed during final qualification
+- Recognize German and Spanish tournament labels, bilingual team columns, shifted board-pairing layouts, prefixed color/results, and distinguish FIDE ID from unrelated provider ID.
+- Preserve distinct rating columns using stable unique keys.
