@@ -23,7 +23,9 @@ const run=async()=>{
   }
   throw Error('invalid operation');
 };
-await run();await run();
+const warmups=Number(process.env.PLYRESULTS_QUAL_WARMUPS ?? 2);
+if(!Number.isInteger(warmups)||warmups<0||warmups>50)throw Error("invalid warmups");
+for(let i=0;i<warmups;i++) await run();
 let value,timings=[];
 for(let i=0;i<reps;i++){
   const t=performance.now();
