@@ -1,5 +1,7 @@
 name: Non-publishing package rehearsal
 on:
+  push:
+    branches: [feat/derive-chesscom-room-tables]
   workflow_dispatch:
 permissions:
   contents: read

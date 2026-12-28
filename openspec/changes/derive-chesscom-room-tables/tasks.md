@@ -8,6 +8,6 @@
 - [x] 2.3 Expose native Rust and generated WASM/TS binding through one semantic core; retain previous XLSX contracts.
 
 ## 3. Independent qualification
-- [ ] 3.1 (Synthetic native/WASM qualified; actual provider request HTTP 403, lawful local capture needed.) Original synthetic semantic/error regressions and native/Node/Web parity; real public room captures local only, verified against provider payload.
+- [ ] 3.1 (Synthetic native/WASM qualified; actual provider request HTTP 403; documented OTB room export permission and actual fixture still required.) Original synthetic semantic/error regressions and native/Node/Web parity; authorized actual-room captures local only, verified against provider payload and independent supported facts; see docs/CHESSCOM_ROOM_PROVENANCE.md.
 - [ ] 3.2 (Legacy equivalence and allocation/time comparison complete; hosted candidate gates pending.) Compare equivalent legacy-derived outputs and timings locally; document intentional corrections and limits of source data. Run full existing multi-platform CI and non-publishing archive rehearsal.
 - [ ] 3.3 Obtain independent technical/provenance review and separate owner authorization for 0.2.0 native/npm publication. Consumer migration only after verified registry release.

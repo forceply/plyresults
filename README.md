@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" width="176" alt="PlyResults emblem" />
+<img src="https://raw.githubusercontent.com/forceply/plyresults/main/assets/logo.png" width="176" alt="PlyResults emblem" />
 
 # PlyResults
 
@@ -47,7 +47,7 @@ assert!(!lean.derivation.authoritative);
 # Ok::<(), plyresults::PlyResultsError>(())
 ```
 
-The optional `room-json` feature accepts bounded UTF-8 JSON bytes, either flat or a nested `room` envelope. The generated Node/Web WASM methods `deriveChessComRoomCore(bytes, limits)` and `deriveChessComRoom(bytes, limits)` use the same Rust core; the lean method avoids extra roster and schedule allocations. **These methods are not available in published 0.1.0.** See [room source admission and qualification](docs/CHESSCOM_ROOM_PROVENANCE.md) and [0.2.0 XLSX competitive qualification evidence](docs/qualification/plyresults-020/RECEIPT.md).
+The optional `room-json` feature accepts bounded UTF-8 JSON bytes, either flat or a nested `room` envelope. The generated Node/Web WASM methods `deriveChessComRoomCore(bytes, limits)` and `deriveChessComRoom(bytes, limits)` use the same Rust core; the lean method avoids extra roster and schedule allocations. **These methods are not available in published 0.1.0.** The typed projection has synthetic native/WASM and legacy-contract qualification; validation against an authorized real Chess.com room export is still required. This is not a supported Chess.com network client. See [room source admission and qualification](docs/CHESSCOM_ROOM_PROVENANCE.md) and [0.2.0 XLSX competitive qualification evidence](docs/qualification/plyresults-020/RECEIPT.md).
 
 ## Usage
 
