@@ -1,0 +1,33 @@
+# Chess.com room derivation admission
+
+The owner authorized extraction of reusable tournament derivation behavior. The private application baseline was reviewed at `66178135edf2ed5517cdd69019002682a4de2ebd`; relevant table-synthesis history (`84399900`, `3177abbe`, `dbc12ed4`, `6db97451`) is owned by the project owner. The integration's provider HTTP and broadcast-game logic was excluded. Provider input field names are minimal independently defined interface facts, not copied application DTO source; a different author alias appeared in mixed provider/transport history and that file was not copied. The new derivation is original Rust, not a private application source dump; it preserves useful observed semantics and corrects known name-only identity and partial scoring problems. No credentials, private application context, third-party room bytes, player/operational data, PGN or live moves are admitted. Public CI uses generated synthetic fixtures only. Actual provider captures, if qualified, remain local and privately checksum recorded.
+
+## Independent local legacy comparison, 2026-12-28
+
+The comparison included the actual prior owner-controlled pure table module in an isolated temporary harness, with its unmodified DTOs and same typed synthetic input. The legacy source is not redistributed. Provider and host IO were excluded from both sides. Linux x86-64, Intel Xeon E5-1620 v2; Rust 1.97.1, identical `opt-level=s`, LTO and one codegen unit; alternating implementations, three warmups and 25 iterations (seven for the 2,500-player case). The corpus is deterministic: sequential anonymous synthetic identities, 8/10 explicit rounds, rotating adjacent opponents, alternating 1-0/0-1/draw results. The public `room_bench` example reproduces these input dimensions and current-library measurements. Exact normalized ranks, points, SB and wins and pairings' board/participant identities matched legacy for all three workloads. Date/identity/unknown, partial team and full DTO corrections are independently regression-tested, not waived in favor of old incorrect behavior.
+
+| Players / games | Legacy median | Lean median | Full median | Legacy → lean/full speedup |
+|---|---:|---:|---:|---:|
+| 64 / 256 | 0.720 ms | 0.323 ms | 0.378 ms | 2.23× / 1.90× |
+| 512 / 2,560 | 10.462 ms | 4.183 ms | 4.542 ms | 2.50× / 2.30× |
+| 2,500 / 12,500 | 238.380 ms | 29.737 ms | 30.676 ms | 8.02× / 7.77× |
+
+Allocation metering in a separate instrumentation pass (alloc/realloc count, requested cumulative bytes, peak incremental live allocated bytes, and retained output bytes before drop; not process RSS). Lean is the comparable standings+pairings operation; even lean has richer typed result/metadata fields than legacy. Full additionally returns a starting list and schedule. Both outputs are owned by design and not literally allocation-free.
+
+| Players | Operation | Alloc/realloc calls | Requested bytes | Peak incremental bytes | Retained bytes |
+|---:|---|---:|---:|---:|---:|
+| 64 | Legacy | 7,698 | 309,940 | 172,463 | 88,357 |
+| 64 | Lean | 2,525 | 230,254 | 191,242 | 133,079 |
+| 64 | Full | 2,676 | 257,074 | 191,242 | 147,637 |
+| 512 | Legacy | 77,332 | 3,092,461 | 1,652,620 | 834,879 |
+| 512 | Lean | 22,707 | 2,057,770 | 1,743,300 | 1,273,721 |
+| 512 | Full | 23,758 | 2,266,240 | 1,743,300 | 1,383,913 |
+| 2,500 | Legacy | 389,001 | 15,592,219 | 8,052,642 | 4,082,733 |
+| 2,500 | Lean | 110,521 | 9,997,909 | 8,456,430 | 6,221,116 |
+| 2,500 | Full | 117,748 | 11,048,919 | 8,456,430 | 6,754,752 |
+
+Cumulative requested allocations and calls fall in every measured case; peak remains 5–11% higher because the result retains more data, explicitly shown. Dense participant indices, borrowed common IDs/results, pre-sized output, and compact one-entry-per-scored-game SB scratch avoid the previous repeated identity strings and quadratic seeding lookup. Future performance gates compare same inputs, same output tier, exact semantic parity, and disclose material regressions rather than relying on absolute runner times.
+
+## Current outstanding release gate
+
+A direct lawful public Chess.com `searchv2` request from the build server returned HTTP 403. No restriction was bypassed, no third-party data was saved in the repository, and no actual-room parity claim is made. A lawful saved provider room capture or owner-authorized local provider test is required before actual provider qualification and release approval. Synthetic and legacy-equivalent evidence does not satisfy this gate.

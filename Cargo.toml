@@ -1,6 +1,6 @@
 [package]
 name = "plyresults"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -10,7 +10,7 @@ homepage = "https://forceply.com"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = ["crates-io"]
+publish = false
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -20,6 +20,7 @@ include = [
     "THIRD_PARTY_NOTICES.md",
     "docs/COVERAGE_MATRIX.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
+    "docs/CHESSCOM_ROOM_PROVENANCE.md",
 ]
 
 [lib]
@@ -27,9 +28,11 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 default = []
-wasm = ["dep:wasm-bindgen", "dep:serde_json"]
+room-json = ["dep:serde_json"]
+wasm = ["dep:wasm-bindgen", "room-json"]
 
 [dependencies]
+chrono = { version = "0.4.42", default-features = false, features = ["std"] }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
 quick-xml = { version = "0.43.0", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }

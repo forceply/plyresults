@@ -18,7 +18,7 @@ assert(WebAssembly.validate(wasmBytes), 'WASM binary must validate');
 webApi.initSync(wasmBytes);
 
 // Build native oracle CLI once
-execFileSync('cargo', ['build', '--locked', '--example', 'native_oracle_cli'], {
+execFileSync('cargo', ['build', '--locked', '--features', 'room-json', '--example', 'native_oracle_cli'], {
   cwd: rootDir,
   stdio: 'inherit',
 });
@@ -184,3 +184,32 @@ for (const entry of manifest.fixtures) {
 }
 
 console.log(`PASS: ${checked} native == Node WASM == Web WASM parity checks succeeded across ${manifest.fixtures.length} admitted fixtures.`);
+
+// Provider-room derivation: exact full typed DTO and error parity, original synthetic data only.
+const roomCases = [
+  ['individual.json', undefined],
+  ['team.json', undefined],
+  ['ambiguous.json', undefined],
+  ['individual.json', { max_json_bytes: 3 }],
+  ['team.json', { max_games: 1 }],
+];
+for (const [name, limits] of roomCases) {
+  const fixture = path.join(rootDir, 'fixtures', 'room', name);
+  for (const op of ['room', 'room_core']) {
+    const args = [op, fixture];
+    if (limits) args.push(JSON.stringify(limits));
+    const expected = runNative(args);
+    for (const api of [nodeApi, webApi]) {
+      let actual;
+      try {
+        const derive = op === 'room' ? api.deriveChessComRoom : api.deriveChessComRoomCore;
+        actual = { ok: true, value: derive(readFileSync(fixture), limits) };
+      } catch (e) {
+        assert(e instanceof api.PlyResultsError);
+        actual = { ok: false, error: e.toJSON() };
+      }
+      assert.deepStrictEqual(actual, expected, `Room parity: ${name} ${op}`);
+    }
+  }
+}
+console.log('PASS: 10 provider-room native / Node WASM / Web WASM DTO and error parity cases.');

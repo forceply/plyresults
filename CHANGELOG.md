@@ -2,6 +2,13 @@
 
 All notable changes to PlyResults are documented in this file.
 
+## 0.2.0 (unreleased)
+
+- Add native and Node/Web WASM Chess.com room derivation, with lean standings+pairings or full supplemental starting list/schedule output from one core.
+- Computed standings are always provisional, with explicit source scope, assumptions, typed missing/bye/forfeit/unplayed semantics and match completion checks; no network, moves, auth or live-stream logic.
+- Preserve stable identity and round membership, correct alternating team board colors and retain unresolved boards without inventing scores; reject conflicting duplicate game IDs.
+- 0.2.0 provider qualification and release remain subject to independent review and owner approval.
+
 ## [0.1.0] - 2026-12-28 (native release candidate; npm published separately)
 
 ### Added

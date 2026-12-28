@@ -24,6 +24,21 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 - **Progressive untrusted-archive safety:** Enforces input size, ZIP entry count, per-entry and aggregate actual decompressed bytes, compression ratio (defeating zip bombs before allocation), CRC-32 and local/central header consistency, path traversal and duplicate entry rejection, forbidden `<!DOCTYPE>`/DTD, XML depth/events, row/column/sparse-index (`XFD1`) caps, and cell-byte limits. Never decompresses embedded flag images or evaluates formulas/macros.
 - **Pure boundaries:** Core parsing never performs HTTP requests or caching. Optional network-free helpers validate allowlisted Chess-results URLs and classify HTML `"Record not found"` responses as `ErrorCode::NotPublished`.
 
+## Preview: room-derived tables (0.2.0 development branch)
+
+When a live Chess.com room exposes participants and games rather than official standings, the new pure room API derives **provisional** scores and pairings. It shares the existing versioned table DTOs and support for explicit unknowns without claiming that the provider supplied an official ranking. Transport, authentication, live streams and caching remain the host application's responsibility.
+
+```rust
+use plyresults::room::{derive_chesscom_room, derive_chesscom_room_core, ChessComRoom, RoomLimits};
+let room = ChessComRoom::default(); // Caller supplies provider facts.
+let lean = derive_chesscom_room_core(&room, &RoomLimits::default())?;
+let full = derive_chesscom_room(&room, &RoomLimits::default())?;
+assert!(!lean.derivation.authoritative);
+# Ok::<(), plyresults::PlyResultsError>(())
+```
+
+The optional `room-json` feature accepts bounded UTF-8 JSON bytes, either flat or a nested `room` envelope. The generated Node/Web WASM methods `deriveChessComRoomCore(bytes, limits)` and `deriveChessComRoom(bytes, limits)` use the same Rust core; the lean method avoids extra roster and schedule allocations. **These methods are not available in published 0.1.0.** See [room source admission and qualification](docs/CHESSCOM_ROOM_PROVENANCE.md).
+
 ## Usage
 
 ### Native Rust

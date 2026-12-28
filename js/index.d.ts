@@ -372,3 +372,40 @@ export function derivePlayerScheduleFromIndividualPairings(
   pairings: IndividualPairingsTable,
   playerName: string,
 ): CompetitorSchedule;
+
+/** Bounds on the room JSON and minimal projection. */
+export interface RoomLimits {
+  max_json_bytes: number;
+  max_games: number;
+  max_players: number;
+  max_rounds: number;
+  max_field_bytes: number;
+  max_projected_bytes: number;
+}
+export interface RoomDerivationInfo {
+  authoritative: false;
+  complete_scope: boolean;
+  ranking_basis: string;
+  scoring_basis: string;
+  format: string | null;
+  website: string | null;
+  fide_rated: boolean | null;
+  start_ms: number | null;
+  end_ms: number | null;
+}
+export type RoomPairings = {kind: "individual"; table: IndividualPairingsTable} | {kind: "team"; table: PairingsTable};
+export interface DerivedRoomTables {
+  schema_version: number;
+  derivation: RoomDerivationInfo;
+  standings: StandingsTable;
+  starting_list: StartingListTable;
+  pairings: RoomPairings;
+  schedule: RoundScheduleTable;
+  warnings: ParseWarning[];
+}
+/** Derives non-authoritative tables from bounded UTF-8 JSON bytes. No network. */
+export function deriveChessComRoom(bytes: BinaryInput, limits?: Partial<RoomLimits>): DerivedRoomTables;
+
+/** Lean output derived from the same semantic core, avoiding roster/schedule allocations. */
+export type DerivedRoomCore = Omit<DerivedRoomTables, "starting_list" | "schedule">;
+export function deriveChessComRoomCore(bytes: BinaryInput, limits?: Partial<RoomLimits>): DerivedRoomCore;

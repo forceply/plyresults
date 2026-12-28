@@ -53,6 +53,21 @@ fn main() {
     let args: Vec<String> = env::args().collect();
     let op = args.get(1).map(String::as_str).unwrap_or("");
     match op {
+        #[cfg(feature = "room-json")]
+        "room" | "room_core" => {
+            let bytes = fs::read(&args[2]).unwrap();
+            let limits = args
+                .get(3)
+                .map(|s| serde_json::from_str::<plyresults::room::RoomLimits>(s).unwrap())
+                .unwrap_or_default();
+            if op == "room_core" {
+                emit(plyresults::room::derive_chesscom_room_core_json(
+                    &bytes, &limits,
+                ));
+            } else {
+                emit(plyresults::room::derive_chesscom_room_json(&bytes, &limits));
+            }
+        }
         "default_limits" => emit(Ok(ParseLimits::default())),
         "read_sheet" => {
             let bytes = fs::read(&args[2]).unwrap();

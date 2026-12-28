@@ -1,0 +1,1544 @@
+//! Pure, bounded derivation from a caller-supplied Chess.com event room.
+//! A room is an observation, not an authoritative tournament ranking.
+use crate::{PlyResultsError, types::*};
+use serde::{Deserialize, Serialize};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet, HashMap},
+};
+
+/// Maximum resources for room derivation, in addition to the JSON byte cap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoomLimits {
+    /// Maximum input JSON bytes before decoding.
+    pub max_json_bytes: usize,
+    /// Maximum projected games.
+    pub max_games: usize,
+    /// Maximum roster entries.
+    pub max_players: usize,
+    /// Maximum explicit and derived rounds.
+    pub max_rounds: usize,
+    /// Maximum bytes in each projected text field.
+    pub max_field_bytes: usize,
+    /// Maximum aggregate projected UTF-8 bytes (typed input as well as JSON).
+    pub max_projected_bytes: usize,
+}
+impl Default for RoomLimits {
+    fn default() -> Self {
+        Self {
+            max_json_bytes: 8 * 1024 * 1024,
+            max_games: 25_000,
+            max_players: 5_000,
+            max_rounds: 1_000,
+            max_field_bytes: 4096,
+            max_projected_bytes: 32 * 1024 * 1024,
+        }
+    }
+}
+
+fn optional_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Text(String),
+        Number(u64),
+    }
+    Ok(Option::<Id>::deserialize(d)?.map(|id| match id {
+        Id::Text(s) => s,
+        Id::Number(n) => n.to_string(),
+    }))
+}
+
+/// Minimal participant details; no account credentials or live-game fields.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ChessComPlayer {
+    /// Stable provider username, when published.
+    pub username: String,
+    /// Human display name; never used alone to collapse participants.
+    pub name: Option<String>,
+    /// FIDE identifier, optionally numeric in JSON.
+    #[serde(deserialize_with = "optional_id", alias = "fide_id")]
+    pub fide_id: Option<String>,
+    /// Published rating, including an explicit zero.
+    pub rating: Option<i64>,
+    /// Alternative rating field.
+    pub elo: Option<i64>,
+    /// Alternative classical rating field.
+    pub elo_classical: Option<i64>,
+    /// Alternative FIDE rating field.
+    pub fide_rating: Option<i64>,
+    /// Published skill title.
+    pub title: Option<String>,
+    /// Published federation.
+    pub federation: Option<String>,
+    /// Alternative federation code.
+    #[serde(alias = "country", alias = "federationCode")]
+    pub fed: Option<String>,
+    /// Published team affiliation.
+    #[serde(alias = "teamName", alias = "team_name")]
+    pub team: Option<String>,
+}
+
+/// One observed board pairing in a room.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ChessComRoomGame {
+    /// Stable game identifier, when present.
+    #[serde(deserialize_with = "optional_id")]
+    pub id: Option<String>,
+    /// Provider round identifier.
+    #[serde(deserialize_with = "optional_id", alias = "round_id")]
+    pub round_id: Option<String>,
+    /// Provider round slug.
+    #[serde(alias = "round_slug")]
+    pub round_slug: Option<String>,
+    /// Published board number, if known.
+    pub board: Option<u32>,
+    /// Published team match table number.
+    pub table: Option<u32>,
+    /// Participant with White pieces.
+    pub white: ChessComPlayer,
+    /// Participant with Black pieces.
+    pub black: ChessComPlayer,
+    /// Published alternative White rating.
+    pub white_elo: Option<i64>,
+    /// Published alternative Black rating.
+    pub black_elo: Option<i64>,
+    /// Published White team when present.
+    #[serde(alias = "white_team", alias = "whiteTeamName")]
+    pub white_team: Option<String>,
+    /// Published Black team when present.
+    #[serde(alias = "black_team", alias = "blackTeamName")]
+    pub black_team: Option<String>,
+    /// Published result string (unknown values are not scored).
+    pub result: Option<String>,
+    /// Explicit provider pairing state, if present (e.g. bye/forfeit).
+    pub status: Option<String>,
+}
+
+/// Published round metadata. Missing completion is not a final match result.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ChessComRound {
+    /// Published stable identifier.
+    #[serde(deserialize_with = "optional_id")]
+    pub id: Option<String>,
+    /// Published slug.
+    pub slug: Option<String>,
+    /// Published round name.
+    pub name: Option<String>,
+    /// Published scheduled start, preserved verbatim.
+    #[serde(alias = "start_at")]
+    pub start_at: Option<String>,
+    /// Published scheduled end, preserved verbatim.
+    #[serde(alias = "end_at")]
+    pub end_at: Option<String>,
+    /// Explicit published round number when known.
+    #[serde(alias = "number", alias = "round_number")]
+    pub round_number: Option<u32>,
+    /// Explicit completed-round marker.
+    pub finished: Option<bool>,
+}
+
+/// Minimal reusable projection of a room JSON, without transport or live moves.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ChessComRoom {
+    /// Room display name.
+    pub name: String,
+    /// Tournament/event display name.
+    #[serde(alias = "event_name")]
+    pub event_name: Option<String>,
+    /// Explicit event type, if published.
+    #[serde(alias = "event_type")]
+    pub event_type: Option<String>,
+    /// Format label, if published.
+    pub format: Option<String>,
+    /// Source state label, if published.
+    pub status: Option<String>,
+    /// Provider-published numeric match scoring `win-draw-loss`.
+    pub scoring: Option<String>,
+    /// Optional explicit expected board count per team match.
+    pub expected_boards: Option<u32>,
+    /// Explicit assertion that the supplied room covers its entire event scope.
+    pub complete: Option<bool>,
+    /// Published time control.
+    #[serde(alias = "time_control", alias = "tc")]
+    pub time_control: Option<String>,
+    /// Alternative time-control label.
+    pub time_controls: Option<String>,
+    /// Published venue.
+    pub venue: Option<String>,
+    /// Alternative location label.
+    pub location: Option<String>,
+    /// Published official site URL as inert metadata, not fetched.
+    pub website: Option<String>,
+    /// Published FIDE-rated indicator.
+    #[serde(alias = "fide_rated", alias = "isFideRated")]
+    pub fide_rated: Option<bool>,
+    /// Published start in epoch seconds/milliseconds.
+    pub start_time: Option<i64>,
+    /// Alternative numeric start field.
+    pub start_date: Option<i64>,
+    /// Published end in epoch seconds/milliseconds.
+    pub end_time: Option<i64>,
+    /// Alternative numeric end field.
+    pub end_date: Option<i64>,
+    /// Published start string, preserved when present.
+    pub start_at: Option<String>,
+    /// Published end string, preserved when present.
+    pub end_at: Option<String>,
+    /// Observed player roster.
+    pub players: Vec<ChessComPlayer>,
+    /// Observed rounds.
+    pub rounds: Vec<ChessComRound>,
+    /// Observed games.
+    pub games: Vec<ChessComRoomGame>,
+}
+
+/// Explicit observed source scope and ranking assumptions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomDerivationInfo {
+    /// Always `false`: derived room standings are not official standings.
+    pub authoritative: bool,
+    /// Whether the caller supplied explicit complete scope.
+    pub complete_scope: bool,
+    /// Ranking rules used by this derivation, not claimed official.
+    pub ranking_basis: String,
+    /// Explicit or assumed calculation of match points.
+    pub scoring_basis: String,
+    /// Provider format, if supplied.
+    pub format: Option<String>,
+    /// Optional website metadata, never fetched.
+    pub website: Option<String>,
+    /// FIDE-rated indication, if supplied.
+    pub fide_rated: Option<bool>,
+    /// Normalized numeric or ISO start timestamp in epoch milliseconds.
+    pub start_ms: Option<i64>,
+    /// Normalized numeric or ISO end timestamp in epoch milliseconds.
+    pub end_ms: Option<i64>,
+}
+
+/// Either individual or team pairing output, using the shared table schema.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "table", rename_all = "snake_case")]
+pub enum RoomPairings {
+    /// Individual board pairings.
+    Individual(IndividualPairingsTable),
+    /// Team matches with board-level pairings.
+    Team(PairingsTable),
+}
+
+/// Lean room-derived tables for consumers that need only standings and pairings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DerivedRoomCore {
+    /// Shared schema version.
+    pub schema_version: u32,
+    /// Non-authoritative source provenance and scoring metadata.
+    pub derivation: RoomDerivationInfo,
+    /// Computed standings.
+    pub standings: StandingsTable,
+    /// Observed pairings.
+    pub pairings: RoomPairings,
+    /// Non-fatal source diagnostics.
+    pub warnings: Vec<ParseWarning>,
+}
+/// Room-derived presentation: computed values and provisional ordering only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DerivedRoomTables {
+    /// Shared schema version.
+    pub schema_version: u32,
+    /// Derivation provenance and scoring metadata.
+    pub derivation: RoomDerivationInfo,
+    /// Computed standings (ranks are explicitly provisional).
+    pub standings: StandingsTable,
+    /// Observed participant list ordered by rating (not official seeds).
+    pub starting_list: StartingListTable,
+    /// Pairings with published results and statuses.
+    pub pairings: RoomPairings,
+    /// Published/derived round schedule.
+    pub schedule: RoundScheduleTable,
+    /// Non-fatal diagnostics explaining source limitations.
+    pub warnings: Vec<ParseWarning>,
+}
+
+fn nonempty(s: Option<&str>) -> Option<String> {
+    s.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+fn key(s: &str) -> String {
+    s.trim().to_lowercase()
+}
+fn warn(w: &mut Vec<ParseWarning>, code: &str, message: &str) {
+    if !w.iter().any(|item| item.code == code) {
+        w.push(ParseWarning {
+            code: code.into(),
+            message: message.into(),
+        });
+    }
+}
+fn limit_error() -> PlyResultsError {
+    PlyResultsError::resource_limit("room projection exceeds configured limits", "room_limit")
+}
+fn invalid(detail: &str) -> PlyResultsError {
+    PlyResultsError::invalid_input("invalid or ambiguous room projection", detail)
+}
+fn rating(p: &ChessComPlayer) -> Option<String> {
+    p.rating
+        .or(p.elo)
+        .or(p.elo_classical)
+        .or(p.fide_rating)
+        .filter(|n| *n >= 0)
+        .map(|n| n.to_string())
+}
+fn display(p: &ChessComPlayer) -> String {
+    nonempty(p.name.as_deref()).unwrap_or_else(|| p.username.trim().to_owned())
+}
+fn timestamp(n: Option<i64>, iso: Option<&str>) -> Option<i64> {
+    n.filter(|n| *n >= 0)
+        .and_then(|n| {
+            if n < 1_000_000_000_000 {
+                n.checked_mul(1000)
+            } else {
+                Some(n)
+            }
+        })
+        .or_else(|| {
+            iso.and_then(|s| {
+                chrono::DateTime::parse_from_rfc3339(s)
+                    .ok()
+                    .map(|t| t.timestamp_millis())
+            })
+        })
+}
+fn points(q: u64) -> String {
+    // exact quarter units, including SB quarters
+    let n = q / 4;
+    match q % 4 {
+        0 => n.to_string(),
+        1 => format!("{n}.25"),
+        2 => {
+            if n == 0 {
+                "½".into()
+            } else {
+                format!("{n}½")
+            }
+        }
+        _ => format!("{n}.75"),
+    }
+}
+fn result_status(
+    g: &ChessComRoomGame,
+    w: &mut Vec<ParseWarning>,
+) -> (PairingStatus, Option<(u64, u64)>) {
+    let raw = g.result.as_deref().unwrap_or("").trim();
+    let norm: Cow<'_, str> = match raw {
+        "1-0" | "0-1" | "½-½" | "1/2-1/2" | "0.5-0.5" | "*" | "" | "bye" | "+--" | "--+"
+        | "1f-0f" | "0f-1f" => Cow::Borrowed(raw),
+        _ => Cow::Owned(
+            raw.to_ascii_lowercase()
+                .replace('½', "1/2")
+                .replace(':', "-")
+                .replace(',', ".")
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect(),
+        ),
+    };
+    let status = folded(g.status.as_deref().unwrap_or(""));
+    if status == "bye" || norm == "bye" {
+        return (PairingStatus::Bye, None);
+    }
+    if status == "forfeit" || matches!(norm.as_ref(), "+--" | "--+" | "1f-0f" | "0f-1f") {
+        let p = match norm.as_ref() {
+            "+--" | "1f-0f" | "1-0" => Some((4, 0)),
+            "--+" | "0f-1f" | "0-1" => Some((0, 4)),
+            _ => None,
+        };
+        if p.is_none() {
+            warn(
+                w,
+                "unknown_forfeit_score",
+                "Forfeit without a recognized published score is not scored.",
+            );
+        }
+        return (PairingStatus::Forfeit, p);
+    }
+    if matches!(status.as_ref(), "unplayed" | "ongoing" | "scheduled")
+        && !raw.is_empty()
+        && raw != "*"
+    {
+        warn(
+            w,
+            "conflicting_result_status",
+            "Explicit unfinished status conflicts with a result; score withheld.",
+        );
+        return (PairingStatus::Unplayed, None);
+    }
+    let p = match norm.as_ref() {
+        "1-0" => Some((4, 0)),
+        "0-1" => Some((0, 4)),
+        "½-½" | "1/2-1/2" | "0.5-0.5" => Some((2, 2)),
+        _ => None,
+    };
+    if p.is_some() {
+        (PairingStatus::Played, p)
+    } else {
+        if !norm.is_empty() && norm != "*" {
+            warn(
+                w,
+                "unknown_result",
+                "An unrecognized result is preserved but not scored.",
+            );
+        }
+        (PairingStatus::Unplayed, None)
+    }
+}
+fn validate(r: &ChessComRoom, l: &RoomLimits) -> Result<(), PlyResultsError> {
+    if [
+        l.max_json_bytes,
+        l.max_games,
+        l.max_players,
+        l.max_rounds,
+        l.max_field_bytes,
+        l.max_projected_bytes,
+    ]
+    .contains(&0)
+    {
+        return Err(invalid("invalid_room_limits"));
+    }
+    if r.games.len() > l.max_games
+        || r.players.len() > l.max_players
+        || r.rounds.len() > l.max_rounds
+    {
+        return Err(limit_error());
+    }
+    let total = std::cell::Cell::new(0usize);
+    let check = |v: Option<&str>| {
+        let len = v.map_or(0, str::len);
+        let next = total.get().saturating_add(len);
+        if len > l.max_field_bytes || next > l.max_projected_bytes {
+            Err(limit_error())
+        } else {
+            total.set(next);
+            Ok(())
+        }
+    };
+    for v in [
+        Some(r.name.as_str()),
+        r.event_name.as_deref(),
+        r.event_type.as_deref(),
+        r.format.as_deref(),
+        r.status.as_deref(),
+        r.scoring.as_deref(),
+        r.time_control.as_deref(),
+        r.time_controls.as_deref(),
+        r.venue.as_deref(),
+        r.location.as_deref(),
+        r.website.as_deref(),
+        r.start_at.as_deref(),
+        r.end_at.as_deref(),
+    ] {
+        check(v)?;
+    }
+    let player = |p: &ChessComPlayer| -> Result<(), PlyResultsError> {
+        for v in [
+            Some(p.username.as_str()),
+            p.name.as_deref(),
+            p.fide_id.as_deref(),
+            p.title.as_deref(),
+            p.federation.as_deref(),
+            p.fed.as_deref(),
+            p.team.as_deref(),
+        ] {
+            check(v)?;
+        }
+        Ok(())
+    };
+    for p in &r.players {
+        player(p)?;
+    }
+    for g in &r.games {
+        player(&g.white)?;
+        player(&g.black)?;
+        for v in [
+            g.id.as_deref(),
+            g.round_id.as_deref(),
+            g.round_slug.as_deref(),
+            g.white_team.as_deref(),
+            g.black_team.as_deref(),
+            g.result.as_deref(),
+            g.status.as_deref(),
+        ] {
+            check(v)?;
+        }
+    }
+    for r in &r.rounds {
+        for v in [
+            r.id.as_deref(),
+            r.slug.as_deref(),
+            r.name.as_deref(),
+            r.start_at.as_deref(),
+            r.end_at.as_deref(),
+        ] {
+            check(v)?;
+        }
+    }
+    Ok(())
+}
+
+fn trimmed(s: Option<&str>) -> Option<&str> {
+    s.map(str::trim).filter(|v| !v.is_empty())
+}
+fn valid_fide(s: Option<&str>) -> Option<&str> {
+    let s = trimmed(s)?;
+    if s.bytes().all(|c| c.is_ascii_digit()) && s.bytes().any(|c| c != b'0') {
+        Some(s)
+    } else {
+        None
+    }
+}
+fn folded(s: &str) -> Cow<'_, str> {
+    let s = s.trim();
+    if s.bytes().all(|c| c.is_ascii() && !c.is_ascii_uppercase()) {
+        Cow::Borrowed(s)
+    } else {
+        Cow::Owned(s.to_lowercase())
+    }
+}
+#[derive(Debug, Default)]
+struct IdentityIndex {
+    users: HashMap<String, usize>,
+    fides: HashMap<String, usize>,
+    players: Vec<ChessComPlayer>,
+}
+impl IdentityIndex {
+    fn create(r: &ChessComRoom, max_players: usize) -> Result<Self, PlyResultsError> {
+        let all = r
+            .players
+            .iter()
+            .chain(r.games.iter().flat_map(|g| [&g.white, &g.black]));
+        let mut links: HashMap<Cow<'_, str>, &str> = HashMap::new();
+        for p in all.clone() {
+            if let (Some(f), Some(u)) =
+                (valid_fide(p.fide_id.as_deref()), trimmed(Some(&p.username)))
+                && links.insert(folded(u), f).is_some_and(|old| old != f)
+            {
+                return Err(invalid("conflicting_player_identity"));
+            }
+        }
+        let expected = r.players.len().min(max_players);
+        let mut this = Self {
+            users: HashMap::with_capacity(expected),
+            fides: HashMap::with_capacity(expected),
+            players: Vec::with_capacity(expected),
+        };
+        for p in all {
+            let user = trimmed(Some(&p.username)).map(folded);
+            let fide = valid_fide(p.fide_id.as_deref())
+                .or_else(|| user.as_ref().and_then(|u| links.get(u).copied()));
+            if user.is_none() && fide.is_none() {
+                continue;
+            }
+            let u_id = user
+                .as_ref()
+                .and_then(|u| this.users.get(u.as_ref()).copied());
+            let f_id = fide.and_then(|f| this.fides.get(f).copied());
+            if u_id.is_some() && f_id.is_some() && u_id != f_id {
+                return Err(invalid("conflicting_player_identity"));
+            }
+            let id = if let Some(id) = u_id.or(f_id) {
+                let existing = &mut this.players[id];
+                if existing.name.is_none() {
+                    existing.name = p.name.clone();
+                }
+                if existing
+                    .rating
+                    .or(existing.elo)
+                    .or(existing.elo_classical)
+                    .or(existing.fide_rating)
+                    .is_none()
+                {
+                    existing.rating = p.rating.or(p.elo).or(p.elo_classical).or(p.fide_rating);
+                }
+                if existing.fide_id.is_none() {
+                    existing.fide_id = p.fide_id.clone();
+                }
+                if existing.title.is_none() {
+                    existing.title = p.title.clone();
+                }
+                if existing.federation.is_none() {
+                    existing.federation = p.federation.clone().or_else(|| p.fed.clone());
+                }
+                if existing.team.is_none() {
+                    existing.team = p.team.clone();
+                }
+                id
+            } else {
+                if this.players.len() >= max_players {
+                    return Err(limit_error());
+                }
+                let id = this.players.len();
+                this.players.push(p.clone());
+                id
+            };
+            if u_id.is_none()
+                && let Some(u) = user
+            {
+                this.users.insert(u.into_owned(), id);
+            }
+            if f_id.is_none()
+                && let Some(f) = fide
+            {
+                this.fides.insert(f.into(), id);
+            }
+        }
+        Ok(this)
+    }
+    fn resolve(&self, p: &ChessComPlayer) -> Option<usize> {
+        valid_fide(p.fide_id.as_deref())
+            .and_then(|f| self.fides.get(f).copied())
+            .or_else(|| {
+                trimmed(Some(&p.username)).and_then(|u| self.users.get(folded(u).as_ref()).copied())
+            })
+    }
+    fn name(&self, p: &ChessComPlayer) -> String {
+        self.resolve(p)
+            .and_then(|id| self.players.get(id))
+            .map(display)
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| display(p))
+    }
+}
+#[derive(Clone)]
+struct Round<'a> {
+    number: Option<String>,
+    label: Option<String>,
+    published: Option<&'a ChessComRound>,
+    games: Vec<&'a ChessComRoomGame>,
+}
+fn round_groups<'a>(
+    r: &'a ChessComRoom,
+    l: &RoomLimits,
+    w: &mut Vec<ParseWarning>,
+) -> Result<Vec<Round<'a>>, PlyResultsError> {
+    let avg = r.games.len().div_ceil(r.rounds.len().max(1));
+    let mut out: Vec<Round<'a>> = r
+        .rounds
+        .iter()
+        .map(|round| {
+            let label = nonempty(round.name.as_deref());
+            let number = round
+                .round_number
+                .filter(|n| *n > 0)
+                .or_else(|| {
+                    label
+                        .as_deref()
+                        .and_then(|s| s.strip_prefix("Round ").unwrap_or(s).parse::<u32>().ok())
+                        .filter(|n| (1..=1000).contains(n))
+                })
+                .map(|n| n.to_string());
+            if number.is_none() {
+                warn(
+                    w,
+                    "round_number_unknown",
+                    "A published round has no unambiguous number; its label is preserved.",
+                );
+            }
+            Round {
+                number,
+                label,
+                published: Some(round),
+                games: Vec::with_capacity(avg),
+            }
+        })
+        .collect();
+    let mut aliases: HashMap<&str, Option<usize>> = HashMap::new();
+    for (i, p) in r.rounds.iter().enumerate() {
+        for alias in [trimmed(p.id.as_deref()), trimmed(p.slug.as_deref())]
+            .into_iter()
+            .flatten()
+        {
+            aliases
+                .entry(alias)
+                .and_modify(|entry| {
+                    if *entry != Some(i) {
+                        *entry = None
+                    }
+                })
+                .or_insert(Some(i));
+        }
+    }
+    let mut extra: HashMap<Option<&str>, usize> = HashMap::new();
+    let mut ids: HashMap<&str, &ChessComRoomGame> = HashMap::with_capacity(r.games.len());
+    for g in &r.games {
+        if let Some(id) = trimmed(g.id.as_deref())
+            && let Some(prev) = ids.insert(id, g)
+        {
+            if prev != g {
+                return Err(invalid("conflicting_duplicate_game"));
+            }
+            warn(
+                w,
+                "duplicate_game",
+                "An identical repeated game was counted once.",
+            );
+            continue;
+        }
+        if trimmed(g.id.as_deref()).is_none() {
+            warn(
+                w,
+                "missing_game_identity",
+                "A game lacks a stable ID; duplicate detection is incomplete.",
+            );
+        }
+        let mut matched = None;
+        for a in [
+            trimmed(g.round_id.as_deref()),
+            trimmed(g.round_slug.as_deref()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(x) = aliases.get(a) {
+                let idx = x.ok_or_else(|| invalid("ambiguous_round_reference"))?;
+                if matched.is_some_and(|old| old != idx) {
+                    return Err(invalid("ambiguous_round_reference"));
+                }
+                matched = Some(idx);
+            }
+        }
+        let idx = if let Some(i) = matched {
+            i
+        } else {
+            let label = trimmed(g.round_id.as_deref()).or_else(|| trimmed(g.round_slug.as_deref()));
+            if !r.rounds.is_empty() {
+                warn(
+                    w,
+                    "unresolved_round",
+                    "An unmatched game was retained in an unresolved round, not discarded.",
+                );
+            } else {
+                warn(
+                    w,
+                    "derived_rounds",
+                    "Round groups derived from game references are not official round numbers.",
+                );
+            }
+            if let Some(i) = extra.get(&label) {
+                *i
+            } else {
+                if out.len() >= l.max_rounds {
+                    return Err(limit_error());
+                }
+                let i = out.len();
+                extra.insert(label, i);
+                out.push(Round {
+                    number: None,
+                    label: label.map(str::to_owned),
+                    published: None,
+                    games: vec![],
+                });
+                i
+            }
+        };
+        out[idx].games.push(g);
+    }
+    for group in &mut out {
+        group.games.sort_by_key(|g| {
+            (
+                g.board.or(g.table).unwrap_or(u32::MAX),
+                g.id.as_deref().unwrap_or(""),
+            )
+        });
+    }
+    Ok(out)
+}
+fn meta(r: &ChessComRoom) -> SheetMetadata {
+    SheetMetadata {
+        tournament_name: nonempty(r.event_name.as_deref()).or_else(|| nonempty(Some(&r.name))),
+        time_control: nonempty(r.time_control.as_deref())
+            .or_else(|| nonempty(r.time_controls.as_deref())),
+        location: nonempty(r.venue.as_deref()).or_else(|| nonempty(r.location.as_deref())),
+        tournament_type: nonempty(r.format.as_deref())
+            .or_else(|| nonempty(r.event_type.as_deref())),
+        ..Default::default()
+    }
+}
+fn board(g: &ChessComRoomGame) -> String {
+    g.board
+        .or(g.table)
+        .map(|n| n.to_string())
+        .unwrap_or_default()
+}
+fn round_date(r: &Round<'_>) -> Option<String> {
+    r.published
+        .and_then(|p| nonempty(p.start_at.as_deref()))
+        .and_then(|s| s.split_once('T').map(|(a, _)| a.to_owned()))
+}
+fn round_time(r: &Round<'_>) -> Option<String> {
+    r.published
+        .and_then(|p| nonempty(p.start_at.as_deref()))
+        .and_then(|s| s.split_once('T').map(|(_, b)| b.to_owned()))
+}
+fn standing_base(name: String) -> StandingRow {
+    StandingRow {
+        rank: None,
+        rank_shared: false,
+        start_no: None,
+        name,
+        federation: None,
+        title: None,
+        rating: None,
+        fide_id: None,
+        club_or_city: None,
+        match_points: None,
+        game_points: None,
+        values: vec![],
+    }
+}
+fn table(
+    m: &SheetMetadata,
+    kind: EventKind,
+    columns: Vec<StandingsColumn>,
+    rows: Vec<StandingRow>,
+    mp: Option<String>,
+    gp: &str,
+) -> StandingsTable {
+    StandingsTable {
+        schema_version: SCHEMA_VERSION,
+        kind,
+        title: m.tournament_name.clone(),
+        metadata: m.clone(),
+        match_points_meaning: mp,
+        game_points_meaning: Some(gp.into()),
+        columns,
+        rows,
+        warnings: vec![],
+    }
+}
+fn roster(m: &SheetMetadata, kind: EventKind, rows: &[StandingRow]) -> StartingListTable {
+    let mut rows: Vec<_> = rows
+        .iter()
+        .map(|r| StartingListRow {
+            start_no: None,
+            name: r.name.clone(),
+            title: r.title.clone(),
+            federation: r.federation.clone(),
+            rating: r.rating.clone(),
+            fide_id: r.fide_id.clone(),
+            club_or_city: None,
+            values: vec![],
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        b.rating
+            .as_deref()
+            .and_then(|n| n.parse::<i64>().ok())
+            .cmp(&a.rating.as_deref().and_then(|n| n.parse::<i64>().ok()))
+            .then_with(|| key(&a.name).cmp(&key(&b.name)))
+    });
+    StartingListTable {
+        schema_version: SCHEMA_VERSION,
+        kind,
+        title: m.tournament_name.clone(),
+        metadata: m.clone(),
+        columns: vec![],
+        rows,
+        warnings: vec![],
+    }
+}
+#[derive(Default)]
+struct Score {
+    points: u64,
+    wins: u64,
+}
+fn individual(
+    r: &ChessComRoom,
+    ix: &IdentityIndex,
+    groups: &[Round<'_>],
+    m: &SheetMetadata,
+    w: &mut Vec<ParseWarning>,
+) -> Result<(StandingsTable, RoomPairings), PlyResultsError> {
+    let mut scores: Vec<Score> = (0..ix.players.len()).map(|_| Score::default()).collect();
+    let mut rounds = Vec::with_capacity(groups.len());
+    let mut scored_games: Vec<(usize, usize, u8, u8)> = Vec::with_capacity(r.games.len());
+    for group in groups {
+        let mut rows = Vec::with_capacity(group.games.len());
+        for g in &group.games {
+            let (status, score) = result_status(g, w);
+            let a = ix.resolve(&g.white);
+            let b = ix.resolve(&g.black);
+            if a.is_none() || b.is_none() {
+                warn(
+                    w,
+                    "unresolved_player_identity",
+                    "A missing or ambiguous participant identity was not added to standings.",
+                );
+            }
+            if a.is_some() && a == b {
+                return Err(invalid("self_pairing"));
+            }
+            if let (Some(a), Some(b), Some((x, y))) = (&a, &b, score) {
+                for (id, pts) in [(a, x), (b, y)] {
+                    let s = &mut scores[*id];
+                    s.points += pts;
+                    s.wins += u64::from(pts == 4);
+                }
+                scored_games.push((*a, *b, x as u8, y as u8));
+            }
+            let pa = a.and_then(|id| ix.players.get(id)).unwrap_or(&g.white);
+            let pb = b.and_then(|id| ix.players.get(id)).unwrap_or(&g.black);
+            rows.push(IndividualPairingRow {
+                board: board(g),
+                white_start_no: None,
+                white_title: pa.title.clone(),
+                white_name: display(pa),
+                white_federation: pa.federation.clone().or_else(|| pa.fed.clone()),
+                white_rating: rating(pa).or_else(|| g.white_elo.map(|n| n.to_string())),
+                white_pts: None,
+                black_start_no: None,
+                black_title: pb.title.clone(),
+                black_name: {
+                    let n = display(pb);
+                    (!n.is_empty()).then_some(n)
+                },
+                black_federation: pb.federation.clone().or_else(|| pb.fed.clone()),
+                black_rating: rating(pb).or_else(|| g.black_elo.map(|n| n.to_string())),
+                black_pts: None,
+                result: nonempty(g.result.as_deref()),
+                status,
+            });
+        }
+        rounds.push(IndividualPairingRound {
+            round: group.number.clone(),
+            label: group.label.clone(),
+            date: round_date(group),
+            time: round_time(group),
+            rows,
+        });
+    }
+    let mut sb_scores = vec![0u64; scores.len()];
+    for (a, b, x, y) in scored_games {
+        sb_scores[a] += scores[b].points * u64::from(x) / 4;
+        sb_scores[b] += scores[a].points * u64::from(y) / 4;
+    }
+    let mut computed = Vec::with_capacity(scores.len());
+    for (id, s) in scores.iter().enumerate() {
+        let p = &ix.players[id];
+        let sb = sb_scores[id];
+        let mut row = standing_base(display(p));
+        row.title = p.title.clone();
+        row.federation = p.federation.clone().or_else(|| p.fed.clone());
+        row.rating = rating(p);
+        row.fide_id = p.fide_id.clone();
+        row.match_points = Some(points(s.points));
+        row.game_points = Some(points(s.points));
+        row.values = vec![Some(points(sb)), Some(s.wins.to_string())];
+        computed.push((id, s.points, sb, s.wins, key(&row.name), row));
+    }
+    computed.sort_by(|a, b| {
+        (b.1, b.2, b.3)
+            .cmp(&(a.1, a.2, a.3))
+            .then_with(|| a.4.cmp(&b.4))
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    let mut last = None;
+    let mut rank = 0;
+    let mut rows: Vec<StandingRow> = Vec::with_capacity(computed.len());
+    for (i, (_, p, sb, win, _, mut row)) in computed.into_iter().enumerate() {
+        let k = (p, sb, win);
+        if last == Some(k) {
+            row.rank_shared = true;
+            if let Some(prev) = rows.last_mut() {
+                prev.rank_shared = true;
+            }
+        } else {
+            rank = i + 1;
+            last = Some(k);
+        }
+        row.rank = Some(rank.to_string());
+        rows.push(row);
+    }
+    let cols = vec![
+        StandingsColumn {
+            key: "sb".into(),
+            label: "SB".into(),
+            meaning: Some("Derived Sonneborn-Berger from observed opponent totals".into()),
+        },
+        StandingsColumn {
+            key: "wins".into(),
+            label: "W".into(),
+            meaning: Some("Observed wins".into()),
+        },
+    ];
+    let standings = table(
+        m,
+        EventKind::Player,
+        cols,
+        rows,
+        Some("Observed individual game points".into()),
+        "Observed game points",
+    );
+    let pairings = RoomPairings::Individual(IndividualPairingsTable {
+        schema_version: SCHEMA_VERSION,
+        title: m.tournament_name.clone(),
+        metadata: m.clone(),
+        rounds,
+        warnings: vec![],
+    });
+    Ok((standings, pairings))
+}
+#[derive(Default)]
+struct TeamScore {
+    label: String,
+    game: u64,
+    matches: u64,
+    scored_boards: u64,
+    finished: u64,
+}
+fn scoring(r: &ChessComRoom, w: &mut Vec<ParseWarning>) -> (Option<[u64; 3]>, String) {
+    let Some(s) = nonempty(r.scoring.as_deref()) else {
+        warn(
+            w,
+            "assumed_match_scoring",
+            "No match scoring was published; standard 2/1/0 is an explicit derivation assumption.",
+        );
+        return (Some([8, 4, 0]), "assumed 2-1-0".into());
+    };
+    let values: Option<Vec<u64>> = s
+        .split('-')
+        .map(|p| {
+            let n = p.trim().parse::<f64>().ok()?;
+            let q = n * 4.;
+            if !n.is_finite() || !(0.0..=1000.).contains(&n) || q.fract() != 0.0 {
+                None
+            } else {
+                Some(q as u64)
+            }
+        })
+        .collect();
+    if let Some(v) = values
+        && v.len() == 3
+        && v[0] >= v[1]
+        && v[1] >= v[2]
+    {
+        return (Some([v[0], v[1], v[2]]), format!("published {s}"));
+    }
+    warn(
+        w,
+        "unknown_match_scoring",
+        "Unsupported match scoring; match points withheld.",
+    );
+    (None, "unknown".into())
+}
+fn project_team_board(
+    g: &ChessComRoomGame,
+    white_home: bool,
+    ix: &IdentityIndex,
+    status: PairingStatus,
+) -> BoardPairingRow {
+    let (h, a, hc, ac) = if white_home {
+        (&g.white, &g.black, BoardColor::White, BoardColor::Black)
+    } else {
+        (&g.black, &g.white, BoardColor::Black, BoardColor::White)
+    };
+    BoardPairingRow {
+        board: board(g),
+        home_title: h.title.clone(),
+        home_name: ix.name(h),
+        home_rating: rating(h),
+        home_color: hc,
+        away_title: a.title.clone(),
+        away_name: ix.name(a),
+        away_rating: rating(a),
+        away_color: ac,
+        white_name: nonempty(Some(&ix.name(&g.white))),
+        black_name: nonempty(Some(&ix.name(&g.black))),
+        result: nonempty(g.result.as_deref()),
+        status,
+    }
+}
+fn team(
+    r: &ChessComRoom,
+    ix: &IdentityIndex,
+    groups: &[Round<'_>],
+    m: &SheetMetadata,
+    w: &mut Vec<ParseWarning>,
+) -> Result<(StandingsTable, RoomPairings, String), PlyResultsError> {
+    let (rules, scoring_basis) = scoring(r, w);
+    let mut teams: BTreeMap<String, TeamScore> = BTreeMap::new();
+    for p in &r.players {
+        if let Some(t) = nonempty(p.team.as_deref()) {
+            teams.entry(key(&t)).or_insert(TeamScore {
+                label: t,
+                ..Default::default()
+            });
+        }
+    }
+    let mut rounds = vec![];
+    for group in groups {
+        // Table identifiers are scoped to a round AND the unordered team pair.
+        // A conflict is reported, never silently combined.
+        type Fixture<'a> = (String, String, Vec<(&'a ChessComRoomGame, bool)>);
+        let mut fixtures: BTreeMap<(Option<u32>, String, String), Fixture<'_>> = BTreeMap::new();
+        let mut table_pairs: BTreeMap<u32, (String, String)> = BTreeMap::new();
+        let mut unresolved = Vec::new();
+        for g in &group.games {
+            let affiliation = |p: &ChessComPlayer,
+                               explicit: Option<&str>,
+                               warnings: &mut Vec<ParseWarning>|
+             -> Option<String> {
+                let roster = ix
+                    .resolve(p)
+                    .and_then(|id| ix.players.get(id))
+                    .and_then(|p| nonempty(p.team.as_deref()))
+                    .or_else(|| nonempty(p.team.as_deref()));
+                let published = nonempty(explicit);
+                if let (Some(a), Some(b)) = (&roster, &published)
+                    && key(a) != key(b)
+                {
+                    warn(
+                        warnings,
+                        "conflicting_team_affiliation",
+                        "Roster and game team labels differ; participant roster affiliations determine board colors and score attribution.",
+                    );
+                }
+                roster.or(published)
+            };
+            let a = affiliation(&g.white, g.white_team.as_deref(), w);
+            let b = affiliation(&g.black, g.black_team.as_deref(), w);
+            let (a, b) = match (a, b) {
+                (Some(a), Some(b)) => (a, b),
+                (a, b) => {
+                    warn(
+                        w,
+                        "unresolved_team",
+                        "A game lacks team affiliation; its board is preserved without attributing match points.",
+                    );
+                    unresolved.push((*g, a.unwrap_or_default(), b.unwrap_or_default()));
+                    continue;
+                }
+            };
+            let ka = key(&a);
+            let kb = key(&b);
+            if ka == kb {
+                return Err(invalid("same_team_game"));
+            }
+            let (lo, hi) = if ka < kb {
+                (ka.clone(), kb.clone())
+            } else {
+                (kb.clone(), ka.clone())
+            };
+            if let Some(n) = g.table
+                && table_pairs
+                    .insert(n, (lo.clone(), hi.clone()))
+                    .is_some_and(|old| old != (lo.clone(), hi.clone()))
+            {
+                warn(
+                    w,
+                    "conflicting_table_teams",
+                    "A table number refers to multiple team pairs; kept separate.",
+                );
+            }
+            let entry = fixtures.entry((g.table, lo, hi)).or_insert((a, b, vec![]));
+            let white_home = key(&entry.0) == ka;
+            entry.2.push((g, white_home));
+        }
+        let mut rows = vec![];
+        for ((table_no, _, _), (home, away, games)) in fixtures {
+            let mut sums = [0u64; 2];
+            let mut scored = 0usize;
+            let mut boards = vec![];
+            let mut board_ids = BTreeSet::new();
+            let mut duplicate_board = false;
+            for (g, white_home) in &games {
+                if let Some(no) = g.board
+                    && !board_ids.insert(no)
+                {
+                    duplicate_board = true;
+                }
+                let (status, score) = result_status(g, w);
+                if let Some((a, b)) = score {
+                    scored += 1;
+                    if *white_home {
+                        sums[0] += a;
+                        sums[1] += b;
+                    } else {
+                        sums[0] += b;
+                        sums[1] += a;
+                    }
+                }
+                boards.push(project_team_board(g, *white_home, ix, status));
+            }
+            if duplicate_board {
+                warn(
+                    w,
+                    "duplicate_match_board",
+                    "Multiple games share a match board; match points withheld.",
+                );
+            }
+            let expected = r.expected_boards.map(|n| n as usize);
+            let complete_by_count = expected.is_some_and(|n| n > 0 && n == games.len());
+            let complete_by_round =
+                group.published.is_some_and(|p| p.finished == Some(true)) && expected.is_none();
+            let complete = !duplicate_board
+                && !games.is_empty()
+                && scored == games.len()
+                && (complete_by_count || complete_by_round);
+            if !complete {
+                warn(
+                    w,
+                    "partial_team_match",
+                    "Observed board scores are provisional; incomplete matches receive no final match points.",
+                );
+            }
+            let gain = if complete {
+                rules.map(|v| match sums[0].cmp(&sums[1]) {
+                    std::cmp::Ordering::Greater => [v[0], v[2]],
+                    std::cmp::Ordering::Less => [v[2], v[0]],
+                    std::cmp::Ordering::Equal => [v[1], v[1]],
+                })
+            } else {
+                None
+            };
+            for (i, name) in [&home, &away].into_iter().enumerate() {
+                let t = teams.entry(key(name)).or_insert(TeamScore {
+                    label: name.clone(),
+                    ..Default::default()
+                });
+                t.game += sums[i];
+                t.scored_boards += scored as u64;
+                if let Some(g) = gain {
+                    t.matches += g[i];
+                    t.finished += 1;
+                }
+            }
+            rows.push(TeamPairingRow {
+                board: table_no.map(|n| n.to_string()).unwrap_or_default(),
+                white_team: home.clone(),
+                white_team_raw: home,
+                white_federation: None,
+                white_start_no: None,
+                black_team: away.clone(),
+                black_team_raw: away,
+                black_federation: None,
+                black_start_no: None,
+                white_mp: gain.map(|g| points(g[0])),
+                black_mp: gain.map(|g| points(g[1])),
+                white_pts: (scored > 0).then(|| points(sums[0])),
+                black_pts: (scored > 0).then(|| points(sums[1])),
+                result: (scored > 0).then(|| format!("{} : {}", points(sums[0]), points(sums[1]))),
+                status: if complete {
+                    PairingStatus::Played
+                } else {
+                    PairingStatus::Unplayed
+                },
+                boards,
+            });
+        }
+        for (g, home, away) in unresolved {
+            let (status, _) = result_status(g, w);
+            rows.push(TeamPairingRow {
+                board: g.table.map(|n| n.to_string()).unwrap_or_default(),
+                white_team: home.clone(),
+                white_team_raw: home,
+                white_federation: None,
+                white_start_no: None,
+                black_team: away.clone(),
+                black_team_raw: away,
+                black_federation: None,
+                black_start_no: None,
+                white_mp: None,
+                black_mp: None,
+                white_pts: None,
+                black_pts: None,
+                result: None,
+                status: PairingStatus::Unplayed,
+                boards: vec![project_team_board(g, true, ix, status)],
+            });
+        }
+        rounds.push(PairingRound {
+            round: group.number.clone(),
+            label: group.label.clone(),
+            date: round_date(group),
+            time: round_time(group),
+            rows,
+        });
+    }
+    let mut sorted: Vec<_> = teams.into_values().collect();
+    sorted.sort_by(|a, b| {
+        (b.matches, b.game)
+            .cmp(&(a.matches, a.game))
+            .then_with(|| key(&a.label).cmp(&key(&b.label)))
+    });
+    let mut rows: Vec<StandingRow> = vec![];
+    let mut last = None;
+    let mut rank = 0;
+    for (i, t) in sorted.into_iter().enumerate() {
+        let k = (t.matches, t.game);
+        let mut row = standing_base(t.label);
+        if last == Some(k) {
+            row.rank_shared = true;
+            if let Some(prev) = rows.last_mut() {
+                prev.rank_shared = true;
+            }
+        } else {
+            rank = i + 1;
+            last = Some(k);
+        }
+        row.rank = Some(rank.to_string());
+        row.match_points = (rules.is_some() && t.finished > 0).then(|| points(t.matches));
+        row.game_points = (t.scored_boards > 0).then(|| points(t.game));
+        rows.push(row);
+    }
+    let standings = table(
+        m,
+        EventKind::Team,
+        vec![],
+        rows,
+        Some(format!("Derived completed-match points ({scoring_basis})")),
+        "Observed game points (sum of scored boards)",
+    );
+    Ok((
+        standings,
+        RoomPairings::Team(PairingsTable {
+            schema_version: SCHEMA_VERSION,
+            title: m.tournament_name.clone(),
+            metadata: m.clone(),
+            rounds,
+            warnings: vec![],
+        }),
+        scoring_basis,
+    ))
+}
+
+fn event_kind(r: &ChessComRoom, ix: &IdentityIndex) -> EventKind {
+    for s in [r.event_type.as_deref(), r.format.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        let n = key(s);
+        if n.contains("team") {
+            return EventKind::Team;
+        }
+        if matches!(
+            n.as_str(),
+            "swiss" | "round-robin" | "knockout" | "individual"
+        ) {
+            return EventKind::Player;
+        }
+    }
+    if !r.games.is_empty()
+        && r.games.iter().all(|g| {
+            let side = |p: &ChessComPlayer, t: Option<&str>| {
+                nonempty(t).or_else(|| {
+                    ix.resolve(p)
+                        .and_then(|id| ix.players.get(id))
+                        .and_then(|p| nonempty(p.team.as_deref()))
+                })
+            };
+            let a = side(&g.white, g.white_team.as_deref());
+            let b = side(&g.black, g.black_team.as_deref());
+            match (a, b) {
+                (Some(a), Some(b)) => {
+                    key(&a) != key(&b)
+                        && key(&a) != key(&g.white.username)
+                        && key(&a) != key(&display(&g.white))
+                        && key(&b) != key(&g.black.username)
+                        && key(&b) != key(&display(&g.black))
+                }
+                _ => false,
+            }
+        })
+    {
+        EventKind::Team
+    } else {
+        EventKind::Player
+    }
+}
+/// Derive only standings and pairings from a typed projection. This avoids
+/// allocating an additional roster/schedule when a consumer does not need them.
+pub fn derive_chesscom_room_core(
+    room: &ChessComRoom,
+    limits: &RoomLimits,
+) -> Result<DerivedRoomCore, PlyResultsError> {
+    derive_parts(room, limits, false).map(|(core, _)| core)
+}
+/// Derive standings, starting list, pairings and schedules from typed room facts.
+/// Result is always provisional and never an official ranking.
+pub fn derive_chesscom_room(
+    room: &ChessComRoom,
+    limits: &RoomLimits,
+) -> Result<DerivedRoomTables, PlyResultsError> {
+    let (core, supplementary) = derive_parts(room, limits, true)?;
+    let (starting_list, schedule) =
+        supplementary.ok_or_else(|| invalid("missing_derived_schedule"))?;
+    Ok(DerivedRoomTables {
+        schema_version: core.schema_version,
+        derivation: core.derivation,
+        standings: core.standings,
+        pairings: core.pairings,
+        warnings: core.warnings,
+        starting_list,
+        schedule,
+    })
+}
+type Supplementary = (StartingListTable, RoundScheduleTable);
+fn derive_parts(
+    room: &ChessComRoom,
+    limits: &RoomLimits,
+    include_supplementary: bool,
+) -> Result<(DerivedRoomCore, Option<Supplementary>), PlyResultsError> {
+    validate(room, limits)?;
+    let mut warnings = vec![];
+    if room.complete != Some(true) {
+        warn(
+            &mut warnings,
+            "partial_scope",
+            "Completeness of the provided room is not verified.",
+        );
+    }
+    let identities = IdentityIndex::create(room, limits.max_players)?;
+    if identities.players.len() > limits.max_players {
+        return Err(limit_error());
+    }
+    // Multiple identities may intentionally have identical display names.
+    let mut names = BTreeSet::new();
+    if identities
+        .players
+        .iter()
+        .any(|p| !names.insert(key(&display(p))))
+    {
+        warn(
+            &mut warnings,
+            "duplicate_display_name",
+            "Distinct participant identities share a display name; they remain separate.",
+        );
+    }
+    let groups = round_groups(room, limits, &mut warnings)?;
+    let m = meta(room);
+    let kind = event_kind(room, &identities);
+    let (standings, pairings, scoring_basis) = match kind {
+        EventKind::Team => team(room, &identities, &groups, &m, &mut warnings)?,
+        EventKind::Player => {
+            let (s, p) = individual(room, &identities, &groups, &m, &mut warnings)?;
+            (s, p, "assumed standard chess game scoring 1-½-0".into())
+        }
+    };
+    let supplementary = include_supplementary.then(|| {
+        let starting_list = roster(&m, kind, &standings.rows);
+        let schedule = RoundScheduleTable {
+            schema_version: SCHEMA_VERSION,
+            title: m.tournament_name.clone(),
+            metadata: m,
+            entries: groups
+                .iter()
+                .map(|g| RoundScheduleEntry {
+                    round: g.number.clone(),
+                    label: g.label.clone(),
+                    date: round_date(g),
+                    time: round_time(g),
+                })
+                .collect(),
+            warnings: vec![],
+        };
+        (starting_list, schedule)
+    });
+    let derivation = RoomDerivationInfo {
+        authoritative: false,
+        complete_scope: room.complete == Some(true),
+        ranking_basis: match kind {
+            EventKind::Player => "observed points, derived Sonneborn-Berger and wins; provisional",
+            EventKind::Team => "completed-match points and observed board points; provisional",
+        }
+        .into(),
+        scoring_basis,
+        format: room.format.clone(),
+        website: room.website.clone(),
+        fide_rated: room.fide_rated,
+        start_ms: timestamp(
+            room.start_time.or(room.start_date),
+            room.start_at.as_deref(),
+        ),
+        end_ms: timestamp(room.end_time.or(room.end_date), room.end_at.as_deref()),
+    };
+    Ok((
+        DerivedRoomCore {
+            schema_version: SCHEMA_VERSION,
+            derivation,
+            standings,
+            pairings,
+            warnings,
+        },
+        supplementary,
+    ))
+}
+
+/// Decode a bounded JSON room, then derive the complete set of tables.
+#[cfg(feature = "room-json")]
+pub fn derive_chesscom_room_json(
+    bytes: &[u8],
+    limits: &RoomLimits,
+) -> Result<DerivedRoomTables, PlyResultsError> {
+    derive_chesscom_room(&decode_room_json(bytes, limits)?, limits)
+}
+/// Decode a bounded JSON room, then derive only standings and pairings.
+#[cfg(feature = "room-json")]
+pub fn derive_chesscom_room_core_json(
+    bytes: &[u8],
+    limits: &RoomLimits,
+) -> Result<DerivedRoomCore, PlyResultsError> {
+    derive_chesscom_room_core(&decode_room_json(bytes, limits)?, limits)
+}
+/// Decode only the minimal reusable projection, ignoring moves and unrelated fields.
+#[cfg(feature = "room-json")]
+pub fn parse_room_json(bytes: &[u8], limits: &RoomLimits) -> Result<ChessComRoom, PlyResultsError> {
+    let room = decode_room_json(bytes, limits)?;
+    validate(&room, limits)?;
+    Ok(room)
+}
+#[cfg(feature = "room-json")]
+fn decode_room_json(bytes: &[u8], limits: &RoomLimits) -> Result<ChessComRoom, PlyResultsError> {
+    if bytes.len() > limits.max_json_bytes {
+        return Err(limit_error());
+    }
+    #[derive(Deserialize)]
+    struct EnvelopeProbe {
+        #[serde(default)]
+        room: Option<serde::de::IgnoredAny>,
+    }
+    #[derive(Deserialize)]
+    struct Envelope {
+        room: ChessComRoom,
+        games: Option<Vec<ChessComRoomGame>>,
+        players: Option<Vec<ChessComPlayer>>,
+        rounds: Option<Vec<ChessComRound>>,
+    }
+    let probe: EnvelopeProbe =
+        serde_json::from_slice(bytes).map_err(|_| invalid("invalid_room_json"))?;
+    let room = if probe.room.is_some() {
+        let mut envelope: Envelope =
+            serde_json::from_slice(bytes).map_err(|_| invalid("invalid_room_projection"))?;
+        macro_rules! overlay {
+            ($field:ident) => {
+                if let Some(v) = envelope.$field {
+                    if !envelope.room.$field.is_empty() && envelope.room.$field != v {
+                        return Err(invalid("conflicting_room_envelope"));
+                    }
+                    envelope.room.$field = v;
+                }
+            };
+        }
+        overlay!(games);
+        overlay!(players);
+        overlay!(rounds);
+        envelope.room
+    } else {
+        serde_json::from_slice(bytes).map_err(|_| invalid("invalid_room_projection"))?
+    };
+    Ok(room)
+}
