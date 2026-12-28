@@ -60,7 +60,7 @@ jobs:
           umask 077
           mkdir -p "$RUNNER_TEMP/private-source" "$RUNNER_TEMP/aggregate"
           cp "$RUNNER_TEMP/python-versions.txt" "$RUNNER_TEMP/aggregate/"
-          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-source" --report "$RUNNER_TEMP/aggregate/official.json" --manifest qualification/official-20261228-manifest.json
+          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-source" --report "$RUNNER_TEMP/aggregate/official.json" --manifest qualification/official-20261228-manifest.json >"$RUNNER_TEMP/private-source/official.log" 2>&1 || { echo "Official provider qualification failed; inspect aggregate report"; exit 1; }
       - name: Execute R public API and compare overlapping semantic fields
         run: |
           umask 077
@@ -71,7 +71,7 @@ jobs:
       - name: Verify provider after R retrieval
         run: |
           mkdir -p "$RUNNER_TEMP/private-after"
-          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-after" --report "$RUNNER_TEMP/aggregate/official-after.json" --manifest qualification/official-20261228-manifest.json
+          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-after" --report "$RUNNER_TEMP/aggregate/official-after.json" --manifest qualification/official-20261228-manifest.json >"$RUNNER_TEMP/private-after/official.log" 2>&1 || { echo "Official provider changed or failed after R retrieval"; exit 1; }
       - name: Remove provider captures and comparator rows
         if: always()
         run: rm -rf "$RUNNER_TEMP/private-source" "$RUNNER_TEMP/private-after"
