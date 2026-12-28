@@ -47,24 +47,8 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/rehearsal-rust/app/src
           tar -xzf rehearsal-out/plyresults-*.crate -C /tmp/rehearsal-rust
-          cat > /tmp/rehearsal-rust/app/Cargo.toml << 'TOML'
-          [package]
-          name = "rehearsal-rust-consumer"
-          version = "0.1.0"
-          edition = "2024"
-          [dependencies]
-          plyresults = { path = "../plyresults-0.1.0" }
-          TOML
-          cat > /tmp/rehearsal-rust/app/src/main.rs << 'RUST'
-          use plyresults::{parse_xlsx_standings, EventKind};
-          fn main() {
-              let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();
-              let t = parse_xlsx_standings(&bytes).unwrap();
-              assert_eq!(t.kind, EventKind::Team);
-              assert_eq!(t.rows.len(), 4);
-              println!("Rehearsal Rust consumer OK");
-          }
-          RUST
+          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.1.0" }' > /tmp/rehearsal-rust/app/Cargo.toml
+          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
           cargo run --manifest-path /tmp/rehearsal-rust/app/Cargo.toml --release
       - name: Verify clean external npm + TypeScript consumer from unpacked .tgz
         run: |
@@ -73,12 +57,9 @@ jobs:
           FIX="$(realpath fixtures/admitted/team-standings-annotated.xlsx)"
           mkdir -p /tmp/rehearsal-npm
           cd /tmp/rehearsal-npm
-          printf '{"name":"rehearsal-npm","private":true,"type":"module"}
-' > package.json
+          printf '%s\n' '{"name":"rehearsal-npm","private":true,"type":"module"}' > package.json
           npm install --no-audit --no-fund "$TGZ" typescript@5.8.3 @types/node@22
-          cat > tsconfig.json << 'JSON'
-          {"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}
-          JSON
+          printf '%s\n' '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}' > tsconfig.json
           cat > check.ts << 'TS'
           import { readFileSync } from "node:fs";
           import { parseXlsxStandings, PlyResultsError, type StandingsTable } from "plyresults";
@@ -91,4 +72,4 @@ jobs:
           ./node_modules/.bin/tsc --noEmit
           FIX_PATH="$FIX" node --experimental-strip-types check.ts
       - name: Cleanup local rehearsal directory
-        run: rm -rf rehearsal-out
+        run: rm -rf rehearsal-out /tmp/rehearsal-rust /tmp/rehearsal-npm
