@@ -37,7 +37,7 @@ assert!(!lean.derivation.authoritative);
 # Ok::<(), plyresults::PlyResultsError>(())
 ```
 
-The optional `room-json` feature accepts bounded UTF-8 JSON bytes, either flat or a nested `room` envelope. The generated Node/Web WASM methods `deriveChessComRoomCore(bytes, limits)` and `deriveChessComRoom(bytes, limits)` use the same Rust core; the lean method avoids extra roster and schedule allocations. **These methods are not available in published 0.1.0.** See [room source admission and qualification](docs/CHESSCOM_ROOM_PROVENANCE.md).
+The optional `room-json` feature accepts bounded UTF-8 JSON bytes, either flat or a nested `room` envelope. The generated Node/Web WASM methods `deriveChessComRoomCore(bytes, limits)` and `deriveChessComRoom(bytes, limits)` use the same Rust core; the lean method avoids extra roster and schedule allocations. **These methods are not available in published 0.1.0.** See [room source admission and qualification](docs/CHESSCOM_ROOM_PROVENANCE.md) and [0.2.0 XLSX competitive qualification evidence](docs/qualification/plyresults-020/RECEIPT.md).
 
 ## Usage
 

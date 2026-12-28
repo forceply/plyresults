@@ -22,6 +22,7 @@ include = [
     "docs/PROVENANCE_AND_COMPARISONS.md",
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
     "docs/adr/*.md",
+    "docs/qualification/plyresults-020/RECEIPT.md",
 ]
 
 [lib]

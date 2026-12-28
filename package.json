@@ -50,6 +50,7 @@
     "docs/PROVENANCE_AND_COMPARISONS.md",
     "docs/CHESSCOM_ROOM_PROVENANCE.md",
     "docs/adr/",
+    "docs/qualification/plyresults-020/RECEIPT.md",
     "pkg/"
   ]
 }
