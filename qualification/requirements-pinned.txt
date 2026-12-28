@@ -1,0 +1,5 @@
+# Public MIT comparator pin; transitive closure recorded with each run.
+chess-results @ git+https://github.com/markjonleonard/chess-results.git@2e5aeea33b7295332a1e0ea7ef9229d711d615a7
+beautifulsoup4==4.15.0
+requests==2.34.2
+soupsieve==4.1.6
