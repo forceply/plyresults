@@ -17,7 +17,10 @@ use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::{DataFormat, MZFlush, MZStatus};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 const EOCD_SIG: u32 = 0x0605_4b50;
 const CD_SIG: u32 = 0x0201_4b50;
@@ -683,8 +686,8 @@ fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32, PlyResultsError> {
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
-const CRC32_TABLE: [u32; 256] = {
-    let mut table = [0u32; 256];
+const CRC32_TABLES: [[u32; 256]; 4] = {
+    let mut tables = [[0u32; 256]; 4];
     let mut i = 0usize;
     while i < 256 {
         let mut c = i as u32;
@@ -697,16 +700,37 @@ const CRC32_TABLE: [u32; 256] = {
             };
             j += 1;
         }
-        table[i] = c;
+        tables[0][i] = c;
         i += 1;
     }
-    table
+    let mut level = 1;
+    while level < 4 {
+        let mut index = 0;
+        while index < 256 {
+            let prior = tables[level - 1][index];
+            tables[level][index] = tables[0][(prior & 0xff) as usize] ^ (prior >> 8);
+            index += 1;
+        }
+        level += 1;
+    }
+    tables
 };
 
 fn crc32_update(mut state: u32, bytes: &[u8]) -> u32 {
-    for &b in bytes {
+    // Four-byte reflected IEEE CRC update; identical incremental state,
+    // no alignment assumptions or unsafe loads.
+    let (chunks, remainder) = bytes.as_chunks::<4>();
+    for chunk in chunks {
+        let word = state ^ u32::from_le_bytes(*chunk);
+        let b = word.to_le_bytes();
+        state = CRC32_TABLES[3][usize::from(b[0])]
+            ^ CRC32_TABLES[2][usize::from(b[1])]
+            ^ CRC32_TABLES[1][usize::from(b[2])]
+            ^ CRC32_TABLES[0][usize::from(b[3])];
+    }
+    for &b in remainder {
         let idx = ((state ^ u32::from(b)) & 0xFF) as usize;
-        state = CRC32_TABLE[idx] ^ (state >> 8);
+        state = CRC32_TABLES[0][idx] ^ (state >> 8);
     }
     state
 }
@@ -924,7 +948,7 @@ fn extract_sheet_rid(e: &BytesStart<'_>) -> Result<Option<String>, PlyResultsErr
         let key = attr.key.as_ref();
         if key == "r:id" || (local_name(key) == "id" && key.contains(':')) {
             let val: &str = attr.value.as_ref();
-            return Ok(Some(unescape_xml_text(val)?));
+            return Ok(Some(unescape_xml_text(val)?.into_owned()));
         }
     }
     Ok(None)
@@ -1020,7 +1044,7 @@ fn collect_rel(
         })?;
         let key = local_name(attr.key.as_ref());
         let val: &str = attr.value.as_ref();
-        let val = unescape_xml_text(val)?;
+        let val = unescape_xml_text(val)?.into_owned();
         match key {
             "Id" => id = Some(val),
             "Type" => rel_type = val,
@@ -1094,16 +1118,23 @@ fn check_depth(depth: usize, limits: &ParseLimits) -> Result<(), PlyResultsError
 }
 
 fn local_name(raw: &str) -> &str {
-    match raw.rfind(':') {
+    // XML names are usually very short and unprefixed; a bounded byte
+    // search avoids general-purpose memrchr dispatch on those names.
+    let colon = if raw.len() <= 16 {
+        raw.as_bytes().iter().rposition(|&b| b == b':')
+    } else {
+        raw.rfind(':')
+    };
+    match colon {
         Some(pos) => &raw[pos + 1..],
         None => raw,
     }
 }
 
 /// Unescape XML predefined entities, numeric character references, and legacy `&nbsp;`.
-pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
+pub(crate) fn unescape_xml_text(raw: &str) -> Result<Cow<'_, str>, PlyResultsError> {
     if !raw.contains('&') {
-        return Ok(raw.to_string());
+        return Ok(Cow::Borrowed(raw));
     }
     let mut out = String::with_capacity(raw.len());
     let mut i = 0usize;
@@ -1162,7 +1193,7 @@ pub(crate) fn unescape_xml_text(raw: &str) -> Result<String, PlyResultsError> {
         }
         i = i + 1 + semi + 1;
     }
-    Ok(out)
+    Ok(Cow::Owned(out))
 }
 
 /// Parse OOXML `xl/sharedStrings.xml` with strict progressive limits and structural completeness.
@@ -1332,7 +1363,7 @@ pub(crate) fn parse_worksheet_xml(
     let mut in_row = false;
     let mut current_row_num: Option<u32> = None;
     let mut current_row: Vec<String> = Vec::new();
-    let mut seen_cols_in_row: HashSet<usize> = HashSet::new();
+    let mut seen_cols_in_row = SeenColumns::default();
 
     let mut in_cell = false;
     let mut cell_col: Option<usize> = None;
@@ -1542,7 +1573,7 @@ pub(crate) fn parse_worksheet_xml(
                     rows.push(std::mem::take(&mut current_row));
                 } else if name == "c" && in_cell {
                     let resolved = resolve_cell_value(&cell_buf, cell_type, shared)?;
-                    let trimmed = resolved.trim().to_string();
+                    let trimmed = resolved.trim();
                     if trimmed.len() > limits.max_cell_bytes {
                         return Err(PlyResultsError::resource_limit(
                             format!(
@@ -1576,7 +1607,7 @@ pub(crate) fn parse_worksheet_xml(
                         &mut current_row,
                         &mut seen_cols_in_row,
                         idx,
-                        trimmed,
+                        trimmed.to_owned(),
                         limits,
                     )?;
 
@@ -1705,13 +1736,19 @@ fn parse_cell_attrs(
                 coord = Some(parse_cell_ref(val, limits.max_columns)?);
             }
             "t" => {
-                ctype = match val.trim().to_ascii_lowercase().as_str() {
-                    "s" => CellType::SharedString,
-                    "inlinestr" => CellType::InlineStr,
-                    "b" => CellType::Bool,
-                    "str" => CellType::FormulaStr,
-                    "e" => CellType::Error,
-                    _ => CellType::Default,
+                let val = val.trim();
+                ctype = if val.eq_ignore_ascii_case("s") {
+                    CellType::SharedString
+                } else if val.eq_ignore_ascii_case("inlinestr") {
+                    CellType::InlineStr
+                } else if val.eq_ignore_ascii_case("b") {
+                    CellType::Bool
+                } else if val.eq_ignore_ascii_case("str") {
+                    CellType::FormulaStr
+                } else if val.eq_ignore_ascii_case("e") {
+                    CellType::Error
+                } else {
+                    CellType::Default
                 };
             }
             _ => {}
@@ -1720,16 +1757,16 @@ fn parse_cell_attrs(
     Ok((coord, ctype))
 }
 
-fn resolve_cell_value(
-    raw: &str,
+fn resolve_cell_value<'a>(
+    raw: &'a str,
     ctype: CellType,
-    shared: &[String],
-) -> Result<String, PlyResultsError> {
+    shared: &'a [String],
+) -> Result<&'a str, PlyResultsError> {
     match ctype {
         CellType::SharedString => {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
-                return Ok(String::new());
+                return Ok("");
             }
             let idx = trimmed.parse::<usize>().map_err(|_| {
                 PlyResultsError::invalid_xml(
@@ -1737,7 +1774,7 @@ fn resolve_cell_value(
                     "invalid_shared_string_index",
                 )
             })?;
-            shared.get(idx).cloned().ok_or_else(|| {
+            shared.get(idx).map(String::as_str).ok_or_else(|| {
                 PlyResultsError::invalid_xml(
                     format!(
                         "shared string index {idx} out of bounds (table size {})",
@@ -1748,13 +1785,11 @@ fn resolve_cell_value(
             })
         }
         CellType::Bool => match raw.trim() {
-            "1" => Ok("TRUE".to_string()),
-            "0" => Ok("FALSE".to_string()),
-            other => Ok(other.to_string()),
+            "1" => Ok("TRUE"),
+            "0" => Ok("FALSE"),
+            other => Ok(other),
         },
-        CellType::InlineStr | CellType::FormulaStr | CellType::Default | CellType::Error => {
-            Ok(raw.to_string())
-        }
+        CellType::InlineStr | CellType::FormulaStr | CellType::Default | CellType::Error => Ok(raw),
     }
 }
 
@@ -1768,11 +1803,11 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
     }
     let mut value = 0usize;
     let mut letters = 0usize;
-    let mut digits = String::new();
-    for ch in trimmed.chars() {
-        if ch.is_ascii_alphabetic() && digits.is_empty() {
+    let mut digits_start = None;
+    for (offset, ch) in trimmed.bytes().enumerate() {
+        if ch.is_ascii_alphabetic() && digits_start.is_none() {
             letters += 1;
-            let digit = (ch.to_ascii_uppercase() as usize) - ('A' as usize) + 1;
+            let digit = usize::from(ch.to_ascii_uppercase() - b'A') + 1;
             value = value
                 .checked_mul(26)
                 .and_then(|v| v.checked_add(digit))
@@ -1791,7 +1826,7 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
                 ));
             }
         } else if ch.is_ascii_digit() && letters > 0 {
-            digits.push(ch);
+            digits_start.get_or_insert(offset);
         } else {
             return Err(PlyResultsError::invalid_xml(
                 format!("malformed cell reference '{trimmed}'"),
@@ -1799,18 +1834,20 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
             ));
         }
     }
-    if letters == 0 || digits.is_empty() {
+    if letters == 0 || digits_start.is_none() {
         return Err(PlyResultsError::invalid_xml(
             format!("malformed cell reference '{trimmed}'"),
             "invalid_cell_ref",
         ));
     }
-    let row_num = digits.parse::<u32>().map_err(|_| {
-        PlyResultsError::invalid_xml(
-            format!("cell reference '{trimmed}' row number overflow"),
-            "invalid_cell_ref",
-        )
-    })?;
+    let row_num = trimmed[digits_start.expect("checked above")..]
+        .parse::<u32>()
+        .map_err(|_| {
+            PlyResultsError::invalid_xml(
+                format!("cell reference '{trimmed}' row number overflow"),
+                "invalid_cell_ref",
+            )
+        })?;
     if row_num == 0 {
         return Err(PlyResultsError::invalid_xml(
             format!("cell reference '{trimmed}' row must be >= 1"),
@@ -1820,9 +1857,34 @@ fn parse_cell_ref(reference: &str, max_columns: usize) -> Result<(usize, u32), P
     Ok((value - 1, row_num))
 }
 
+// Default worksheet width is 256. Track it with four stack words;
+// caller-selected larger widths use a sparse fallback without preallocation.
+#[derive(Default)]
+struct SeenColumns {
+    small: [u64; 4],
+    wide: HashSet<usize>,
+}
+impl SeenColumns {
+    fn clear(&mut self) {
+        self.small = [0; 4];
+        self.wide.clear();
+    }
+    fn insert(&mut self, col: usize) -> bool {
+        if col < 256 {
+            let word = &mut self.small[col / 64];
+            let bit = 1u64 << (col % 64);
+            let is_new = *word & bit == 0;
+            *word |= bit;
+            is_new
+        } else {
+            self.wide.insert(col)
+        }
+    }
+}
+
 fn place_cell(
     row: &mut Vec<String>,
-    seen_cols: &mut HashSet<usize>,
+    seen_cols: &mut SeenColumns,
     col_idx: usize,
     value: String,
     limits: &ParseLimits,
@@ -1847,4 +1909,75 @@ fn place_cell(
     }
     row[col_idx] = value;
     Ok(())
+}
+
+#[cfg(test)]
+mod optimized_path_tests {
+    use super::*;
+
+    #[test]
+    fn crc_matches_bitwise_reference_at_every_length_and_chunk_split() {
+        let bytes: Vec<u8> = (0..129).map(|i| (i * 71) as u8).collect();
+        for len in 0..=bytes.len() {
+            let data = &bytes[..len];
+            let mut oracle = u32::MAX;
+            for &b in data {
+                oracle ^= u32::from(b);
+                for _ in 0..8 {
+                    oracle = if oracle & 1 != 0 {
+                        (oracle >> 1) ^ 0xedb8_8320
+                    } else {
+                        oracle >> 1
+                    };
+                }
+            }
+            assert_eq!(crc32_ieee(data), !oracle);
+            for split in 0..=len {
+                let state = crc32_update(u32::MAX, &data[..split]);
+                assert_eq!(crc32_update(state, &data[split..]), oracle);
+            }
+        }
+        assert_eq!(crc32_ieee(b"123456789"), 0xcbf4_3926);
+    }
+
+    #[test]
+    fn checked_columns_remain_exact_at_bitmap_and_wide_boundary() {
+        let mut seen = SeenColumns::default();
+        for col in [0, 63, 64, 127, 128, 191, 192, 255, 256, 4096] {
+            assert!(seen.insert(col));
+            assert!(!seen.insert(col));
+        }
+        seen.clear();
+        for col in [0, 255, 256, 4096] {
+            assert!(seen.insert(col));
+        }
+        let limits = ParseLimits {
+            max_columns: 300,
+            ..ParseLimits::default()
+        };
+        let sheet = "<worksheet><sheetData><row r='1'><c r='IV1'><v>1</v></c><c r='IW1'><v>2</v></c></row></sheetData></worksheet>";
+        let rows = parse_worksheet_xml(sheet, &[], &limits).unwrap();
+        assert_eq!(rows[0][255], "1");
+        assert_eq!(rows[0][256], "2");
+        let bad = sheet.replace("r='IV1'", "r='IW1'");
+        assert!(parse_worksheet_xml(&bad, &[], &limits).is_err());
+    }
+
+    #[test]
+    fn borrowed_cell_values_still_enforce_limits_and_entity_rules() {
+        assert!(matches!(
+            unescape_xml_text("literal").unwrap(),
+            Cow::Borrowed("literal")
+        ));
+        assert_eq!(unescape_xml_text("A&amp;B").unwrap(), "A&B");
+        assert!(unescape_xml_text("&not_admitted;").is_err());
+        assert!(parse_cell_ref("A1x", 256).is_err());
+        assert_eq!(parse_cell_ref("a000001", 256).unwrap(), (0, 1));
+        let limits = ParseLimits {
+            max_cell_bytes: 3,
+            ..ParseLimits::default()
+        };
+        let xml = "<worksheet><sheetData><row r='1'><c r='A1' t='s'><v>0</v></c></row></sheetData></worksheet>";
+        assert!(parse_worksheet_xml(xml, &["abcd".to_owned()], &limits).is_err());
+    }
 }

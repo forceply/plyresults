@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "tournament": "1562607",
+  "round": 13,
+  "cases": {
+    "starting_list": {
+      "raw_sha256": {
+        "html": "b7821c7914333d2a0b42f6ef09bf0a063ebe10bf08b705a3e9836e2d43c0a873",
+        "xlsx": "5ed7460942289f640f6437ee4c6edd03a5eef516e89f2449924dcd830e2ecdec"
+      },
+      "expected_normalized_sha256": "444ba53b338f8e06de45e7cfd6ecc3963d4bd6e5c6f11a23a307644dc0ebe3c0",
+      "rows": 228
+    },
+    "standings": {
+      "raw_sha256": {
+        "html": "209d84e3062bc699b9b064ea18c11d79cb96514a5b3b66ab1365492470f05249",
+        "xlsx": "e29c8262ca7fc9c127d7b725432e0660ec497b7717662095e85c34e987e0996f"
+      },
+      "expected_normalized_sha256": "e3eb9a45f6f1d476652be94c2988bc03a98429f4305e53c370f333a5e0fa4869",
+      "rows": 228
+    },
+    "individual_pairings": {
+      "raw_sha256": {
+        "html": "e7c9dbd05cd66d0f22f9536d1c47dea49351e43034b89b7add3578400f2f24dc",
+        "xlsx": "c0ca30b6c6bb87cca7f0a33de16bc79dea8f50aeb4c4b065ec864ad69ab19549"
+      },
+      "expected_normalized_sha256": "499e97721d030c65bdd2211b4b49984f8a8bfac3d9a642010b0d70f67ad0f286",
+      "rows": 119
+    }
+  }
+}

@@ -2,7 +2,13 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.1.0] - 2026-12-28 (native release candidate; npm published separately)
+## 0.2.0 (unreleased)
+
+- Optimize bounded OOXML decoding and semantic parsing while preserving typed Chess-results output and errors.
+- Qualify equal-grid comparisons with Calamine/ExcelJS, native/Node/Web parity and official-export equivalence; see `docs/qualification/plyresults-020/RECEIPT.md` for measurements and limitations.
+- The experimental Chess.com room interface remains a separate development change; no new provider API or transport support is included in 0.2.0.
+
+## [0.1.0] - 2026-12-28 (Rust and npm published separately)
 
 ### Added
 - **Pure, bounded Rust OOXML `.xlsx` decoder (`src/xlsx.rs`, `src/limits.rs`):** `#![forbid(unsafe_code)]`, streaming ZIP + `miniz_oxide` DEFLATE + IEEE CRC-32 + `quick-xml` parser with progressive pre-allocation `ParseLimits` (compressed size, entry count, per-entry and aggregate decompressed bytes, compression ratio, path traversal, duplicate entries, CRC/header consistency, forbidden `<!DOCTYPE>`/DTD, XML depth/events, row/column/sparse-index, and cell-size ceilings).

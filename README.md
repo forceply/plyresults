@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" width="176" alt="PlyResults emblem" />
+<img src="https://raw.githubusercontent.com/forceply/plyresults/main/assets/logo.png" width="176" alt="PlyResults emblem" />
 
 # PlyResults
 
@@ -15,15 +15,13 @@
 PlyResults makes chess tournament information reusable in native applications, web services, and browser tools. Rather than writing a separate parser for every provider or language, developers work with one versioned data model for standings, starting lists, round and board pairings, player histories, and schedules.
 
 - **Official published results:** Read Chess-results Excel exports with tournament-aware semantics and defensive input limits.
-- **One semantic core:** MIT-licensed native Rust (MSRV 1.88) and generated Node/Web WebAssembly with TypeScript definitions. No network, filesystem or UI dependency in the library; zero runtime npm dependencies.
-- **Provider extensibility:** A Chess.com broadcast-room adapter is being developed for provisional standings and pairings. Computed live-room tables are never presented as an official ranking.
+- **One semantic core:** MIT-licensed native Rust and generated Node/Web WebAssembly with TypeScript definitions, no network, filesystem or UI dependency in the library. The npm package has no runtime npm dependencies.
 
 | Source | Data type | Availability |
 |---|---|---|
 | Chess-results | Official published XLSX standings, pairings, player history and schedules | **0.1.0 released** |
-| Chess.com broadcast rooms | Provisional tables derived from observed room data | **0.2.0 development** — not released |
 
-> **Available now:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 packages are published and checksum-verified. Follow [the 0.2.0 development PR](https://github.com/forceply/plyresults/pull/4) for the room adapter and parser performance work.
+> **Install the released version:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 registry packages are checksum-verified. The optimized XLSX parser is a 0.2.0 release candidate; published 0.1.0 remains unchanged.
 
 ## Capabilities & Scope
 
@@ -71,7 +69,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-Install the published 0.1.0 package with `npm install plyresults@0.1.0` (Node.js 22 or later).
+The released 0.1.0 XLSX API is available with `npm install plyresults@0.1.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -128,7 +126,21 @@ export async function POST(req: Request) {
 }
 ```
 
-## Benchmarks
+## Performance evidence
+
+**0.2.0 development candidate:** Equal-input tests against published 0.1.0 show approximately 20–24% lower native median latency for full standings parsing and lower native median/p95 latency in all nine measured cells. The optimized decoder also beat Calamine 0.41.0 on all three matched full-cell-grid workloads (41, 500 and 5,000 rows) in the documented V4 experiment. Native/WASM output parity remains required. These are scoped benchmark observations, not a universal workbook or tournament-parser speed claim.
+
+| Complete typed standings | Published 0.1.0 | 0.2.0 V4 candidate |
+|---|---:|---:|
+| 41 rows | 0.626 ms | **0.504 ms** |
+| 500 rows | 7.469 ms | **5.700 ms** |
+| 5,000 rows | 65.372 ms | **52.715 ms** |
+
+Read the [competitive benchmark methodology, full timing/memory results and real official-export fidelity evidence](docs/qualification/plyresults-020/RECEIPT.md), including measured tradeoffs and limitations.
+
+The experimental provider-room interface is deferred to a separate development change; no live Chess.com room support is claimed or introduced in this release candidate.
+
+### Historical 0.1.0 development baseline
 
 Development baseline measurements (pre-final locale fixes, not a claim of exact final-release timings) on Linux x86_64 (Intel Xeon E5-1620 v2 @ 3.70 GHz), `rustc 1.97.1` (`opt-level = "s"`, LTO), `wasm-bindgen 0.2.131`, `Node.js v24.13.0` over identical synthetic `.xlsx` inputs. Native Rust and Node WASM produced identical JSON SHA-256 digests on each measured baseline workload. Full methodology, fixture SHA-256s, and comparator licenses live in [docs/PROVENANCE_AND_COMPARISONS.md](docs/PROVENANCE_AND_COMPARISONS.md).
 

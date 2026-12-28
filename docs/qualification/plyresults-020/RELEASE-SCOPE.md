@@ -1,0 +1,5 @@
+# 0.2.0 release scope
+
+This independent candidate contains the qualified Chess-results XLSX decoder and semantic parsing changes, excluding the separately developed experimental Chess.com broadcast-room interface. That interface and all its synthetic evidence remain preserved in the other feature branch; no actual room compatibility claim or consumer migration is made. No provider data is retrieved by this candidate's automatic qualification. Published 0.1.0 remains unchanged.
+
+Required gates: exact-head CI (native three OS, MSRV, WASM and strict OpenSpec), same-input competitive qualification versus actual published 0.1.0 and matched generic decoders, and non-publishing native/npm archive rehearsal. The already recorded authorized actual Chess-results export parity is specific to the unchanged decoder/parser source, not a claim about the room interface. An independent owner-approved release commit and registry publisher controls are additionally required.

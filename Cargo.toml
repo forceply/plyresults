@@ -1,16 +1,16 @@
 [package]
 name = "plyresults"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 description = "Typed, bounded parsing of chess tournament standings, starting lists, pairings, and schedules."
 repository = "https://github.com/forceply/plyresults"
-homepage = "https://forceply.com"
+homepage = "https://forceply.com/libraries/plyresults"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = ["crates-io"]
+publish = false
 include = [
     "src/**/*",
     "Cargo.toml",

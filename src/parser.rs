@@ -39,11 +39,24 @@ enum Role {
 /// Normalize a header cell: collapse Unicode whitespace, strip trailing punctuation
 /// (`.`, `:`, whitespace), and lowercase.
 pub(crate) fn header_key(raw: &str) -> String {
-    raw.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .trim_end_matches(['.', ':', ' '])
-        .to_lowercase()
+    // One reusable output buffer, no temporary word vector, and no second
+    // string allocation for the common ASCII header.
+    let mut key = String::new();
+    for word in raw.split_whitespace() {
+        if !key.is_empty() {
+            key.push(' ');
+        }
+        key.push_str(word);
+    }
+    let end = key.trim_end_matches(['.', ':', ' ']).len();
+    key.truncate(end);
+    if key.is_ascii() {
+        key.make_ascii_lowercase();
+        key
+    } else {
+        // Preserve Rust's contextual Unicode lowercasing semantics.
+        key.to_lowercase()
+    }
 }
 
 fn non_empty_opt(raw: &str) -> Option<String> {
@@ -160,11 +173,19 @@ fn classify_header(key: &str) -> Role {
 
 /// Rows that mark the published footer below a standings or starting-list table.
 fn is_footer_row(row: &[String]) -> bool {
-    let key = row
+    let Some(first) = row
         .iter()
-        .find(|cell| !cell.trim().is_empty())
-        .map(|cell| cell.trim().to_lowercase())
-        .unwrap_or_default();
+        .map(|cell| cell.trim())
+        .find(|cell| !cell.is_empty())
+    else {
+        return false;
+    };
+    // Every admitted footer prefix begins with a letter, never an ASCII
+    // digit. Ranked/starting-number rows are the overwhelmingly common path.
+    if first.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+        return false;
+    }
+    let key = first.to_lowercase();
     key.starts_with("annotation")
         || key.starts_with("tie break")
         || key.starts_with("anmerkung")
@@ -192,11 +213,14 @@ fn is_footer_row(row: &[String]) -> bool {
 pub(crate) fn parse_round_heading_details(
     row: &[String],
 ) -> Option<(String, String, Option<String>, Option<String>)> {
-    let filled: Vec<&String> = row.iter().filter(|cell| !cell.trim().is_empty()).collect();
-    if filled.len() != 1 {
+    let mut filled = row
+        .iter()
+        .map(|cell| cell.trim())
+        .filter(|cell| !cell.is_empty());
+    let label = filled.next()?;
+    if filled.next().is_some() {
         return None;
     }
-    let label = filled[0].trim();
     let lower = label.to_lowercase();
     let rest = [
         "round",
@@ -390,6 +414,9 @@ fn tiebreak_meanings(rows: &[Vec<String>]) -> HashMap<usize, String> {
             continue;
         };
         let text = cell.trim();
+        if text.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+            continue;
+        }
         let lower = text.to_lowercase();
         let Some(rest) = lower
             .strip_prefix("tie break")
@@ -400,12 +427,9 @@ fn tiebreak_meanings(rows: &[Vec<String>]) -> HashMap<usize, String> {
         else {
             continue;
         };
-        let digits: String = rest
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        let Ok(number) = digits.parse::<usize>() else {
+        let rest = rest.trim_start();
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let Ok(number) = rest[..digits].parse::<usize>() else {
             continue;
         };
         if let Some((_, meaning)) = text.split_once(':') {
@@ -608,8 +632,7 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         }
     });
 
-    let mut out_rows = Vec::new();
-    let mut last_rank: Option<String> = None;
+    let mut out_rows: Vec<StandingRow> = Vec::new();
     let mut prev_inherited = false;
 
     for row in rows.iter().skip(header_pos + 1) {
@@ -624,18 +647,18 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         let raw_rank = rank_idx.and_then(|index| cell_opt(row, index));
         let (rank, inherited) = match raw_rank {
             Some(r) => {
-                last_rank = Some(r.clone());
                 prev_inherited = false;
                 (Some(r), false)
             }
             None => {
-                if last_rank.is_some() {
+                let inherited_rank = out_rows.last().and_then(|prev| prev.rank.clone());
+                if inherited_rank.is_some() {
                     if !prev_inherited && let Some(prev) = out_rows.last_mut() {
                         let prev_row: &mut StandingRow = prev;
                         prev_row.rank_shared = true;
                     }
                     prev_inherited = true;
-                    (last_rank.clone(), true)
+                    (inherited_rank, true)
                 } else {
                     (None, false)
                 }
@@ -648,7 +671,9 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
             start_no: start_no_idx.and_then(|index| cell_opt(row, index)),
             name,
             federation: fed_idx.and_then(|index| cell_opt(row, index)),
-            title: title_column.and_then(|index| skill_title(&cell_at(row, index))),
+            title: title_column
+                .and_then(|index| row.get(index))
+                .and_then(|value| skill_title(value.trim())),
             rating: rtg_idx.and_then(|index| cell_opt(row, index)),
             fide_id: fide_id_idx.and_then(|index| cell_opt(row, index)),
             club_or_city: club_idx.and_then(|index| cell_opt(row, index)),
