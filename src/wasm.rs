@@ -293,3 +293,39 @@ pub fn derive_player_schedule_from_individual_pairings_json(
     let schedule = crate::derive_player_schedule_from_individual_pairings(&pairings, player_name);
     to_js_json(&schedule)
 }
+
+/// Derive provisional tournament tables from bounded Chess.com room JSON.
+#[wasm_bindgen]
+pub fn derive_chesscom_room_json(
+    bytes: &[u8],
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = match limits_json {
+        Some(raw) => serde_json::from_str::<crate::room::RoomLimits>(&raw).map_err(|_| {
+            to_js_err(PlyResultsError::invalid_input(
+                "invalid room limits",
+                "invalid_room_limits",
+            ))
+        })?,
+        None => crate::room::RoomLimits::default(),
+    };
+    to_js_json(&crate::room::derive_chesscom_room_json(bytes, &limits).map_err(to_js_err)?)
+}
+
+/// Derive only standings and pairings from bounded room JSON (lean output).
+#[wasm_bindgen]
+pub fn derive_chesscom_room_core_json(
+    bytes: &[u8],
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = match limits_json {
+        Some(raw) => serde_json::from_str::<crate::room::RoomLimits>(&raw).map_err(|_| {
+            to_js_err(PlyResultsError::invalid_input(
+                "invalid room limits",
+                "invalid_room_limits",
+            ))
+        })?,
+        None => crate::room::RoomLimits::default(),
+    };
+    to_js_json(&crate::room::derive_chesscom_room_core_json(bytes, &limits).map_err(to_js_err)?)
+}

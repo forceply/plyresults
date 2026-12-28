@@ -1,0 +1,1 @@
+{"name":"Synthetic invalid duplicate game","games":[{"id":1,"white":{"username":"a"},"black":{"username":"b"},"result":"1-0"},{"id":1,"white":{"username":"a"},"black":{"username":"b"},"result":"0-1"}]}

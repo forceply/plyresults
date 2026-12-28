@@ -18,6 +18,7 @@ pub mod error;
 pub mod limits;
 pub mod parser;
 pub mod provider;
+pub mod room;
 pub mod types;
 pub mod xlsx;
 

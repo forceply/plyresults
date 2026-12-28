@@ -1,6 +1,6 @@
-# PlyResults 0.1.0 Coverage Matrix
+# PlyResults Coverage Matrix (0.1.0 released; 0.2.0 room preview)
 
-PlyResults is a focused, pure tournament-results parser — **not** a general-purpose spreadsheet engine. Every supported shape, semantic guarantee, resource bound, and explicit non-goal is documented below.
+PlyResults is a focused, pure tournament information interface with provider-specific adapters — **not** a general-purpose spreadsheet engine, service or official ranking authority. Every supported shape, semantic guarantee, resource bound, and explicit non-goal is documented below.
 
 ## Supported Table Shapes
 
@@ -54,3 +54,14 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 - **Multi-sheet workbooks beyond the first worksheet, chartsheets/dialogsheets, Excel formula evaluation, VBA macros, cell styles/formatting:** Not evaluated or unsupported.
 - **Crosstable matrix views (`art=4` / `art=5` round-by-round crosstable columns) and FIDE TRF(x) export:** Not claimed in 0.1.0; unrecognized layouts return `shape_changed` rather than guessing.
 - **HTTP transport, caching, rate limiting, authentication, UI, PGN/database drivers:** Intentionally outside the core library; consumers own network retrieval and caching.
+
+## Room-derived tables (0.2.0 preview)
+
+| Scope | Entry point | Contract |
+|---|---|---|
+| Typed room projection | `room::derive_chesscom_room_core`, `room::derive_chesscom_room` | Provisional standings/pairings; optional supplemental starting list and round schedule |
+| Bounded JSON / WASM | `room-json` feature, `deriveChessComRoomCore`, `deriveChessComRoom` | 8 MiB JSON, 25k games, 5k identities, 1k rounds, 4 KiB/field and 32 MiB projected text default limits |
+| Data and scoring | Stable participant IDs, exact unique round refs, explicit derived scoring assumptions, unresolved-game diagnostics | No official rank/seed, no final match points for incomplete observed matches, no fabricated missing scores |
+| Network or live moves | Not supported | Host responsibility only |
+
+Actual public room capture qualification must be completed before 0.2.0 release; synthetic fixtures are not substitutes for provider observations.

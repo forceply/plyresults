@@ -34,6 +34,8 @@ const api = createApi(() => {
 
 export { PlyResultsError, SCHEMA_VERSION };
 export const {
+  deriveChessComRoom,
+  deriveChessComRoomCore,
   defaultParseLimits,
   readXlsxSheet,
   parseXlsxStandings,

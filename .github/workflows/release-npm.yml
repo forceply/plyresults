@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: 'Type publish-npm-v0.1.0 after configuring NPM_TOKEN'
+        description: 'Type publish-npm-v0.2.0 after configuring NPM_TOKEN'
+        type: string
+        required: true
+      expected_sha256:
+        description: 'SHA-256 of the independently qualified 0.2.0 npm release archive'
         type: string
         required: true
 permissions:
@@ -13,12 +17,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: inputs.confirmation == 'publish-npm-v0.1.0'
+    if: inputs.confirmation == 'publish-npm-v0.2.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/v0.1.0
+          ref: refs/tags/v0.2.0
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.97.1
         with:
@@ -34,11 +38,11 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$NODE_AUTH_TOKEN" || { echo 'Configure NPM_TOKEN before dispatch; no npm publication attempted' >&2; exit 1; }
-          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.1.0"||p.private!==false)process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.2.0"||p.private!==false)process.exit(1)'
           mkdir -p /tmp/native-receipt
-          gh release download v0.1.0 -p plyresults-0.1.0.crate -D /tmp/native-receipt
-          curl -fsSL https://static.crates.io/crates/plyresults/plyresults-0.1.0.crate -o /tmp/published-native.crate
-          cmp /tmp/native-receipt/plyresults-0.1.0.crate /tmp/published-native.crate
+          gh release download v0.2.0 -p plyresults-0.2.0.crate -D /tmp/native-receipt
+          curl -fsSL https://static.crates.io/crates/plyresults/plyresults-0.2.0.crate -o /tmp/published-native.crate
+          cmp /tmp/native-receipt/plyresults-0.2.0.crate /tmp/published-native.crate
           npm whoami
       - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
         run: |
@@ -56,25 +60,30 @@ jobs:
       - name: Pack actual npm release and verify exact registry integrity
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
         run: |
           set -euo pipefail
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
           mkdir -p npm-release
           npm pack --ignore-scripts --pack-destination npm-release
-          expected="sha512-$(openssl dgst -sha512 -binary npm-release/plyresults-0.1.0.tgz | openssl base64 -A)"
-          if ! npm view plyresults@0.1.0 dist.integrity --json >/tmp/npm-integrity.json; then
-            npm publish npm-release/plyresults-0.1.0.tgz --access public --ignore-scripts
+          archive="$(realpath npm-release/plyresults-0.2.0.tgz)"
+          # The tag's independently qualified rehearsal archive must match before publishing.
+          echo "$EXPECTED_SHA256  $archive" | sha256sum -c -
+          expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          if ! npm view plyresults@0.2.0 dist.integrity --json >/tmp/npm-integrity.json; then
+            npm publish "$archive" --access public --ignore-scripts
           fi
           for attempt in $(seq 1 24); do
-            if npm view plyresults@0.1.0 dist.integrity --json >/tmp/npm-integrity.json; then
+            if npm view plyresults@0.2.0 dist.integrity --json >/tmp/npm-integrity.json; then
               test "$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/npm-integrity.json","utf8"))')" = "$expected"
               break
             fi
             test "$attempt" -lt 24
             sleep 10
           done
-          (cd npm-release && sha256sum plyresults-0.1.0.tgz > SHA256SUMS.txt)
+          (cd npm-release && sha256sum plyresults-0.2.0.tgz > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: npm-0.1.0-release-evidence
+          name: npm-0.2.0-release-evidence
           path: npm-release/
           if-no-files-found: error

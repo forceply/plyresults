@@ -1,15 +1,16 @@
 {
   "name": "plyresults",
-  "version": "0.1.0",
-  "private": false,
+  "version": "0.2.0",
+  "private": true,
   "type": "module",
-  "description": "Typed, bounded WebAssembly/TypeScript parser for official Chess-results tournament spreadsheets.",
+  "description": "Typed chess tournament data for TypeScript and WebAssembly: official exports, standings, pairings, schedules, and provisional live-room derivation.",
+  "keywords": ["chess", "tournament-data", "standings", "pairings", "chess-results", "chesscom", "webassembly", "typescript"],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/forceply/plyresults"
   },
-  "homepage": "https://forceply.com",
+  "homepage": "https://forceply.com/libraries/plyresults",
   "main": "./pkg/node.js",
   "types": "./pkg/index.d.ts",
   "exports": {
@@ -48,6 +49,9 @@
     "CHANGELOG.md",
     "docs/COVERAGE_MATRIX.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
+    "docs/CHESSCOM_ROOM_PROVENANCE.md",
+    "docs/adr/",
+    "docs/qualification/plyresults-020/RECEIPT.md",
     "pkg/"
   ]
 }

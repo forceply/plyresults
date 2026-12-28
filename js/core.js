@@ -82,6 +82,14 @@ export function createApi(ensureReady) {
     SCHEMA_VERSION,
     PlyResultsError,
 
+    deriveChessComRoomCore(bytes, limits) {
+      return callJson(wasm.derive_chesscom_room_core_json, toUint8Array(bytes), serializeLimits(limits));
+    },
+
+    deriveChessComRoom(bytes, limits) {
+      return callJson(wasm.derive_chesscom_room_json, toUint8Array(bytes), serializeLimits(limits));
+    },
+
     defaultParseLimits() {
       return callJson(wasm.default_parse_limits_json);
     },

@@ -2,7 +2,15 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.1.0] - 2026-12-28 (native release candidate; npm published separately)
+## 0.2.0 (unreleased)
+
+- Add native and Node/Web WASM Chess.com room derivation, with lean standings+pairings or full supplemental starting list/schedule output from one core.
+- Computed standings are always provisional, with explicit source scope, assumptions, typed missing/bye/forfeit/unplayed semantics and match completion checks; no network, moves, auth or live-stream logic.
+- Preserve stable identity and round membership, correct alternating team board colors and retain unresolved boards without inventing scores; reject conflicting duplicate game IDs.
+- Optimize XLSX decoding and semantic parsing, with equal-grid Calamine and previous-release evidence and unchanged full DTO output on 25 authorized real official exports.
+- Actual Chess.com room capture validation, independent final qualification and separate owner release approval remain open.
+
+## [0.1.0] - 2026-12-28 (Rust and npm published separately)
 
 ### Added
 - **Pure, bounded Rust OOXML `.xlsx` decoder (`src/xlsx.rs`, `src/limits.rs`):** `#![forbid(unsafe_code)]`, streaming ZIP + `miniz_oxide` DEFLATE + IEEE CRC-32 + `quick-xml` parser with progressive pre-allocation `ParseLimits` (compressed size, entry count, per-entry and aggregate decompressed bytes, compression ratio, path traversal, duplicate entries, CRC/header consistency, forbidden `<!DOCTYPE>`/DTD, XML depth/events, row/column/sparse-index, and cell-size ceilings).

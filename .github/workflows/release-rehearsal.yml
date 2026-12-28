@@ -1,5 +1,7 @@
 name: Non-publishing package rehearsal
 on:
+  push:
+    branches: [feat/derive-chesscom-room-tables]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,8 +20,8 @@ jobs:
           node-version: '22'
       - name: Verify candidate identity (rehearsal cannot publish)
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.1.0"||!p.publish?.includes("crates-io"))process.exit(1)'
-          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.1.0"||p.private!==false)process.exit(1)'
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.2.0"||p.publish?.length!==0)process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.2.0"||p.private!==true)process.exit(1)'
       - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
         run: |
           set -euo pipefail
@@ -48,14 +50,15 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/rehearsal-rust/app/src
           tar -xzf rehearsal-out/plyresults-*.crate -C /tmp/rehearsal-rust
-          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.1.0" }' > /tmp/rehearsal-rust/app/Cargo.toml
-          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
+          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.2.0", features = ["room-json"] }' > /tmp/rehearsal-rust/app/Cargo.toml
+          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    let room = std::fs::read("fixtures/room/individual.json").unwrap();' '    let computed = plyresults::room::derive_chesscom_room_core_json(&room, &Default::default()).unwrap();' '    assert!(!computed.derivation.authoritative && computed.standings.rows.len() == 3);' '    println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
           cargo run --manifest-path /tmp/rehearsal-rust/app/Cargo.toml --release
       - name: Verify clean external npm + TypeScript consumer from unpacked .tgz
         run: |
           set -euo pipefail
           TGZ="$(realpath rehearsal-out/plyresults-*.tgz)"
           FIX="$(realpath fixtures/admitted/team-standings-annotated.xlsx)"
+          ROOM="$(realpath fixtures/room/individual.json)"
           mkdir -p /tmp/rehearsal-npm
           cd /tmp/rehearsal-npm
           printf '%s\n' '{"name":"rehearsal-npm","private":true,"type":"module"}' > package.json
@@ -63,18 +66,20 @@ jobs:
           printf '%s\n' '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}' > tsconfig.json
           cat > check.ts << 'TS'
           import { readFileSync } from "node:fs";
-          import { parseXlsxStandings, PlyResultsError, type StandingsTable } from "plyresults";
+          import { parseXlsxStandings, deriveChessComRoomCore, PlyResultsError, type StandingsTable } from "plyresults";
           const st: StandingsTable = parseXlsxStandings(readFileSync(process.env.FIX_PATH!));
           if (st.kind !== "team" || st.rows.length !== 4) throw new Error("unexpected table");
           try { parseXlsxStandings(new Uint8Array([1, 2, 3])); throw new Error("expected err"); }
           catch (e) { if (!(e instanceof PlyResultsError) || e.code !== "invalid_archive") throw e; }
+          const room = deriveChessComRoomCore(readFileSync(process.env.ROOM_PATH!));
+          if (room.derivation.authoritative || room.standings.rows.length !== 3) throw new Error("unexpected derived room");
           console.log("Rehearsal npm+TS consumer OK");
           TS
           ./node_modules/.bin/tsc --noEmit
-          FIX_PATH="$FIX" node --experimental-strip-types check.ts
+          FIX_PATH="$FIX" ROOM_PATH="$ROOM" node --experimental-strip-types check.ts
       - uses: actions/upload-artifact@v4
         with:
-          name: plyresults-0.1.0-rehearsal-evidence
+          name: plyresults-0.2.0-rehearsal-evidence
           path: |
             rehearsal-out/plyresults-*.crate
             rehearsal-out/plyresults-*.tgz

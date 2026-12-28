@@ -1,0 +1,183 @@
+name: Competitive qualification (non-publishing)
+on:
+  push:
+    branches: [feat/qualify-real-provider-competitors, feat/derive-chesscom-room-tables]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      official_provider:
+        description: "Run official-provider/R network qualification (fixed manifested tournament)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  synthetic-equal-work:
+    if: github.ref == 'refs/heads/feat/qualify-real-provider-competitors' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - name: Build exact release consumer and pinned comparators
+        run: |
+          cargo build --locked --release --manifest-path qualification/consumer/Cargo.toml
+          npm ci --prefix qualification/node --ignore-scripts --no-audit --no-fund
+      - name: Verify synthetic grid, semantic parity and paired timing
+        run: |
+          python qualification/generate_synthetic.py "$RUNNER_TEMP/synth"
+          python qualification/synthetic_bench.py --native qualification/consumer/target/release/plyresults-qualification-consumer --node qualification/node/bench.mjs --corpus "$RUNNER_TEMP/synth" --report "$RUNNER_TEMP/synthetic-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-equal-work
+          path: ${{ runner.temp }}/synthetic-report.json
+          if-no-files-found: error
+  official-provider-and-r-blackbox:
+    if: github.ref == 'refs/heads/feat/qualify-real-provider-competitors' || (github.event_name == 'workflow_dispatch' && inputs.official_provider)
+    # Explicit branch qualification and manual dispatch only. Never fetch
+    # provider data on arbitrary PRs or upload HTML/XLSX/normalized rows.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.0'
+          use-public-rspm: false
+      - name: Build verified published consumer and MIT Python parser
+        run: |
+          cargo build --locked --release --manifest-path qualification/consumer/Cargo.toml
+          python -m pip install -r qualification/requirements-pinned.txt
+          python -m pip freeze > "$RUNNER_TEMP/python-versions.txt"
+      - name: Install CRAN R oracle (black-box executable only)
+        run: |
+          curl --fail --silent --show-error --location --retry 2 "https://cran.r-project.org/src/contrib/chessResults_2026.08.27.tar.gz" -o "$RUNNER_TEMP/chessResults.tar.gz"
+          echo "0a739cf1ec4b16da319d594e69d261c742752ee8d1b5f72ad7b53a75a9468ffb  $RUNNER_TEMP/chessResults.tar.gz" | sha256sum -c -
+          Rscript -e 'install.packages(c("dplyr","janitor","stringr","tibble","tidyr","readr","rvest","jsonlite"),repos="https://cran.r-project.org",Ncpus=2)'
+          R CMD INSTALL "$RUNNER_TEMP/chessResults.tar.gz"
+      - name: Official immutable expectation verification
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/private-source" "$RUNNER_TEMP/aggregate"
+          cp "$RUNNER_TEMP/python-versions.txt" "$RUNNER_TEMP/aggregate/"
+          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-source" --report "$RUNNER_TEMP/aggregate/official.json" --manifest qualification/official-20261228-manifest.json >"$RUNNER_TEMP/private-source/official.log" 2>&1 || { echo "Official provider qualification failed; inspect aggregate report"; exit 1; }
+      - name: Execute R public API and compare overlapping semantic fields
+        run: |
+          umask 077
+          # Suppress external tool's raw strings and diagnostics. Error is
+          # a genuine non-passing comparator result, not an accepted skip.
+          Rscript qualification/r_blackbox.R 1562607 "$RUNNER_TEMP/private-source/r-private.json" >"$RUNNER_TEMP/private-source/r.log" 2>&1 || { echo "R comparator failed; no private logs uploaded"; exit 1; }
+          python qualification/compare_r.py "$RUNNER_TEMP/private-source" 13 "$RUNNER_TEMP/aggregate/r-summary.json"
+      - name: Verify provider after R retrieval
+        run: |
+          mkdir -p "$RUNNER_TEMP/private-after"
+          python qualification/real_provider.py --native qualification/consumer/target/release/plyresults-qualification-consumer --id 1562607 --round 13 --scratch "$RUNNER_TEMP/private-after" --report "$RUNNER_TEMP/aggregate/official-after.json" --manifest qualification/official-20261228-manifest.json >"$RUNNER_TEMP/private-after/official.log" 2>&1 || { echo "Official provider changed or failed after R retrieval"; exit 1; }
+      - name: Remove provider captures and comparator rows
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/private-source" "$RUNNER_TEMP/private-after"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-aggregate-only
+          path: ${{ runner.temp }}/aggregate/
+          if-no-files-found: warn
+
+  candidate-native-wasm:
+    if: github.ref != 'refs/heads/feat/qualify-real-provider-competitors'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: dtolnay/rust-toolchain@1.97.1
+        with: {targets: wasm32-unknown-unknown}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - name: Build exact released baseline and candidate test-only consumer
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/candidate-evidence"
+          TMP="$RUNNER_TEMP/candidate-consumer"
+          mkdir -p "$OUT" "$TMP/src"
+          cp qualification/consumer/{Cargo.toml,Cargo.lock} "$TMP/"
+          cp qualification/consumer/src/main.rs "$TMP/src/"
+          python - "$TMP/Cargo.toml" "$PWD" <<'PYCODE'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1]); s=p.read_text()
+          assert 'plyresults = "=0.1.0"' in s
+          p.write_text(s.replace('plyresults = "=0.1.0"', 'plyresults = {path = "'+sys.argv[2]+'"}'))
+          PYCODE
+          cargo build --locked --release --no-default-features --manifest-path qualification/consumer/Cargo.toml
+          cp qualification/consumer/target/release/plyresults-qualification-consumer "$OUT/baseline-native"
+          cargo build --release --no-default-features --manifest-path "$TMP/Cargo.toml"
+          cp "$TMP/target/release/plyresults-qualification-consumer" "$OUT/candidate-native"
+          cp "$TMP/Cargo.lock" "$OUT/candidate-consumer.lock"
+          git rev-parse HEAD > "$OUT/candidate-sha"
+          cargo build --locked --release --manifest-path qualification/consumer/Cargo.toml
+          cp qualification/consumer/target/release/plyresults-qualification-consumer "$OUT/baseline-alloc"
+          cargo build --release --manifest-path "$TMP/Cargo.toml"
+          cp "$TMP/target/release/plyresults-qualification-consumer" "$OUT/candidate-alloc"
+      - name: Exact output, paired noninstrumented timing and separate allocation counts
+        id: native_gates
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/candidate-evidence"
+          python qualification/generate_synthetic.py "$RUNNER_TEMP/synth"
+          COMMON=(--synthetic "$RUNNER_TEMP/synth" --with-calamine)
+          python qualification/native_candidate_bench.py --baseline "$OUT/baseline-native" --candidate "$OUT/candidate-native" "${COMMON[@]}" --report "$OUT/native-timing.json"
+          python qualification/native_candidate_bench.py --baseline "$OUT/baseline-alloc" --candidate "$OUT/candidate-alloc" "${COMMON[@]}" --report "$OUT/native-allocations.json"
+          if ! python qualification/screen_candidate.py "$OUT/native-timing.json" > "$OUT/native-screen.json"; then
+            python qualification/native_candidate_bench.py --baseline "$OUT/baseline-native" --candidate "$OUT/candidate-native" "${COMMON[@]}" --report "$OUT/native-timing-repeat.json"
+            python qualification/screen_candidate.py "$OUT/native-timing.json" "$OUT/native-timing-repeat.json" > "$OUT/native-repeat-screen.json"
+          fi
+      - name: Install pinned WASM generator and build candidate
+        run: |
+          set -euo pipefail
+          ARCHIVE="wasm-bindgen-0.2.131-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSLO "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/${ARCHIVE}"
+          echo "98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "$ARCHIVE"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 wasm-bindgen-0.2.131-x86_64-unknown-linux-musl/wasm-bindgen "$HOME/.local/bin/wasm-bindgen"
+          export PATH="$HOME/.local/bin:$PATH"
+          npm run build:wasm > "$RUNNER_TEMP/candidate-evidence/wasm-build.txt"
+          npm ci --prefix qualification/node --ignore-scripts --no-audit --no-fund
+      - name: Candidate WASM parity and steady equal-work timing
+        id: wasm_gates
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/candidate-evidence"
+          COMMON=(--candidate-module pkg/node.js --node qualification/node/bench.mjs --corpus "$RUNNER_TEMP/synth")
+          python qualification/wasm_candidate_bench.py "${COMMON[@]}" --report "$OUT/wasm-timing.json"
+          if ! python qualification/screen_candidate.py "$OUT/wasm-timing.json" > "$OUT/wasm-screen.json"; then
+            python qualification/wasm_candidate_bench.py "${COMMON[@]}" --report "$OUT/wasm-timing-repeat.json"
+            python qualification/screen_candidate.py "$OUT/wasm-timing.json" "$OUT/wasm-timing-repeat.json" > "$OUT/wasm-repeat-screen.json"
+          fi
+      - name: Require both candidate gates
+        if: always()
+        env:
+          NATIVE: ${{ steps.native_gates.outcome }}
+          WASM: ${{ steps.wasm_gates.outcome }}
+        run: test "$NATIVE" = success && test "$WASM" = success
+      - name: Exclude built binaries from artifacts
+        if: always()
+        run: rm -f "$RUNNER_TEMP/candidate-evidence/"{baseline-native,candidate-native,baseline-alloc,candidate-alloc}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidate-equal-work
+          path: ${{ runner.temp }}/candidate-evidence/
+          if-no-files-found: error
