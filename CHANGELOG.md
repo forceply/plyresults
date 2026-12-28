@@ -2,7 +2,7 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## 0.2.0 (unreleased)
+## [0.2.0] - 2026-12-29
 
 - Optimize bounded OOXML decoding and semantic parsing while preserving typed Chess-results output and errors.
 - Qualify a WASM-only speed-optimized profile and reproducible diagnostic path remapping; native release settings are unchanged.

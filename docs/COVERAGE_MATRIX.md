@@ -46,15 +46,15 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 | Single cell UTF-8 bytes | `64 KiB` | Before appending text | `resource_limit` (`cell_size_limit`) |
 | Aggregate cell UTF-8 bytes | `32 MiB` | Before appending text | `resource_limit` (`total_cell_bytes_limit`) |
 
-## Explicitly Unsupported / Out of Scope in 0.1.0
+## Explicitly unsupported / out of scope
 
 - **Legacy binary `.xls` (OLE2), `.xlsb`, `.ods`, `.csv`, PDF, HTML scraping:** Rejected explicitly as `unsupported_format` (or `not_published` via `classify_export_response` for HTML "Record not found" responses).
 - **Encrypted ZIPs, ZIP64, multi-disk ZIPs, compression methods other than Store (`0`) / Deflate (`8`):** Rejected as `unsupported_format`.
 - **DTD / `<!DOCTYPE>` / external entities, UTF-16 XML, external worksheet relationships:** Rejected as `invalid_xml` or `unsupported_format`.
 - **Multi-sheet workbooks beyond the first worksheet, chartsheets/dialogsheets, Excel formula evaluation, VBA macros, cell styles/formatting:** Not evaluated or unsupported.
-- **Crosstable matrix views (`art=4` / `art=5` round-by-round crosstable columns) and FIDE TRF(x) export:** Not claimed in 0.1.0; unrecognized layouts return `shape_changed` rather than guessing.
+- **Crosstable matrix views (`art=4` / `art=5` round-by-round crosstable columns) and FIDE TRF(x) export:** Not claimed in 0.2.0; unrecognized layouts return `shape_changed` rather than guessing.
 - **HTTP transport, caching, rate limiting, authentication, UI, PGN/database drivers:** Intentionally outside the core library; consumers own network retrieval and caching.
 
-## Canonical model (0.2 development candidate)
+## Canonical model (0.2.0)
 
 `parse_tournament_xlsx` / `parseTournamentXlsx` expose all seven existing shape kinds via identical canonical primitives; `parse_tournament_team_pairings_with_boards` uses the same ambiguity-safe merge. Optional `retain_provider_details` preserves original parsed DTOs. `provider_support` / `providerSupport` reports Verified (Chess-results XLSX), Experimental (caller-supplied Chess.com room projection only), and Planned (Lichess broadcasts, FIDE TRF, Swiss-Manager). Experimental room views are always provisional; no live feed, endpoint scraping or authorization is provided. See ADR-005 and the exact candidate qualification receipt.

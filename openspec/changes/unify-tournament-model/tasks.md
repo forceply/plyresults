@@ -7,4 +7,6 @@
 - [x] 2.1 Verify all synthetic fixture families, malformed input/context limits, source unknowns/ties/byes/forfeits/ratings, exact legacy/lean/rich and native/Node/Web parity.
 - [x] 2.2 Confirm canonical mapping on authorized local real XLSX fixtures against independently qualified legacy outcome records; publish aggregate-only receipt, not provider bytes or personal rows.
 - [x] 2.3 Measure lean/rich canonical overhead and actual legacy hot-path equivalence separately, native and WASM exact output contracts, size and allocations.
-- [ ] 2.4 Exact-head CI on Linux/macOS/Windows/MSRV, strict OpenSpec, clean native/npm package rehearsal, competitive decoder qualification; independent reviewer and owner approval (no automatic publication).
+- [x] 2.4 Exact-head CI on Linux/macOS/Windows/MSRV, strict OpenSpec, clean native/npm package rehearsal, competitive decoder qualification; independent reviewer and owner approval (no automatic publication).
+
+Evidence: exact runtime source `90fc18a6bcbfb48278a50e301f352194ec67ee04`, CI 52408423233, competitive 52408423229, rehearsal 52408423112; independently accepted and owner-authorized. Final publishable metadata archive qualification remains mandatory before tag.

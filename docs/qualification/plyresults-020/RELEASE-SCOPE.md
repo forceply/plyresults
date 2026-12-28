@@ -1,5 +1,9 @@
-# 0.2.0 candidate release scope — canonical tournament model
+# 0.2.0 release scope — canonical tournament model
 
 Original stable XLSX-only PR #5 revision 3749cb2 remains the independently qualified fallback. This separate candidate retains exact parser.rs/xlsx.rs runtime paths and adds canonical optional views, plus explicitly experimental room projection from PR #4 revision 3d90b3c. The verified provider contract remains official Chess-results XLSX; room support accepts caller-projected bounded JSON, synthetic evidence only, never verified live compatibility or official derived ranking. No provider transport or consumer integration. No future provider parser. Published 0.1.0 untouched.
 
 Gates: exact candidate native/MSRV/WASM/strict spec CI, exact real authorized XLSX mapping parity and aggregate-only receipt, synthetic experimental room parity, same-input canonical lean/rich overhead and legacy competitive benchmarks, native/npm archive rehearsal and clean consumers. No publication, tag or main merge until independent review and separate owner authorization. Prior receipts describe their immutable baselines, not the new canonical candidate.
+
+## Release admission
+
+The owner explicitly approved 0.2.0 publication after independent acceptance of immutable source `90fc18a6bcbfb48278a50e301f352194ec67ee04`. [Native/MSRV/browser CI](https://github.com/forceply/plyresults/actions/runs/52408423233) (5/5), [competitive qualification](https://github.com/forceply/plyresults/actions/runs/52408423229), and [closed-gate archive rehearsal](https://github.com/forceply/plyresults/actions/runs/52408423112) passed on that exact source. Enabling package publication changes archive identity; final metadata-only commit must independently rehearse the exact publishable archives before the immutable tag and Rust-first/npm-second publication. The earlier closed-gate archive digests must not be substituted.

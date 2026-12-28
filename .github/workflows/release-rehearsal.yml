@@ -3,6 +3,11 @@ on:
   push:
     branches: [feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
   workflow_dispatch:
+    inputs:
+      release_ready:
+        description: 'Rehearse publishable metadata for owner-approved 0.2.0; this workflow cannot publish'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,9 +24,11 @@ jobs:
         with:
           node-version: '22'
       - name: Verify candidate identity (rehearsal cannot publish)
+        env:
+          RELEASE_READY: ${{ inputs.release_ready }}
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.2.0"||p.publish?.length!==0)process.exit(1)'
-          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.2.0"||p.private!==true)process.exit(1)'
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.2.0"||(process.env.RELEASE_READY==="true" ? JSON.stringify(p.publish)!==JSON.stringify(["crates-io"]) : p.publish?.length!==0))process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.2.0"||p.private!==(process.env.RELEASE_READY!=="true"))process.exit(1)'
       - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
         run: |
           set -euo pipefail

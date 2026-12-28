@@ -1,9 +1,9 @@
 {
   "name": "plyresults",
   "version": "0.2.0",
-  "private": true,
+  "private": false,
   "type": "module",
-  "description": "Typed, bounded WebAssembly/TypeScript parser for official Chess-results tournament spreadsheets.",
+  "description": "Typed, bounded WebAssembly/TypeScript chess tournament data toolkit; verified Chess-results spreadsheets and experimental room projections.",
   "license": "MIT",
   "repository": {
     "type": "git",

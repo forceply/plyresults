@@ -1,11 +1,11 @@
-# PlyResults 0.2.0 — candidate release notes
+# PlyResults 0.2.0
 
-The 0.2.0 Chess-results candidate improves native and WASM tournament spreadsheet processing, preserving the typed 0.1.0 API and pure, bounded parser.
+A faster, shared toolkit for chess tournament data in Rust, Node and browsers, with one bounded semantic core and typed canonical tournament snapshots.
 
-- Optimized shared strings, cell processing, row classification and tie-break handling.
-- Exact full DTO parity against published 0.1.0 across 25 authorized official XLSX exports; independent supporting HTML/Python facts and synthetic adversarial regression suite.
-- Scoped equal-work local native performance improvements: nine measured cells improve median/p95 against 0.1.0, and three full-grid workloads beat Calamine 0.41.0. Complete standings median improves roughly 20–24%. See the [qualification receipt](https://github.com/forceply/plyresults/blob/v0.2.0/docs/qualification/plyresults-020/RECEIPT.md), including memory tradeoffs and unequal-work limitations.
+- **Verified Chess-results:** parse official XLSX standings, starting lists, pairings (including team boards), player histories and round schedules. All 25 authorized export pairs matched prior typed output; 18,786 canonical field assertions passed. The existing 0.1 API remains available.
+- **One canonical model:** shared facts, source-scoped identities, exact score decimals, ordered tie-breaks and explicit missing/unknown/not-applicable values. Source provenance and official versus derived/provisional facts remain distinct. Optional rich output retains original parsed provider details; selected views avoid unnecessary materialization.
+- **Experimental Chess.com room projection:** explicit opt-in, bounded caller-supplied JSON only. Synthetic qualification; no verified live feed, fetching, or official ranking claim. Lichess, FIDE TRF and Swiss-Manager remain planned.
+- **Faster equal-work parsing:** final hosted six native comparison cells had 19–24% lower median latency, six WASM cells 25–42% lower, versus released 0.1.0; all p95 guards passed. Matching full-grid decoding measured 1.06–1.09× Calamine and 2.88–3.22× ExcelJS on the 41/500/5,000-row synthetic workloads. RSS ratios were 0.94–1.00 native and 1.01–1.04 WASM. These are scoped benchmark observations, not a universal fastest claim.
+- **Portable, reproducible WASM:** exact native/Node/Web parity, browser iframe/Node cross-realm binary input fixes, three real browser engines, and normalized diagnostic paths. MIT licensed, no runtime npm dependencies and no network transport in the parser.
 
-The Chess.com broadcast-room experimental interface is deliberately excluded from this release scope pending permitted real-room qualification. Existing consuming applications retain their current provider implementation.
-
-**Candidate, not yet released:** native and npm publication remain closed until exact-head hosted qualification, independent review and separate owner approval. Final release must turn both package publication flags on explicitly and requalify its release archives. Rust publishes first; npm must verify the matching native registry archive and independently qualified npm SHA-256. If registry policy requires staged owner approval, respect it and verify registry integrity afterward.
+Install with `cargo add plyresults@0.2.0` or `npm install plyresults@0.2.0`. Experimental native room parsing requires the optional `room-json` feature. See [README](https://github.com/forceply/plyresults/tree/v0.2.0), [canonical qualification](https://github.com/forceply/plyresults/tree/v0.2.0/docs/qualification/canonical-020), [final paired benchmark](https://github.com/forceply/plyresults/actions/runs/52408423229), and [coverage](https://github.com/forceply/plyresults/blob/v0.2.0/docs/COVERAGE_MATRIX.md).

@@ -17,13 +17,11 @@ PlyResults makes chess tournament information reusable in native applications, w
 - **Official published results:** Read Chess-results Excel exports with tournament-aware semantics and defensive input limits.
 - **One semantic core:** MIT-licensed native Rust and generated Node/Web WebAssembly with TypeScript definitions, no network, filesystem or UI dependency in the library. The npm package has no runtime npm dependencies.
 
-| Source | Data type | Availability |
-|---|---|---|
-| Chess-results | Official published XLSX standings, pairings, player history and schedules | **0.1.0 released** |
+- **Measured performance:** On all six final equal-work native and all six WASM comparison cells, 0.2.0 improves median and p95 latency over 0.1.0. See the scoped results and methodology below.
 
-> **Install the released version:** [Rust crate](https://crates.io/crates/plyresults/0.1.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.1.0). Both 0.1.0 registry packages are checksum-verified. The optimized XLSX parser is a 0.2.0 release candidate; published 0.1.0 remains unchanged. The candidate WASM build uses independently screened opt-level=3 and normalized source diagnostics; native release profile is unchanged.
+> **Install 0.2.0:** [Rust crate](https://crates.io/crates/plyresults/0.2.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.0). Native and npm releases use the same Rust semantic core.
 
-## Unified tournament model (0.2 development candidate)
+## Unified tournament model
 
 One typed model for standings, starting lists, games, team matches, round schedules and player histories, independent of provider. Existing table APIs remain available and do not pay projection overhead. A canonical view contains explicit source/authority/coverage metadata, source-scoped identity claims, exact decimal score text, and distinct missing/unknown/not-applicable/value states. It never guesses identity from a name, invents a missing board or treats provisional calculated standings as official.
 
@@ -58,7 +56,7 @@ const observed = parseExperimentalChessComRoom(roomJsonBytes, { include_observat
 console.log(providerSupport());
 ```
 
-Lean canonical output is the default: existing owned fields are moved where practical rather than retaining two full representations. Set `retain_provider_details: true` for exact original parsed legacy tables/minimal room DTOs (not raw files). Loss visibility is explicit (`omitted_provider_detail`); optional room observations return `null` unless requested. A scalar fact omitted on the wire means `Missing` exactly (Rust deserialization restores it); explicit `Unknown`, `NotApplicable`, zero or other values are never omitted. TypeScript optional fact fields can be normalized with `factOrMissing(field)`. Room view selection skips unnecessary pairing materialization for standings-only consumers. The canonical team+boards API also uses the existing ambiguity-safe merge and returns its report. See [ADR-005](docs/adr/005-canonical-tournament-facts.md) and [qualification scope](docs/qualification/plyresults-020/RELEASE-SCOPE.md) for guarantees, caveats and release gating. **This candidate is not published.**
+Lean canonical output is the default: existing owned fields are moved where practical rather than retaining two full representations. Set `retain_provider_details: true` for exact original parsed legacy tables/minimal room DTOs (not raw files). Loss visibility is explicit (`omitted_provider_detail`); optional room observations return `null` unless requested. A scalar fact omitted on the wire means `Missing` exactly (Rust deserialization restores it); explicit `Unknown`, `NotApplicable`, zero or other values are never omitted. TypeScript optional fact fields can be normalized with `factOrMissing(field)`. Room view selection skips unnecessary pairing materialization for standings-only consumers. The canonical team+boards API also uses the existing ambiguity-safe merge and returns its report. See [ADR-005](docs/adr/005-canonical-tournament-facts.md) and [qualification scope](docs/qualification/plyresults-020/RELEASE-SCOPE.md) for guarantees, caveats and release gating.
 
 ## Capabilities & Scope
 
@@ -74,7 +72,7 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 ### Native Rust
 
 ```sh
-cargo add plyresults@0.1.0
+cargo add plyresults@0.2.0
 ```
 
 ```rust
@@ -106,7 +104,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-The released 0.1.0 XLSX API is available with `npm install plyresults@0.1.0`.
+Install the Rust-backed Node/Web package with `npm install plyresults@0.2.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -165,15 +163,14 @@ export async function POST(req: Request) {
 
 ## Performance evidence
 
-**0.2.0 development candidate:** Equal-input tests against published 0.1.0 show approximately 20–24% lower native median latency for full standings parsing and lower native median/p95 latency in all nine measured cells. The optimized decoder also beat Calamine 0.41.0 on all three matched full-cell-grid workloads (41, 500 and 5,000 rows) in the documented V4 experiment. Native/WASM output parity remains required. These are scoped benchmark observations, not a universal workbook or tournament-parser speed claim.
+**0.2.0 (equal-work qualification):** Equal-input tests against published 0.1.0 show approximately 20–24% lower native median latency for full standings parsing and lower native median/p95 latency in all six final hosted cells. The optimized decoder also beat Calamine 0.41.0 on all three matched full-cell-grid workloads (41, 500 and 5,000 rows) in the documented V4 experiment. Native/WASM output parity remains required. These are scoped benchmark observations, not a universal workbook or tournament-parser speed claim.
 
-| Complete typed standings | Published 0.1.0 | 0.2.0 V4 candidate |
+| Final hosted workload | Native improvement vs 0.1.0 | WASM improvement vs 0.1.0 |
 |---|---:|---:|
-| 41 rows | 0.626 ms | **0.504 ms** |
-| 500 rows | 7.469 ms | **5.700 ms** |
-| 5,000 rows | 65.372 ms | **52.715 ms** |
+| Equal decode and complete standings (41, 500, 5,000 rows) | **19–24% lower median latency** | **25–42% lower median latency** |
+| Matched generic full-cell-grid decode (41, 500, 5,000 rows) | **1.06–1.09×** Calamine 0.41.0 | **2.88–3.22×** ExcelJS 4.4.0 |
 
-Read the [competitive benchmark methodology, full timing/memory results and real official-export fidelity evidence](docs/qualification/plyresults-020/RECEIPT.md), including measured tradeoffs and limitations.
+The [final same-commit qualification](https://github.com/forceply/plyresults/actions/runs/52408423229) includes raw paired data, output equivalence, p95 and memory; [canonical projection methodology](docs/qualification/canonical-020/README.md) distinguishes richer output from equal work, and [earlier evidence](docs/qualification/plyresults-020/RECEIPT.md) retains comparison details and limitations. These results concern specific workloads, not universal superiority. Native RSS was 0.94–1.00× and WASM RSS 1.01–1.04× the published baseline on the final hosted lanes.
 
 The optional Chess.com room projection is experimental and accepts caller-supplied JSON only. No live Chess.com endpoint or automated provider access is qualified.
 
