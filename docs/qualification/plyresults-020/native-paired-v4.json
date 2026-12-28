@@ -1,0 +1,2177 @@
+[
+  {
+    "case": "41rows-decode",
+    "sha256": "25305ef64ea54bbe4890d6281b653d01190dacba3410e8c19048c21f45592d19",
+    "output_sha256": "850c6f8be89ec7f1284523252f2279a66878336e87028d6487ff4be79afb5408",
+    "summary": {
+      "baseline": {
+        "median_ms": 0.473751,
+        "p95_ms": 0.584372,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 2816
+      },
+      "candidate": {
+        "median_ms": 0.373625,
+        "p95_ms": 0.467074,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 2856
+      },
+      "calamine": {
+        "median_ms": 0.435724,
+        "p95_ms": 0.697606,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 2880
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2772,
+          "timings_ns": [
+            473070,
+            467315,
+            487542,
+            470933,
+            471579
+          ],
+          "process_ns": 4806433,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2764,
+          "timings_ns": [
+            558767,
+            628417,
+            515507,
+            474906,
+            467735
+          ],
+          "process_ns": 4808474,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2764,
+          "timings_ns": [
+            471279,
+            479516,
+            555047,
+            476666,
+            469314
+          ],
+          "process_ns": 4366223,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2816,
+          "timings_ns": [
+            473383,
+            516200,
+            501328,
+            473751,
+            471683
+          ],
+          "process_ns": 4301283,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2728,
+          "timings_ns": [
+            475603,
+            471318,
+            481146,
+            483505,
+            474685
+          ],
+          "process_ns": 4518550,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2780,
+          "timings_ns": [
+            467819,
+            463639,
+            485744,
+            467545,
+            467334
+          ],
+          "process_ns": 4291430,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2804,
+          "timings_ns": [
+            584372,
+            464854,
+            481435,
+            465577,
+            463961
+          ],
+          "process_ns": 4467933,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2824,
+          "timings_ns": [
+            372535,
+            368906,
+            387940,
+            371411,
+            371728
+          ],
+          "process_ns": 3706489,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2756,
+          "timings_ns": [
+            387705,
+            381725,
+            418522,
+            388557,
+            453247
+          ],
+          "process_ns": 4277466,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2776,
+          "timings_ns": [
+            372998,
+            367779,
+            435492,
+            373625,
+            371440
+          ],
+          "process_ns": 3886927,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2744,
+          "timings_ns": [
+            373418,
+            467074,
+            395561,
+            422025,
+            467313
+          ],
+          "process_ns": 3871827,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2856,
+          "timings_ns": [
+            371215,
+            389140,
+            389694,
+            371670,
+            370376
+          ],
+          "process_ns": 3844094,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2796,
+          "timings_ns": [
+            373867,
+            369114,
+            387454,
+            371005,
+            372458
+          ],
+          "process_ns": 3618207,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2712,
+          "timings_ns": [
+            372922,
+            385369,
+            389326,
+            370839,
+            371329
+          ],
+          "process_ns": 3609043,
+          "round": 6
+        }
+      ],
+      "calamine": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2860,
+          "timings_ns": [
+            433951,
+            435724,
+            433525,
+            438971,
+            431906
+          ],
+          "process_ns": 4004764,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2880,
+          "timings_ns": [
+            473007,
+            470944,
+            491464,
+            710362,
+            695443
+          ],
+          "process_ns": 5099565,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2824,
+          "timings_ns": [
+            438644,
+            449788,
+            436203,
+            421890,
+            426869
+          ],
+          "process_ns": 3980943,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2804,
+          "timings_ns": [
+            431099,
+            445849,
+            435354,
+            419427,
+            425681
+          ],
+          "process_ns": 3909106,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2860,
+          "timings_ns": [
+            697606,
+            556639,
+            605598,
+            451662,
+            432078
+          ],
+          "process_ns": 4943895,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2832,
+          "timings_ns": [
+            435992,
+            435100,
+            431194,
+            421042,
+            424862
+          ],
+          "process_ns": 3970531,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2776,
+          "timings_ns": [
+            433088,
+            438598,
+            432500,
+            419956,
+            444973
+          ],
+          "process_ns": 3982635,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "41rows-standings",
+    "sha256": "25305ef64ea54bbe4890d6281b653d01190dacba3410e8c19048c21f45592d19",
+    "output_sha256": "d492338f505dee3128228770ae84a9bc33cbfa7046b2750c12079354d2eaf509",
+    "summary": {
+      "baseline": {
+        "median_ms": 0.625953,
+        "p95_ms": 0.921213,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3016
+      },
+      "candidate": {
+        "median_ms": 0.503959,
+        "p95_ms": 0.691503,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3000
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2956,
+          "timings_ns": [
+            549909,
+            639019,
+            598975,
+            610280,
+            640978
+          ],
+          "process_ns": 5395225,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2944,
+          "timings_ns": [
+            546460,
+            629089,
+            582419,
+            580671,
+            577060
+          ],
+          "process_ns": 5213200,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2928,
+          "timings_ns": [
+            581314,
+            956003,
+            921213,
+            836020,
+            586859
+          ],
+          "process_ns": 6253489,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2936,
+          "timings_ns": [
+            557543,
+            633261,
+            610838,
+            598831,
+            599201
+          ],
+          "process_ns": 5476448,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3016,
+          "timings_ns": [
+            794824,
+            906511,
+            877436,
+            832439,
+            819002
+          ],
+          "process_ns": 8344816,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2956,
+          "timings_ns": [
+            554033,
+            625953,
+            590260,
+            590261,
+            587501
+          ],
+          "process_ns": 5265065,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2944,
+          "timings_ns": [
+            716926,
+            811170,
+            760247,
+            757745,
+            772945
+          ],
+          "process_ns": 6803856,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3000,
+          "timings_ns": [
+            448805,
+            522899,
+            485218,
+            510835,
+            488624
+          ],
+          "process_ns": 4577229,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2936,
+          "timings_ns": [
+            453422,
+            524659,
+            487159,
+            484022,
+            485263
+          ],
+          "process_ns": 4615374,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2856,
+          "timings_ns": [
+            597822,
+            691503,
+            638215,
+            641815,
+            653952
+          ],
+          "process_ns": 5763948,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2916,
+          "timings_ns": [
+            454333,
+            525735,
+            489616,
+            483168,
+            490970
+          ],
+          "process_ns": 4815575,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2892,
+          "timings_ns": [
+            451451,
+            540297,
+            489109,
+            483006,
+            486719
+          ],
+          "process_ns": 4598718,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2960,
+          "timings_ns": [
+            595226,
+            707840,
+            670178,
+            644148,
+            639565
+          ],
+          "process_ns": 6017803,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 2932,
+          "timings_ns": [
+            461182,
+            528457,
+            507457,
+            503959,
+            494395
+          ],
+          "process_ns": 4618535,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "500rows-decode",
+    "sha256": "d34366d2118108bc9ed002355b86d62a645d4c36b025a69683547196557f2513",
+    "output_sha256": "49b9b56f58b077b733b273dc020f4dcc5b1a6cf3d2002e0fe8f5dd421ab27dc7",
+    "summary": {
+      "baseline": {
+        "median_ms": 5.379094,
+        "p95_ms": 6.742043,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 4012
+      },
+      "candidate": {
+        "median_ms": 4.31366,
+        "p95_ms": 4.928033,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 4000
+      },
+      "calamine": {
+        "median_ms": 4.725155,
+        "p95_ms": 5.561077,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 4240
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4012,
+          "timings_ns": [
+            6184712,
+            5984210,
+            5670496,
+            5227065,
+            5471446
+          ],
+          "process_ns": 42531853,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3976,
+          "timings_ns": [
+            5035728,
+            5307547,
+            5183839,
+            5218521,
+            5086828
+          ],
+          "process_ns": 38751762,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3856,
+          "timings_ns": [
+            5429555,
+            6009353,
+            5721274,
+            5238379,
+            5174243
+          ],
+          "process_ns": 42176437,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4008,
+          "timings_ns": [
+            7834580,
+            6742043,
+            5651608,
+            5345355,
+            5106995
+          ],
+          "process_ns": 47708696,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3932,
+          "timings_ns": [
+            6178416,
+            5993182,
+            5800876,
+            5379094,
+            5268043
+          ],
+          "process_ns": 46954451,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3968,
+          "timings_ns": [
+            5213649,
+            5489038,
+            5401505,
+            5471230,
+            6143402
+          ],
+          "process_ns": 42559853,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3960,
+          "timings_ns": [
+            5039585,
+            5260730,
+            5238729,
+            5124580,
+            5112618
+          ],
+          "process_ns": 38370328,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3876,
+          "timings_ns": [
+            3944709,
+            4045865,
+            4113326,
+            4529757,
+            4313660
+          ],
+          "process_ns": 31779694,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3924,
+          "timings_ns": [
+            3885292,
+            4369428,
+            4039555,
+            3924615,
+            3983036
+          ],
+          "process_ns": 31081499,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3920,
+          "timings_ns": [
+            4851601,
+            4854806,
+            4623316,
+            4383202,
+            4215632
+          ],
+          "process_ns": 38327828,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3872,
+          "timings_ns": [
+            4895039,
+            4883752,
+            4663595,
+            4391065,
+            4255952
+          ],
+          "process_ns": 38290715,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3924,
+          "timings_ns": [
+            4884423,
+            4928033,
+            4751525,
+            4412078,
+            4198301
+          ],
+          "process_ns": 36950806,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4000,
+          "timings_ns": [
+            3906137,
+            4054359,
+            4048827,
+            4937453,
+            4448846
+          ],
+          "process_ns": 31765870,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3936,
+          "timings_ns": [
+            4263693,
+            4127076,
+            4087129,
+            4031154,
+            4794443
+          ],
+          "process_ns": 33269037,
+          "round": 6
+        }
+      ],
+      "calamine": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4240,
+          "timings_ns": [
+            4565775,
+            4799781,
+            4675410,
+            4722169,
+            5487270
+          ],
+          "process_ns": 36636783,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4112,
+          "timings_ns": [
+            5629756,
+            4863108,
+            4660687,
+            4689198,
+            4675983
+          ],
+          "process_ns": 39996038,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4152,
+          "timings_ns": [
+            4535082,
+            4729498,
+            4587252,
+            4723851,
+            4657306
+          ],
+          "process_ns": 34658278,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4048,
+          "timings_ns": [
+            5561077,
+            5520952,
+            5081675,
+            4951861,
+            4725155
+          ],
+          "process_ns": 41758408,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4192,
+          "timings_ns": [
+            5537153,
+            5473871,
+            5033914,
+            4962636,
+            4722260
+          ],
+          "process_ns": 37890493,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4168,
+          "timings_ns": [
+            4462652,
+            4749698,
+            4546971,
+            4669969,
+            4607346
+          ],
+          "process_ns": 34563781,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4092,
+          "timings_ns": [
+            4832048,
+            4942253,
+            4616393,
+            4801858,
+            4599676
+          ],
+          "process_ns": 37369549,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "500rows-standings",
+    "sha256": "d34366d2118108bc9ed002355b86d62a645d4c36b025a69683547196557f2513",
+    "output_sha256": "cfc245daa9bdefcdb0b10f3685305695a278b56cac1b2593b44b416f7197bc68",
+    "summary": {
+      "baseline": {
+        "median_ms": 7.469188,
+        "p95_ms": 11.352991,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 5992
+      },
+      "candidate": {
+        "median_ms": 5.700424,
+        "p95_ms": 7.732105,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 5972
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5992,
+          "timings_ns": [
+            11352991,
+            9312400,
+            8034995,
+            10223955,
+            6979638
+          ],
+          "process_ns": 67627299,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5984,
+          "timings_ns": [
+            6059883,
+            7120291,
+            7469188,
+            8333051,
+            6895612
+          ],
+          "process_ns": 55250220,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5908,
+          "timings_ns": [
+            7729550,
+            7130715,
+            11471822,
+            8305811,
+            8130743
+          ],
+          "process_ns": 64890483,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5904,
+          "timings_ns": [
+            6697558,
+            7310389,
+            6773049,
+            6599090,
+            8535645
+          ],
+          "process_ns": 55700195,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5952,
+          "timings_ns": [
+            5912425,
+            7263633,
+            6670933,
+            6438529,
+            6895567
+          ],
+          "process_ns": 51932612,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5972,
+          "timings_ns": [
+            8241164,
+            11020925,
+            8123420,
+            8185061,
+            7620047
+          ],
+          "process_ns": 64269907,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5964,
+          "timings_ns": [
+            6443280,
+            6982853,
+            6983553,
+            7829693,
+            7499359
+          ],
+          "process_ns": 56981662,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5948,
+          "timings_ns": [
+            5687369,
+            6409184,
+            5459299,
+            5383286,
+            5700424
+          ],
+          "process_ns": 45568574,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5972,
+          "timings_ns": [
+            5311886,
+            5972004,
+            5552618,
+            5283771,
+            5015973
+          ],
+          "process_ns": 44369873,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5932,
+          "timings_ns": [
+            5822996,
+            5768184,
+            5487876,
+            6198335,
+            5287194
+          ],
+          "process_ns": 45918942,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5964,
+          "timings_ns": [
+            5001068,
+            6903171,
+            5801355,
+            5550561,
+            5177329
+          ],
+          "process_ns": 46049779,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5936,
+          "timings_ns": [
+            4778029,
+            7732105,
+            7756157,
+            7379950,
+            5617089
+          ],
+          "process_ns": 49806167,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5972,
+          "timings_ns": [
+            4752033,
+            5743080,
+            6325837,
+            5754738,
+            5261786
+          ],
+          "process_ns": 43855910,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 5960,
+          "timings_ns": [
+            5070295,
+            5922526,
+            5872750,
+            5724711,
+            6227749
+          ],
+          "process_ns": 45439642,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "5000rows-decode",
+    "sha256": "9d7a95dd92d2e36260378ab60ad3c6adac2e7b462f107ae2d440babbdb8bbd90",
+    "output_sha256": "25615c7d3209082649f2cca0d6f40a91a888cd91a140ea2552530fb56b031fd6",
+    "summary": {
+      "baseline": {
+        "median_ms": 52.062168,
+        "p95_ms": 62.228079,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 16744
+      },
+      "candidate": {
+        "median_ms": 40.363587,
+        "p95_ms": 53.068226,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 17288
+      },
+      "calamine": {
+        "median_ms": 45.713786,
+        "p95_ms": 53.401864,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 15668
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 16720,
+          "timings_ns": [
+            50566991,
+            53170341,
+            52496352,
+            51760653,
+            53513672
+          ],
+          "process_ns": 385591101,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15872,
+          "timings_ns": [
+            50770576,
+            53254678,
+            54155696,
+            56026895,
+            52422879
+          ],
+          "process_ns": 389881090,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15980,
+          "timings_ns": [
+            49912437,
+            52360997,
+            52144589,
+            51558597,
+            51721103
+          ],
+          "process_ns": 379007443,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 16744,
+          "timings_ns": [
+            49023801,
+            51696315,
+            52062168,
+            51729215,
+            50225856
+          ],
+          "process_ns": 382476136,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15864,
+          "timings_ns": [
+            49492503,
+            51864452,
+            51088518,
+            50925171,
+            50811067
+          ],
+          "process_ns": 384268269,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15888,
+          "timings_ns": [
+            60317400,
+            62020201,
+            62228079,
+            63826832,
+            61973225
+          ],
+          "process_ns": 455857162,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 16032,
+          "timings_ns": [
+            50581460,
+            56411926,
+            53409896,
+            51841779,
+            53055850
+          ],
+          "process_ns": 385923600,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15852,
+          "timings_ns": [
+            38809950,
+            41155957,
+            40752692,
+            40054317,
+            40134456
+          ],
+          "process_ns": 303712475,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 17288,
+          "timings_ns": [
+            38342751,
+            39896238,
+            40607385,
+            39321538,
+            39982568
+          ],
+          "process_ns": 296629654,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15864,
+          "timings_ns": [
+            38879290,
+            40966565,
+            40295397,
+            40610482,
+            41531507
+          ],
+          "process_ns": 307376301,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15900,
+          "timings_ns": [
+            40037046,
+            43731627,
+            40427947,
+            39987045,
+            41386532
+          ],
+          "process_ns": 324742462,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 16652,
+          "timings_ns": [
+            38743156,
+            40363587,
+            40025434,
+            38954027,
+            40139569
+          ],
+          "process_ns": 297657146,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 16828,
+          "timings_ns": [
+            39254887,
+            40955359,
+            42281090,
+            42868491,
+            40463991
+          ],
+          "process_ns": 305240843,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15876,
+          "timings_ns": [
+            38413852,
+            40546920,
+            40583673,
+            53068226,
+            54181462
+          ],
+          "process_ns": 330149017,
+          "round": 6
+        }
+      ],
+      "calamine": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15648,
+          "timings_ns": [
+            47611973,
+            53401864,
+            45659696,
+            45566199,
+            45344876
+          ],
+          "process_ns": 368580980,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15632,
+          "timings_ns": [
+            44959761,
+            48586735,
+            45983305,
+            46804263,
+            46195829
+          ],
+          "process_ns": 341690857,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15668,
+          "timings_ns": [
+            45807220,
+            47744780,
+            45313677,
+            48578858,
+            45323776
+          ],
+          "process_ns": 345598272,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15600,
+          "timings_ns": [
+            45098312,
+            55247482,
+            45802702,
+            45540055,
+            44974616
+          ],
+          "process_ns": 348025551,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15640,
+          "timings_ns": [
+            44454572,
+            47956698,
+            45752156,
+            45713786,
+            45550869
+          ],
+          "process_ns": 348860073,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15636,
+          "timings_ns": [
+            44652688,
+            47654796,
+            45576178,
+            45905467,
+            45818996
+          ],
+          "process_ns": 350245341,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 15628,
+          "timings_ns": [
+            43945744,
+            46131407,
+            45005662,
+            45258829,
+            45322616
+          ],
+          "process_ns": 336381112,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "5000rows-standings",
+    "sha256": "9d7a95dd92d2e36260378ab60ad3c6adac2e7b462f107ae2d440babbdb8bbd90",
+    "output_sha256": "27ff9d460337fad4adeca8f6ee5cc0bd219553ec877d24d076c6dcc001a4d5fb",
+    "summary": {
+      "baseline": {
+        "median_ms": 65.372001,
+        "p95_ms": 70.919729,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 36416
+      },
+      "candidate": {
+        "median_ms": 52.715052,
+        "p95_ms": 60.785636,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 36372
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36328,
+          "timings_ns": [
+            61694297,
+            67854651,
+            63590333,
+            63324641,
+            64309901
+          ],
+          "process_ns": 515836765,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36288,
+          "timings_ns": [
+            58832447,
+            71021589,
+            68080537,
+            64812710,
+            64334311
+          ],
+          "process_ns": 541902004,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36376,
+          "timings_ns": [
+            59185910,
+            70919729,
+            65358544,
+            65273269,
+            65112913
+          ],
+          "process_ns": 540188564,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36288,
+          "timings_ns": [
+            63367920,
+            70668503,
+            65128664,
+            64220847,
+            67503631
+          ],
+          "process_ns": 551505647,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36348,
+          "timings_ns": [
+            58265068,
+            68670980,
+            64288350,
+            65372001,
+            65752917
+          ],
+          "process_ns": 512624978,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36300,
+          "timings_ns": [
+            65754043,
+            69944201,
+            65470040,
+            66421107,
+            65143987
+          ],
+          "process_ns": 531171904,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36416,
+          "timings_ns": [
+            65866329,
+            70423270,
+            67183744,
+            66250704,
+            65808958
+          ],
+          "process_ns": 523019574,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36280,
+          "timings_ns": [
+            46872205,
+            57309606,
+            53274872,
+            52577180,
+            51897896
+          ],
+          "process_ns": 438696293,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36352,
+          "timings_ns": [
+            50965857,
+            69493203,
+            52618428,
+            52386541,
+            51922989
+          ],
+          "process_ns": 468447827,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36360,
+          "timings_ns": [
+            46358474,
+            58878514,
+            53441643,
+            52715052,
+            52434609
+          ],
+          "process_ns": 465660723,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36372,
+          "timings_ns": [
+            48206764,
+            58433554,
+            53724516,
+            52622374,
+            51941841
+          ],
+          "process_ns": 443530539,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36368,
+          "timings_ns": [
+            47097164,
+            57721511,
+            53667859,
+            52493337,
+            52852224
+          ],
+          "process_ns": 454916897,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36364,
+          "timings_ns": [
+            51403264,
+            60018802,
+            53006085,
+            52594114,
+            55297262
+          ],
+          "process_ns": 450762407,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 36248,
+          "timings_ns": [
+            49316591,
+            59362716,
+            55280902,
+            60785636,
+            53085593
+          ],
+          "process_ns": 475550553,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "official-starting_list",
+    "summary": {
+      "baseline": {
+        "median_ms": 1.824063,
+        "p95_ms": 2.191808,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3344
+      },
+      "candidate": {
+        "median_ms": 1.523492,
+        "p95_ms": 1.778577,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3336
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3284,
+          "timings_ns": [
+            1817248,
+            1906756,
+            1833373,
+            1821905,
+            1865671
+          ],
+          "process_ns": 14885716,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3264,
+          "timings_ns": [
+            1765350,
+            1903529,
+            1787993,
+            1808479,
+            1798183
+          ],
+          "process_ns": 14871518,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3280,
+          "timings_ns": [
+            2112811,
+            2318183,
+            2159970,
+            2191808,
+            2154008
+          ],
+          "process_ns": 17143611,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3316,
+          "timings_ns": [
+            1793127,
+            1947118,
+            1809717,
+            1816243,
+            1809205
+          ],
+          "process_ns": 14890331,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3344,
+          "timings_ns": [
+            1779949,
+            1912931,
+            1806324,
+            1881191,
+            1889060
+          ],
+          "process_ns": 14782399,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3284,
+          "timings_ns": [
+            1786225,
+            1927384,
+            1824063,
+            1829395,
+            1825484
+          ],
+          "process_ns": 14842349,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3256,
+          "timings_ns": [
+            1775863,
+            1898711,
+            1812094,
+            1797606,
+            1820166
+          ],
+          "process_ns": 14668401,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3264,
+          "timings_ns": [
+            1491889,
+            1605547,
+            1526793,
+            1540641,
+            1571592
+          ],
+          "process_ns": 12912349,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3308,
+          "timings_ns": [
+            1465722,
+            1575093,
+            1498446,
+            1482575,
+            1517126
+          ],
+          "process_ns": 12698477,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3280,
+          "timings_ns": [
+            1491772,
+            1688869,
+            1524603,
+            1528494,
+            1536996
+          ],
+          "process_ns": 13058012,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3332,
+          "timings_ns": [
+            1745535,
+            1897234,
+            1778577,
+            1500872,
+            1493128
+          ],
+          "process_ns": 14188624,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3336,
+          "timings_ns": [
+            1505073,
+            1599719,
+            1521610,
+            1547065,
+            1523492
+          ],
+          "process_ns": 12771988,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3320,
+          "timings_ns": [
+            1461103,
+            1571522,
+            1490837,
+            1483663,
+            1515525
+          ],
+          "process_ns": 12426455,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3244,
+          "timings_ns": [
+            1455869,
+            1575561,
+            1484128,
+            1506204,
+            1541521
+          ],
+          "process_ns": 12474772,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "official-standings",
+    "summary": {
+      "baseline": {
+        "median_ms": 3.201316,
+        "p95_ms": 6.184396,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 4316
+      },
+      "candidate": {
+        "median_ms": 2.681928,
+        "p95_ms": 4.42544,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 4336
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4292,
+          "timings_ns": [
+            3276814,
+            3488379,
+            3180139,
+            3189391,
+            3188052
+          ],
+          "process_ns": 25994480,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4224,
+          "timings_ns": [
+            3335203,
+            3599219,
+            3357895,
+            3399811,
+            3425168
+          ],
+          "process_ns": 27182709,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4316,
+          "timings_ns": [
+            3160896,
+            3539698,
+            3158684,
+            3234111,
+            3188546
+          ],
+          "process_ns": 25930991,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4248,
+          "timings_ns": [
+            3151972,
+            3408006,
+            3178678,
+            3148392,
+            3173740
+          ],
+          "process_ns": 25613619,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4284,
+          "timings_ns": [
+            3172221,
+            3491757,
+            3172435,
+            3148655,
+            3136269
+          ],
+          "process_ns": 25730034,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4288,
+          "timings_ns": [
+            3158124,
+            3457049,
+            3171722,
+            3175631,
+            3201316
+          ],
+          "process_ns": 25728847,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4256,
+          "timings_ns": [
+            3280058,
+            3705822,
+            6552234,
+            6184396,
+            5794051
+          ],
+          "process_ns": 35980068,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4336,
+          "timings_ns": [
+            2566860,
+            2907650,
+            2551850,
+            2566321,
+            2552350
+          ],
+          "process_ns": 21865791,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4244,
+          "timings_ns": [
+            3068400,
+            3363498,
+            3015471,
+            2919367,
+            2681928
+          ],
+          "process_ns": 24978314,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4296,
+          "timings_ns": [
+            2585112,
+            2917502,
+            2573474,
+            2576952,
+            2577537
+          ],
+          "process_ns": 21740742,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4316,
+          "timings_ns": [
+            2548005,
+            3777109,
+            4299072,
+            4442819,
+            4425440
+          ],
+          "process_ns": 28858571,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4292,
+          "timings_ns": [
+            2538879,
+            2837103,
+            2589656,
+            2554542,
+            2616738
+          ],
+          "process_ns": 21602721,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4268,
+          "timings_ns": [
+            2535867,
+            2842752,
+            2582041,
+            2589261,
+            2508804
+          ],
+          "process_ns": 21452276,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 4248,
+          "timings_ns": [
+            3433022,
+            3715239,
+            3200544,
+            3058382,
+            2986610
+          ],
+          "process_ns": 27715794,
+          "round": 6
+        }
+      ]
+    }
+  },
+  {
+    "case": "official-individual_pairings",
+    "summary": {
+      "baseline": {
+        "median_ms": 2.271098,
+        "p95_ms": 2.748621,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3548
+      },
+      "candidate": {
+        "median_ms": 1.909181,
+        "p95_ms": 2.380743,
+        "alloc_calls": null,
+        "requested_bytes": null,
+        "peak_rss_kib": 3536
+      }
+    },
+    "raw": {
+      "baseline": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3548,
+          "timings_ns": [
+            2226041,
+            2347574,
+            2212315,
+            2214847,
+            2211914
+          ],
+          "process_ns": 18421558,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3444,
+          "timings_ns": [
+            2245542,
+            2324236,
+            2220181,
+            2213938,
+            2248918
+          ],
+          "process_ns": 18421552,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3528,
+          "timings_ns": [
+            2618103,
+            2786736,
+            2714677,
+            2748621,
+            2623024
+          ],
+          "process_ns": 21713650,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3500,
+          "timings_ns": [
+            2483167,
+            2664208,
+            2626648,
+            2515099,
+            2548963
+          ],
+          "process_ns": 20660254,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3516,
+          "timings_ns": [
+            2341737,
+            2410750,
+            2236766,
+            2199557,
+            2211753
+          ],
+          "process_ns": 18411286,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3492,
+          "timings_ns": [
+            2271098,
+            2370724,
+            2244736,
+            2296164,
+            2243870
+          ],
+          "process_ns": 18177069,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3532,
+          "timings_ns": [
+            2235386,
+            2335471,
+            2227435,
+            2223918,
+            2236428
+          ],
+          "process_ns": 18099716,
+          "round": 6
+        }
+      ],
+      "candidate": [
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3536,
+          "timings_ns": [
+            1800365,
+            1920295,
+            1790699,
+            1819733,
+            1768054
+          ],
+          "process_ns": 15424603,
+          "round": 0
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3524,
+          "timings_ns": [
+            1792569,
+            1909181,
+            1773676,
+            1831513,
+            1720484
+          ],
+          "process_ns": 15381552,
+          "round": 1
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3496,
+          "timings_ns": [
+            2380743,
+            2526151,
+            2276489,
+            2244656,
+            2142697
+          ],
+          "process_ns": 19504458,
+          "round": 2
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3484,
+          "timings_ns": [
+            2044986,
+            2181570,
+            2049204,
+            2086497,
+            1989798
+          ],
+          "process_ns": 17175730,
+          "round": 3
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3524,
+          "timings_ns": [
+            2052177,
+            2236641,
+            2055880,
+            2024037,
+            2041032
+          ],
+          "process_ns": 17056326,
+          "round": 4
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3424,
+          "timings_ns": [
+            1772736,
+            1884080,
+            1780982,
+            1764624,
+            1850223
+          ],
+          "process_ns": 14783145,
+          "round": 5
+        },
+        {
+          "allocation_calls_and_requested_bytes": null,
+          "peak_rss_kib": 3512,
+          "timings_ns": [
+            1817588,
+            1943056,
+            1810877,
+            1847884,
+            1765899
+          ],
+          "process_ns": 15345485,
+          "round": 6
+        }
+      ]
+    }
+  }
+]

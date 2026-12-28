@@ -719,16 +719,16 @@ const CRC32_TABLES: [[u32; 256]; 4] = {
 fn crc32_update(mut state: u32, bytes: &[u8]) -> u32 {
     // Four-byte reflected IEEE CRC update; identical incremental state,
     // no alignment assumptions or unsafe loads.
-    let mut chunks = bytes.chunks_exact(4);
-    for chunk in &mut chunks {
-        let word = state ^ u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    let (chunks, remainder) = bytes.as_chunks::<4>();
+    for chunk in chunks {
+        let word = state ^ u32::from_le_bytes(*chunk);
         let b = word.to_le_bytes();
         state = CRC32_TABLES[3][usize::from(b[0])]
             ^ CRC32_TABLES[2][usize::from(b[1])]
             ^ CRC32_TABLES[1][usize::from(b[2])]
             ^ CRC32_TABLES[0][usize::from(b[3])];
     }
-    for &b in chunks.remainder() {
+    for &b in remainder {
         let idx = ((state ^ u32::from(b)) & 0xFF) as usize;
         state = CRC32_TABLES[0][idx] ^ (state >> 8);
     }

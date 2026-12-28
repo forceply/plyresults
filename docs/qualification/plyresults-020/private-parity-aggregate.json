@@ -1,0 +1,13 @@
+{
+  "verified_captures": 25,
+  "full_dto_matches": 25,
+  "shapes": {
+    "starting_list": 4,
+    "standings": 9,
+    "individual_pairings": 4,
+    "round_schedule": 3,
+    "player_history": 1,
+    "team_pairings": 2,
+    "board_pairings": 2
+  }
+}
