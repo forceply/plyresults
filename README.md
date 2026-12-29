@@ -21,6 +21,8 @@ PlyResults makes chess tournament information reusable in native applications, w
 
 > **Install 0.2.0:** [Rust crate](https://crates.io/crates/plyresults/0.2.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.0). Native and npm releases use the same Rust semantic core.
 
+> **0.2.1 candidate (not published yet):** extends experimental caller-projected room observations with conflict quarantine, preservation of source occurrences, accepted/coalesced counts, conservative affected-round completion and optional explicitly attested round-local game IDs. Strict 0.2.0 room and verified XLSX interfaces remain unchanged. New Rust API: derive_partial_chesscom_room / derive_partial_chesscom_room_with_scope; Node/Web: parsePartialChessComRoom(bytes, limits?, identityScope?). Default scope is room-global. This is not live Chess.com data-source verification.
+
 ## Unified tournament model
 
 One typed model for standings, starting lists, games, team matches, round schedules and player histories, independent of provider. Existing table APIs remain available and do not pay projection overhead. A canonical view contains explicit source/authority/coverage metadata, source-scoped identity claims, exact decimal score text, and distinct missing/unknown/not-applicable/value states. It never guesses identity from a name, invents a missing board or treats provisional calculated standings as official.

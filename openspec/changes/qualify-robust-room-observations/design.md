@@ -14,3 +14,19 @@ Use only caller-owned typed bounded facts. Do not obtain provider network access
 ## Qualification
 
 Use independent synthetic/admitted public fixtures only; no private app source, user captures, identifiers or benchmark details. Cases: duplicate identical/conflicting games, ambiguous ID/slug, unresolved and empty rounds, same names with distinct identities, missing identities, self/same-team contradictions, board color alternation, unmatched expected team boards and incomplete score, zero/missing rating, localized draw spelling, byes/forfeits, unusual round labels, partial live updates and declared scope. Compare exact normalized output against independently derived expected facts; no parity via dropping differences. Strict old APIs remain exact; new mode has separate expectation oracle. Fair performance: same output contract and whole typed caller path, p50/p95, allocation count/bytes/peak and RSS, cold/warm, A/A calibration, native x64/ARM and Node/browser, 64/512/2,500+ participant and 12,500+ game representative shapes; separately label non-equivalent diagnostic timings. Validate resource failure and cancellation feasibility, no unbounded diagnostic accumulation. Retain existing official XLSX oracle/competitive gates and clean package qualification. Experimental status stays until lawful representative real provider fixtures and independently reviewed parity support promotion.
+
+## Implemented patch boundary
+
+The typed single-observation API owns its input and returns it separately from
+derived tables. Source occurrence ordinals are zero-based; accepted includes
+coalesced repeated observations, while the scoring core receives one copy of each
+admissible identical game. Default identity scope remains room-global. Explicit
+ResolvedRound scope is a caller assertion and applies only to independently
+resolved declared round identifiers, not guessed round labels. Mixed resolved
+and unresolved repeated IDs remain conflicting. Partial team affiliation uses
+independent roster and game-local evidence and suppresses final match results
+for affected rounds; unknown origin may suppress all round completion. Rankings
+are withheld when excluded facts affect coverage. The existing strict mode is
+unchanged. The patch is snapshot-only: cross-revision persistence, selected views
+for partial observations, peak/RSS profiling, actual live provider promotion,
+and consumer migration are not claimed by this change.

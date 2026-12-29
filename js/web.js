@@ -54,6 +54,7 @@ export const {
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,
   parseExperimentalChessComRoom,
+  parsePartialChessComRoom,
   defaultParseLimits,
   readXlsxSheet,
   parseXlsxStandings,

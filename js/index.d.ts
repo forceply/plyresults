@@ -502,3 +502,24 @@ export interface ExperimentalRoomSnapshot {
 /** Input is a caller-supplied minimal room JSON snapshot, not a website URL. */
 export function parseExperimentalChessComRoom(bytes: BinaryInput, context?: ExperimentalRoomContext,
   limits?: Partial<RoomLimits>): ExperimentalRoomSnapshot;
+
+/** Opt-in experimental partial observations; raw source remains complete. */
+export type RoomConflict = "conflicting_duplicate_game" | "ambiguous_round_reference" | "self_pairing" | "same_team_game" | "conflicting_team_affiliation";
+export type RoomGameIdentityScope = "room" | "resolved_round";
+export interface QuarantinedRoomGame { occurrence_index: number; reason: RoomConflict; }
+export interface PartialRoomObservation {
+  observed: ChessComRoom;
+  game_identity_scope: RoomGameIdentityScope;
+  tables: {
+    schema_version: number;
+    derivation: RoomDerivationInfo;
+    standings: StandingsTable;
+    pairings: {kind: "individual"; table: IndividualPairingsTable} | {kind: "team"; table: PairingsTable};
+    warnings: ParseWarning[];
+  };
+  accepted_occurrences: number;
+  coalesced_occurrences: number[];
+  quarantined: QuarantinedRoomGame[];
+}
+/** Caller-provided bounded room snapshot only; no transport. */
+export function parsePartialChessComRoom(bytes: BinaryInput, limits?: Partial<RoomLimits>, identityScope?: RoomGameIdentityScope): PartialRoomObservation;

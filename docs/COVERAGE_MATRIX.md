@@ -58,3 +58,7 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 ## Canonical model (0.2.0)
 
 `parse_tournament_xlsx` / `parseTournamentXlsx` expose all seven existing shape kinds via identical canonical primitives; `parse_tournament_team_pairings_with_boards` uses the same ambiguity-safe merge. Optional `retain_provider_details` preserves original parsed DTOs. `provider_support` / `providerSupport` reports Verified (Chess-results XLSX), Experimental (caller-supplied Chess.com room projection only), and Planned (Lichess broadcasts, FIDE TRF, Swiss-Manager). Experimental room views are always provisional; no live feed, endpoint scraping or authorization is provided. See ADR-005 and the exact candidate qualification receipt.
+
+0.2.1 candidate adds experimental partial room observations with explicit
+occurrence accounting and typed quarantine; strict existing projections and
+verified spreadsheet support remain unchanged. No partial live provider claim.

@@ -107,6 +107,9 @@ export function createApi(ensureReady) {
       return callJson(wasm.parse_experimental_chesscom_room_json, toUint8Array(bytes),
         serializeLimits(context), serializeLimits(limits));
     },
+    parsePartialChessComRoom(bytes, limits, identityScope) {
+      return callJson(wasm.parse_partial_chesscom_room_json, toUint8Array(bytes), serializeLimits(limits), identityScope ?? undefined);
+    },
     defaultParseLimits() {
       return callJson(wasm.default_parse_limits_json);
     },

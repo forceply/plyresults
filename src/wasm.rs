@@ -393,3 +393,43 @@ pub fn parse_experimental_chesscom_room_json(
             .map_err(to_js_err)?,
     )
 }
+
+/// Opt-in partial observation derivation, preserving raw occurrence identities.
+#[wasm_bindgen]
+pub fn parse_partial_chesscom_room_json(
+    bytes: &[u8],
+    limits_json: Option<String>,
+    identity_scope: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = match limits_json {
+        None => crate::room::RoomLimits::default(),
+        Some(raw) => {
+            if raw.len() > 1024 {
+                return Err(to_js_err(PlyResultsError::invalid_input(
+                    "room limits JSON too large",
+                    "invalid_room_limits",
+                )));
+            }
+            serde_json::from_str::<crate::room::RoomLimits>(&raw).map_err(|_| {
+                to_js_err(PlyResultsError::invalid_input(
+                    "invalid room limits",
+                    "invalid_room_limits",
+                ))
+            })?
+        }
+    };
+    let scope = match identity_scope.as_deref() {
+        None | Some("room") => crate::room::RoomGameIdentityScope::Room,
+        Some("resolved_round") => crate::room::RoomGameIdentityScope::ResolvedRound,
+        _ => {
+            return Err(to_js_err(PlyResultsError::invalid_input(
+                "invalid game identity scope",
+                "invalid_game_identity_scope",
+            )));
+        }
+    };
+    to_js_json(
+        &crate::room::derive_partial_chesscom_room_json_with_scope(bytes, &limits, scope)
+            .map_err(to_js_err)?,
+    )
+}

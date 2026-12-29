@@ -1,0 +1,11 @@
+{
+  "eventType":"swiss",
+  "complete":true,
+  "players":[{"username":"a","name":"a"},{"username":"b","name":"b"},{"username":"c","name":"c"}],
+  "rounds":[{"id":"r1","slug":"one","name":"Round 1"},{"id":"r2","slug":"two","name":"Round 2"}],
+  "games":[
+    {"id":"shared","roundId":"r1","white":{"username":"a","name":"a"},"black":{"username":"b","name":"b"},"result":"1-0"},
+    {"id":"shared","roundId":"r2","white":{"username":"a","name":"a"},"black":{"username":"b","name":"b"},"result":"0-1"},
+    {"id":"valid","roundId":"r2","white":{"username":"a","name":"a"},"black":{"username":"c","name":"c"},"result":"½-½"}
+  ]
+}

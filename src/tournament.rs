@@ -1337,31 +1337,7 @@ pub fn project_experimental_chesscom_room(
             ));
         }
     }
-    const MAX_SAFE: u64 = 9_007_199_254_740_991;
-    let safe = |n: Option<i64>| n.is_none_or(|n| n.unsigned_abs() <= MAX_SAFE);
-    let safe_player = |p: &crate::room::ChessComPlayer| {
-        [p.rating, p.elo, p.elo_classical, p.fide_rating]
-            .into_iter()
-            .all(safe)
-    };
-    if ![
-        room.start_time,
-        room.start_date,
-        room.end_time,
-        room.end_date,
-    ]
-    .into_iter()
-    .all(safe)
-        || !room.players.iter().all(safe_player)
-        || !room.games.iter().all(|g| {
-            safe_player(&g.white) && safe_player(&g.black) && safe(g.white_elo) && safe(g.black_elo)
-        })
-    {
-        return Err(PlyResultsError::invalid_input(
-            "room numeric field exceeds exactly representable JS integer range",
-            "snapshot_numeric_range",
-        ));
-    }
+    crate::room::validate_js_numeric(&room)?;
     use RoomViewKind::{Pairings, Schedule, Standings, StartingList};
     let default = [Standings, StartingList, Pairings, Schedule];
     let requested = context.requested_views.as_deref().unwrap_or(&default);

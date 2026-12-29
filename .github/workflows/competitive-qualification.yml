@@ -1,7 +1,7 @@
 name: Competitive qualification (non-publishing)
 on:
   push:
-    branches: [feat/qualify-real-provider-competitors, feat/derive-chesscom-room-tables, feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
+    branches: [feat/qualify-real-provider-competitors, feat/derive-chesscom-room-tables, feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020, feat/qualify-room-observations-021]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -181,6 +181,11 @@ jobs:
             ./target/release/examples/canonical_bench room "$RUNNER_TEMP/canonical-rooms/room-$n.json" 13 > "$OUT/canonical-native-room-$n.json"
             node scripts/benchmark-canonical.mjs room "$RUNNER_TEMP/canonical-rooms/room-$n.json" 13 > "$OUT/canonical-wasm-room-$n.json"
           done
+      - name: Published 0.2 strict and valid source-retained partial room qualification
+        if: github.ref == 'refs/heads/feat/qualify-room-observations-021'
+        run: |
+          set -euo pipefail
+          cargo run --locked --release --manifest-path qualification/room-patch/Cargo.toml > "$RUNNER_TEMP/candidate-evidence/room-patch.jsonl"
       - name: Require both candidate gates
         if: always()
         env:

@@ -205,6 +205,19 @@ pub struct ChessComRoom {
     pub games: Vec<ChessComRoomGame>,
 }
 
+/// Explicit caller evidence for the scope of a game identifier. Do not
+/// infer round-local identity from conflicting observations alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomGameIdentityScope {
+    /// Default: a game ID identifies one game in the supplied room.
+    #[default]
+    Room,
+    /// Caller warrants IDs are round-local; distinct uniquely resolved
+    /// declared rounds may share a game ID.
+    ResolvedRound,
+}
+
 /// Explicit observed source scope and ranking assumptions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomDerivationInfo {
@@ -497,6 +510,37 @@ fn validate(r: &ChessComRoom, l: &RoomLimits) -> Result<(), PlyResultsError> {
     Ok(())
 }
 
+/// Ensure an owned observation can round-trip through JavaScript without
+/// narrowing integer facts. Used by canonical and partial wire models.
+pub(crate) fn validate_js_numeric(room: &ChessComRoom) -> Result<(), PlyResultsError> {
+    const MAX_SAFE: u64 = 9_007_199_254_740_991;
+    let safe = |n: Option<i64>| n.is_none_or(|n| n.unsigned_abs() <= MAX_SAFE);
+    let safe_player = |p: &crate::room::ChessComPlayer| {
+        [p.rating, p.elo, p.elo_classical, p.fide_rating]
+            .into_iter()
+            .all(safe)
+    };
+    if ![
+        room.start_time,
+        room.start_date,
+        room.end_time,
+        room.end_date,
+    ]
+    .into_iter()
+    .all(safe)
+        || !room.players.iter().all(safe_player)
+        || !room.games.iter().all(|g| {
+            safe_player(&g.white) && safe_player(&g.black) && safe(g.white_elo) && safe(g.black_elo)
+        })
+    {
+        return Err(PlyResultsError::invalid_input(
+            "room numeric field exceeds exactly representable JS integer range",
+            "snapshot_numeric_range",
+        ));
+    }
+    Ok(())
+}
+
 fn trimmed(s: Option<&str>) -> Option<&str> {
     s.map(str::trim).filter(|v| !v.is_empty())
 }
@@ -627,10 +671,78 @@ struct Round<'a> {
     published: Option<&'a ChessComRound>,
     games: Vec<&'a ChessComRoomGame>,
 }
+fn round_number(round: &ChessComRound) -> Option<u32> {
+    round.round_number.filter(|n| *n > 0).or_else(|| {
+        trimmed(round.name.as_deref())
+            .and_then(|s| s.strip_prefix("Round ").unwrap_or(s).parse::<u32>().ok())
+            .filter(|n| (1..=1000).contains(n))
+    })
+}
+struct RoundLookup<'a> {
+    aliases: HashMap<&'a str, Option<usize>>,
+    numeric: HashMap<u32, Option<usize>>,
+}
+impl<'a> RoundLookup<'a> {
+    fn new(rounds: &'a [ChessComRound]) -> Self {
+        let mut aliases = HashMap::new();
+        let mut numeric = HashMap::new();
+        for (i, p) in rounds.iter().enumerate() {
+            for alias in [trimmed(p.id.as_deref()), trimmed(p.slug.as_deref())]
+                .into_iter()
+                .flatten()
+            {
+                aliases
+                    .entry(alias)
+                    .and_modify(|entry| {
+                        if *entry != Some(i) {
+                            *entry = None;
+                        }
+                    })
+                    .or_insert(Some(i));
+            }
+            if let Some(n) = round_number(p) {
+                numeric
+                    .entry(n)
+                    .and_modify(|entry| {
+                        if *entry != Some(i) {
+                            *entry = None;
+                        }
+                    })
+                    .or_insert(Some(i));
+            }
+        }
+        Self { aliases, numeric }
+    }
+
+    fn resolve(&self, game: &ChessComRoomGame) -> Result<Option<usize>, PlyResultsError> {
+        let mut matched = None;
+        for a in [
+            trimmed(game.round_id.as_deref()),
+            trimmed(game.round_slug.as_deref()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let candidate = self
+                .aliases
+                .get(a)
+                .or_else(|| a.parse::<u32>().ok().and_then(|n| self.numeric.get(&n)));
+            if let Some(x) = candidate {
+                let idx = x.ok_or_else(|| invalid("ambiguous_round_reference"))?;
+                if matched.is_some_and(|old| old != idx) {
+                    return Err(invalid("ambiguous_round_reference"));
+                }
+                matched = Some(idx);
+            }
+        }
+        Ok(matched)
+    }
+}
 fn round_groups<'a>(
     r: &'a ChessComRoom,
     l: &RoomLimits,
     w: &mut Vec<ParseWarning>,
+    game_identity_scope: RoomGameIdentityScope,
 ) -> Result<Vec<Round<'a>>, PlyResultsError> {
     let avg = r.games.len().div_ceil(r.rounds.len().max(1));
     let mut out: Vec<Round<'a>> = r
@@ -638,16 +750,7 @@ fn round_groups<'a>(
         .iter()
         .map(|round| {
             let label = nonempty(round.name.as_deref());
-            let number = round
-                .round_number
-                .filter(|n| *n > 0)
-                .or_else(|| {
-                    label
-                        .as_deref()
-                        .and_then(|s| s.strip_prefix("Round ").unwrap_or(s).parse::<u32>().ok())
-                        .filter(|n| (1..=1000).contains(n))
-                })
-                .map(|n| n.to_string());
+            let number = round_number(round).map(|n| n.to_string());
             if number.is_none() {
                 warn(
                     w,
@@ -663,50 +766,33 @@ fn round_groups<'a>(
             }
         })
         .collect();
-    let mut aliases: HashMap<&str, Option<usize>> = HashMap::new();
-    for (i, p) in r.rounds.iter().enumerate() {
-        for alias in [trimmed(p.id.as_deref()), trimmed(p.slug.as_deref())]
-            .into_iter()
-            .flatten()
-        {
-            aliases
-                .entry(alias)
-                .and_modify(|entry| {
-                    if *entry != Some(i) {
-                        *entry = None
-                    }
-                })
-                .or_insert(Some(i));
-        }
-    }
-    let mut numeric: HashMap<u32, Option<usize>> = HashMap::new();
-    for (i, group) in out.iter().enumerate() {
-        if let Some(n) = group.number.as_deref().and_then(|s| s.parse::<u32>().ok()) {
-            numeric
-                .entry(n)
-                .and_modify(|entry| {
-                    if *entry != Some(i) {
-                        *entry = None
-                    }
-                })
-                .or_insert(Some(i));
-        }
-    }
+    let lookup = RoundLookup::new(&r.rounds);
     let mut extra: HashMap<Option<&str>, usize> = HashMap::new();
     let mut ids: HashMap<&str, &ChessComRoomGame> = HashMap::with_capacity(r.games.len());
+    let mut scoped_ids: HashMap<(usize, &str), &ChessComRoomGame> = HashMap::new();
     for g in &r.games {
-        if let Some(id) = trimmed(g.id.as_deref())
-            && let Some(prev) = ids.insert(id, g)
-        {
-            if prev != g {
-                return Err(invalid("conflicting_duplicate_game"));
+        let scoped_round = if game_identity_scope == RoomGameIdentityScope::ResolvedRound {
+            lookup.resolve(g)?
+        } else {
+            None
+        };
+        if let Some(id) = trimmed(g.id.as_deref()) {
+            let prev = if let Some(round) = scoped_round {
+                scoped_ids.insert((round, id), g)
+            } else {
+                ids.insert(id, g)
+            };
+            if let Some(prev) = prev {
+                if prev != g {
+                    return Err(invalid("conflicting_duplicate_game"));
+                }
+                warn(
+                    w,
+                    "duplicate_game",
+                    "An identical repeated game was counted once.",
+                );
+                continue;
             }
-            warn(
-                w,
-                "duplicate_game",
-                "An identical repeated game was counted once.",
-            );
-            continue;
         }
         if trimmed(g.id.as_deref()).is_none() {
             warn(
@@ -715,25 +801,11 @@ fn round_groups<'a>(
                 "A game lacks a stable ID; duplicate detection is incomplete.",
             );
         }
-        let mut matched = None;
-        for a in [
-            trimmed(g.round_id.as_deref()),
-            trimmed(g.round_slug.as_deref()),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            let candidate = aliases
-                .get(a)
-                .or_else(|| a.parse::<u32>().ok().and_then(|n| numeric.get(&n)));
-            if let Some(x) = candidate {
-                let idx = x.ok_or_else(|| invalid("ambiguous_round_reference"))?;
-                if matched.is_some_and(|old| old != idx) {
-                    return Err(invalid("ambiguous_round_reference"));
-                }
-                matched = Some(idx);
-            }
-        }
+        let matched = if game_identity_scope == RoomGameIdentityScope::ResolvedRound {
+            scoped_round
+        } else {
+            lookup.resolve(g)?
+        };
         let idx = if let Some(i) = matched {
             i
         } else {
@@ -1094,14 +1166,121 @@ fn project_team_board(
         status,
     }
 }
+fn team_affiliation(
+    ix: &IdentityIndex,
+    p: &ChessComPlayer,
+    explicit: Option<&str>,
+    warnings: &mut Vec<ParseWarning>,
+) -> Option<String> {
+    let roster = ix
+        .resolve(p)
+        .and_then(|id| ix.players.get(id))
+        .and_then(|p| nonempty(p.team.as_deref()))
+        .or_else(|| nonempty(p.team.as_deref()));
+    let published = nonempty(explicit);
+    if let (Some(a), Some(b)) = (&roster, &published)
+        && key(a) != key(b)
+    {
+        warn(
+            warnings,
+            "conflicting_team_affiliation",
+            "Roster and game team labels differ; participant roster affiliations determine board colors and score attribution.",
+        );
+    }
+    roster.or(published)
+}
+// Partial observations must not infer a player's team from another game
+// which may itself subsequently be quarantined. Use independent roster keys
+// and current occurrence claims, not a mutable merged-player team field.
+#[derive(Default)]
+struct StableTeamAffiliations {
+    users: HashMap<String, Option<String>>,
+    fides: HashMap<String, Option<String>>,
+}
+impl StableTeamAffiliations {
+    fn new(roster: &[ChessComPlayer]) -> Self {
+        let mut out = Self::default();
+        fn record(map: &mut HashMap<String, Option<String>>, id: String, team: &str) {
+            map.entry(id)
+                .and_modify(|v| {
+                    if v.as_ref().is_some_and(|known| key(known) != key(team)) {
+                        *v = None;
+                    }
+                })
+                .or_insert_with(|| Some(team.to_owned()));
+        }
+        for p in roster {
+            let Some(team) = trimmed(p.team.as_deref()) else {
+                continue;
+            };
+            if let Some(user) = trimmed(Some(&p.username)) {
+                record(&mut out.users, folded(user).into_owned(), team);
+            }
+            if let Some(fide) = valid_fide(p.fide_id.as_deref()) {
+                record(&mut out.fides, fide.to_string(), team);
+            }
+        }
+        out
+    }
+
+    fn resolve(&self, p: &ChessComPlayer, explicit: Option<&str>) -> Result<Option<String>, ()> {
+        let mut known: Option<&str> = None;
+        for entry in [
+            trimmed(Some(&p.username)).and_then(|u| self.users.get(folded(u).as_ref())),
+            valid_fide(p.fide_id.as_deref()).and_then(|f| self.fides.get(f)),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let team = entry.as_deref().ok_or(())?;
+            if known.is_some_and(|old| key(old) != key(team)) {
+                return Err(());
+            }
+            known = Some(team);
+        }
+        if let Some(team) = known {
+            return Ok(Some(team.to_owned()));
+        }
+        let direct = trimmed(p.team.as_deref());
+        let published = trimmed(explicit);
+        if let (Some(a), Some(b)) = (direct, published)
+            && key(a) != key(b)
+        {
+            return Err(());
+        }
+        Ok(direct.or(published).map(str::to_owned))
+    }
+}
+
+#[derive(Default)]
+struct CompletionGuard {
+    blocked_rounds: BTreeSet<usize>,
+    block_all: bool,
+}
+impl CompletionGuard {
+    fn allows(&self, round: usize) -> bool {
+        !self.block_all && !self.blocked_rounds.contains(&round)
+    }
+}
+
+struct TeamProjection<'a> {
+    include_pairings: bool,
+    completion_guard: Option<&'a CompletionGuard>,
+    stable_affiliations: Option<&'a StableTeamAffiliations>,
+}
 fn team(
     r: &ChessComRoom,
     ix: &IdentityIndex,
     groups: &[Round<'_>],
     m: &SheetMetadata,
     w: &mut Vec<ParseWarning>,
-    include_pairings: bool,
+    projection: TeamProjection<'_>,
 ) -> Result<(StandingsTable, RoomPairings, String), PlyResultsError> {
+    let TeamProjection {
+        include_pairings,
+        completion_guard,
+        stable_affiliations,
+    } = projection;
     let (rules, scoring_basis) = scoring(r, w);
     let mut teams: BTreeMap<String, TeamScore> = BTreeMap::new();
     for p in &r.players {
@@ -1113,7 +1292,7 @@ fn team(
         }
     }
     let mut rounds = vec![];
-    for group in groups {
+    for (group_index, group) in groups.iter().enumerate() {
         // Table identifiers are scoped to a round AND the unordered team pair.
         // A conflict is reported, never silently combined.
         type Fixture<'a> = (String, String, Vec<(&'a ChessComRoomGame, bool)>);
@@ -1121,29 +1300,21 @@ fn team(
         let mut table_pairs: BTreeMap<u32, (String, String)> = BTreeMap::new();
         let mut unresolved = Vec::new();
         for g in &group.games {
-            let affiliation = |p: &ChessComPlayer,
-                               explicit: Option<&str>,
-                               warnings: &mut Vec<ParseWarning>|
-             -> Option<String> {
-                let roster = ix
-                    .resolve(p)
-                    .and_then(|id| ix.players.get(id))
-                    .and_then(|p| nonempty(p.team.as_deref()))
-                    .or_else(|| nonempty(p.team.as_deref()));
-                let published = nonempty(explicit);
-                if let (Some(a), Some(b)) = (&roster, &published)
-                    && key(a) != key(b)
-                {
-                    warn(
-                        warnings,
-                        "conflicting_team_affiliation",
-                        "Roster and game team labels differ; participant roster affiliations determine board colors and score attribution.",
-                    );
-                }
-                roster.or(published)
+            let (a, b) = if let Some(stable) = stable_affiliations {
+                (
+                    stable
+                        .resolve(&g.white, g.white_team.as_deref())
+                        .map_err(|_| invalid("conflicting_team_affiliation"))?,
+                    stable
+                        .resolve(&g.black, g.black_team.as_deref())
+                        .map_err(|_| invalid("conflicting_team_affiliation"))?,
+                )
+            } else {
+                (
+                    team_affiliation(ix, &g.white, g.white_team.as_deref(), w),
+                    team_affiliation(ix, &g.black, g.black_team.as_deref(), w),
+                )
             };
-            let a = affiliation(&g.white, g.white_team.as_deref(), w);
-            let b = affiliation(&g.black, g.black_team.as_deref(), w);
             let (a, b) = match (a, b) {
                 (Some(a), Some(b)) => (a, b),
                 (a, b) => {
@@ -1220,7 +1391,8 @@ fn team(
             let complete_by_count = expected.is_some_and(|n| n > 0 && n == games.len());
             let complete_by_round =
                 group.published.is_some_and(|p| p.finished == Some(true)) && expected.is_none();
-            let complete = !duplicate_board
+            let complete = completion_guard.is_none_or(|guard| guard.allows(group_index))
+                && !duplicate_board
                 && !games.is_empty()
                 && scored == games.len()
                 && (complete_by_count || complete_by_round);
@@ -1430,12 +1602,49 @@ pub fn derive_chesscom_room(
     })
 }
 pub(crate) type Supplementary = (StartingListTable, RoundScheduleTable);
+struct DeriveOptions<'a> {
+    include_supplementary: bool,
+    include_pairings: bool,
+    kind_override: Option<EventKind>,
+    completion_guard: Option<&'a CompletionGuard>,
+    stable_affiliations: Option<&'a StableTeamAffiliations>,
+    identities: Option<IdentityIndex>,
+    game_identity_scope: RoomGameIdentityScope,
+}
 pub(crate) fn derive_parts(
     room: &ChessComRoom,
     limits: &RoomLimits,
     include_supplementary: bool,
     include_pairings: bool,
 ) -> Result<(DerivedRoomCore, Option<Supplementary>), PlyResultsError> {
+    derive_parts_with_options(
+        room,
+        limits,
+        DeriveOptions {
+            include_supplementary,
+            include_pairings,
+            kind_override: None,
+            completion_guard: None,
+            stable_affiliations: None,
+            identities: None,
+            game_identity_scope: RoomGameIdentityScope::Room,
+        },
+    )
+}
+fn derive_parts_with_options(
+    room: &ChessComRoom,
+    limits: &RoomLimits,
+    options: DeriveOptions<'_>,
+) -> Result<(DerivedRoomCore, Option<Supplementary>), PlyResultsError> {
+    let DeriveOptions {
+        include_supplementary,
+        include_pairings,
+        kind_override,
+        completion_guard,
+        stable_affiliations,
+        identities,
+        game_identity_scope,
+    } = options;
     validate(room, limits)?;
     let mut warnings = vec![];
     if room.complete != Some(true) {
@@ -1445,7 +1654,10 @@ pub(crate) fn derive_parts(
             "Completeness of the provided room is not verified.",
         );
     }
-    let identities = IdentityIndex::create(room, limits.max_players)?;
+    let identities = match identities {
+        Some(index) => index,
+        None => IdentityIndex::create(room, limits.max_players)?,
+    };
     if identities.players.len() > limits.max_players {
         return Err(limit_error());
     }
@@ -1462,9 +1674,9 @@ pub(crate) fn derive_parts(
             "Distinct participant identities share a display name; they remain separate.",
         );
     }
-    let groups = round_groups(room, limits, &mut warnings)?;
+    let groups = round_groups(room, limits, &mut warnings, game_identity_scope)?;
     let m = meta(room);
-    let kind = event_kind(room, &identities);
+    let kind = kind_override.unwrap_or_else(|| event_kind(room, &identities));
     let (standings, pairings, scoring_basis) = match kind {
         EventKind::Team => team(
             room,
@@ -1472,7 +1684,11 @@ pub(crate) fn derive_parts(
             &groups,
             &m,
             &mut warnings,
-            include_pairings,
+            TeamProjection {
+                include_pairings,
+                completion_guard,
+                stable_affiliations,
+            },
         )?,
         EventKind::Player => {
             let (s, p) = individual(
@@ -1602,3 +1818,15 @@ pub(crate) fn decode_room_json(
     };
     Ok(room)
 }
+
+#[path = "room_partial.rs"]
+mod partial;
+pub use partial::{
+    PartialRoomObservation, QuarantinedRoomGame, RoomConflict, derive_partial_chesscom_room,
+    derive_partial_chesscom_room_with_scope,
+};
+
+#[cfg(feature = "room-json")]
+pub use partial::{
+    derive_partial_chesscom_room_json, derive_partial_chesscom_room_json_with_scope,
+};

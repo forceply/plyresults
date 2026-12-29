@@ -2,6 +2,14 @@
 
 All notable changes to PlyResults are documented in this file.
 
+## [0.2.1] - Unreleased
+
+- Add opt-in partial observation admission for the existing experimental Chess.com room adapter, retaining every original typed occurrence and explicit accepted, coalesced and quarantined counts. Strict behavior and verified Chess-results APIs are unchanged.
+- Preserve unambiguous games when other observations have conflicting duplicate IDs, ambiguous round links, self-pairings, same-team boards or contradictory affiliation. No inferred official rank; final team match points withheld in affected rounds or when origin is unknown.
+- Add explicitly caller-attested round-local game-ID scope; default remains room-global. Distinct uniquely resolved declared rounds can disambiguate a repeated ID only when the caller warrants that scope.
+- Use independent roster/current-game affiliation for partial derivation to avoid propagating metadata from excluded occurrences. Maintain source lexical results/board colors, structured diagnostics and hard resource/identity-graph errors.
+- Add generated Rust-backed Node/Web and TypeScript partial observation API. Chess.com remains Experimental; no live provider integration or official ranking claim.
+
 ## [0.2.0] - 2026-12-29
 
 - Optimize bounded OOXML decoding and semantic parsing while preserving typed Chess-results output and errors.

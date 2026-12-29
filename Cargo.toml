@@ -1,6 +1,6 @@
 [package]
 name = "plyresults"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -10,7 +10,7 @@ homepage = "https://forceply.com/libraries/plyresults"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = ["crates-io"]
+publish = false
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -24,6 +24,7 @@ include = [
     "docs/qualification/canonical-020/README.md",
     "docs/qualification/canonical-020/codegen/README.md",
     "docs/qualification/plyresults-020/RELEASE-SCOPE.md",
+    "docs/qualification/plyresults-021/RELEASE-SCOPE.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
 ]
 
@@ -50,3 +51,7 @@ serde_json = "1.0.157"
 opt-level = "s"
 lto = true
 codegen-units = 1
+
+[[example]]
+name = "partial_room_oracle"
+required-features = ["room-json"]

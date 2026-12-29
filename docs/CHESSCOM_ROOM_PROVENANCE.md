@@ -39,3 +39,15 @@ The official [Chess.com Published Data API](https://www.chess.com/news/view/publ
 For authorized actual room capture qualification, keep bytes in private local storage only, record permission scope, source, capture UTC, format/envelope revision, byte size and SHA-256; never add actual third-party or personal data to the public repository/CI artifacts. Cover individual and team rooms with partial and final rounds, explicit IDs and ambiguous names, missing/bye/forfeit/unplayed scores, board numbers and colors, schedules and team match completeness. Compare exact normalized supported facts against the authorized provider record and independently verified official standings when present; record intentional provisional ranking differences and unsupported/unknown fields. Verify native, Node and browser WASM parity on the same permitted input with bounded input failures. Public receipt contains aggregate counts, non-identifying diagnostics, permission status and reproducible synthetic tests only. Re-open the gate for review if the provider envelope or required scoring semantics differ; no silent waiver or production compatibility claim.
 
 Status: this step has not been completed. Public CI qualifies the deterministic typed projection only. A narrower release without actual provider compatibility would require an explicit change of scope and independent/owner review, not a green synthetic suite alone.
+
+## 0.2.1 candidate: partial source observations
+
+The additive experimental partial API retains the typed original room and accounts
+for each game occurrence, including coalesced identical duplicates and explicit
+quarantine with source ordinals. Identity resolution remains conservative:
+room-global game IDs are the default; caller-attested round-local scope requires
+an independently resolved declared round. Contradictory or ambiguous observations
+are not assigned fabricated participants, rounds, or official ranks. Board points
+are observed; affected team match completion and derived final points are withheld.
+Unresolvable participant identity graphs and resource failures remain hard errors.
+There is no acquisition behavior or real-provider certification change.
