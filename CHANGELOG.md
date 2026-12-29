@@ -2,7 +2,7 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.2.1] - Unreleased
+## [0.2.1] - 2026-12-29
 
 - Add opt-in partial observation admission for the existing experimental Chess.com room adapter, retaining every original typed occurrence and explicit accepted, coalesced and quarantined counts. Strict behavior and verified Chess-results APIs are unchanged.
 - Preserve unambiguous games when other observations have conflicting duplicate IDs, ambiguous round links, self-pairings, same-team boards or contradictory affiliation. No inferred official rank; final team match points withheld in affected rounds or when origin is unknown.

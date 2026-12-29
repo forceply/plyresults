@@ -1,7 +1,7 @@
 name: Non-publishing package rehearsal
 on:
   push:
-    branches: [feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020, feat/qualify-room-observations-021]
+    branches: [feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
   workflow_dispatch:
     inputs:
       release_ready:

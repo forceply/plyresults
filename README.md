@@ -19,9 +19,9 @@ PlyResults makes chess tournament information reusable in native applications, w
 
 - **Measured performance:** On all six final equal-work native and all six WASM comparison cells, 0.2.0 improves median and p95 latency over 0.1.0. See the scoped results and methodology below.
 
-> **Install 0.2.0:** [Rust crate](https://crates.io/crates/plyresults/0.2.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.0). Native and npm releases use the same Rust semantic core.
+> **Install 0.2.1:** [Rust crate](https://crates.io/crates/plyresults/0.2.1) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.1). Native and npm releases use the same Rust semantic core.
 
-> **0.2.1 candidate (not published yet):** extends experimental caller-projected room observations with conflict quarantine, preservation of source occurrences, accepted/coalesced counts, conservative affected-round completion and optional explicitly attested round-local game IDs. Strict 0.2.0 room and verified XLSX interfaces remain unchanged. New Rust API: derive_partial_chesscom_room / derive_partial_chesscom_room_with_scope; Node/Web: parsePartialChessComRoom(bytes, limits?, identityScope?). Default scope is room-global. This is not live Chess.com data-source verification.
+> **New in 0.2.1:** extends experimental caller-projected room observations with conflict quarantine, preservation of source occurrences, accepted/coalesced counts, conservative affected-round completion and optional explicitly attested round-local game IDs. Strict 0.2.0 room and verified XLSX interfaces remain unchanged. New Rust API: derive_partial_chesscom_room / derive_partial_chesscom_room_with_scope; Node/Web: parsePartialChessComRoom(bytes, limits?, identityScope?). Default scope is room-global. This is not live Chess.com data-source verification.
 
 ## Unified tournament model
 
@@ -74,7 +74,7 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 ### Native Rust
 
 ```sh
-cargo add plyresults@0.2.0
+cargo add plyresults@0.2.1
 ```
 
 ```rust
@@ -106,7 +106,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-Install the Rust-backed Node/Web package with `npm install plyresults@0.2.0`.
+Install the Rust-backed Node/Web package with `npm install plyresults@0.2.1`.
 
 ```ts
 import { readFileSync } from 'node:fs';

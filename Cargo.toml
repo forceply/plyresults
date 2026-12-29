@@ -10,7 +10,7 @@ homepage = "https://forceply.com/libraries/plyresults"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = false
+publish = ["crates-io"]
 include = [
     "src/**/*",
     "Cargo.toml",
