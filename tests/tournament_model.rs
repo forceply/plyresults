@@ -413,3 +413,89 @@ fn design_level_future_facts_round_trip_without_provider_admission() {
         view
     );
 }
+
+#[cfg(feature = "room-json")]
+#[test]
+fn cross_provider_canonical_parity_and_events_api_namespaces() {
+    use plyresults::room::RoomLimits;
+    // 1. Chess-results official XLSX individual standings vs Chess.com Events API Swiss standings
+    let xlsx_bytes =
+        include_bytes!("../fixtures/admitted/individual-standings-multilingual-de.xlsx");
+    let cr_snap = parse_tournament_xlsx(
+        xlsx_bytes,
+        Some(plyresults::TableKind::Standings),
+        &ChessResultsContext::default(),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    let cc_bytes = include_bytes!("../fixtures/room/events-swiss-bye-override.json");
+    let cc_env = parse_experimental_chesscom_room(
+        cc_bytes,
+        &ExperimentalRoomContext {
+            include_observations: true,
+            event_id: Some("synthetic-events-swiss".into()),
+            ..Default::default()
+        },
+        &RoomLimits::default(),
+    )
+    .unwrap();
+    let cc_standings = cc_env
+        .views
+        .iter()
+        .find(|v| matches!(v.view, TournamentView::Standings { .. }))
+        .unwrap();
+
+    // Shared schema version and distinct honest provenance
+    assert_eq!(cr_snap.schema_version, cc_standings.schema_version);
+    assert_eq!(cr_snap.source.provider, TournamentProvider::ChessResults);
+    assert_eq!(cr_snap.source.support, SupportLevel::Verified);
+    assert_eq!(cc_standings.source.provider, TournamentProvider::ChessCom);
+    assert_eq!(cc_standings.source.support, SupportLevel::Experimental);
+    assert_eq!(cc_standings.source.authority, Authority::DerivedProvisional);
+
+    let (
+        TournamentView::Standings {
+            participant_kind: cr_kind,
+            ..
+        },
+        TournamentView::Standings {
+            participant_kind: cc_kind,
+            rows: cc_rows,
+            match_points_meaning,
+            ..
+        },
+    ) = (&cr_snap.view, &cc_standings.view)
+    else {
+        panic!("expected standings views");
+    };
+    assert_eq!(*cr_kind, plyresults::EventKind::Player);
+    assert_eq!(*cc_kind, plyresults::EventKind::Player);
+    assert_eq!(*match_points_meaning, Fact::Missing);
+    assert!(cc_rows.iter().all(|r| r.match_points == Fact::Missing));
+
+    // Observed players/games carry ChessComPlayerId namespace (never synthesized usernames)
+    let obs_games = cc_env.observed_games.as_ref().unwrap();
+    assert_eq!(obs_games.len(), 6);
+    let bye_game = obs_games
+        .iter()
+        .find(|g| g.game.provider_id == Fact::Value("5002".into()))
+        .unwrap();
+    assert_eq!(bye_game.game.status, GameStatus::Bye);
+    assert_eq!(bye_game.game.second.participant, Fact::NotApplicable);
+    if let Fact::Value(p) = &bye_game.game.first.participant {
+        assert_eq!(p.provider_id, Fact::Value("203".into()));
+        assert_eq!(
+            p.id_namespace,
+            Fact::Value(IdentityNamespace::ChessComPlayerId)
+        );
+    } else {
+        panic!("expected white participant on bye game");
+    }
+
+    // Round-trip serialization parity
+    assert_eq!(
+        serde_json::from_slice::<TournamentSnapshot>(&serde_json::to_vec(cc_standings).unwrap())
+            .unwrap(),
+        *cc_standings
+    );
+}

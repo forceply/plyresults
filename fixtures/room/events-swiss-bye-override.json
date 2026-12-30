@@ -1,0 +1,244 @@
+{
+  "room": {
+    "id": 1001,
+    "slug": "synthetic-events-swiss",
+    "name": "Open",
+    "indexName": "Synthetic Events Championship",
+    "eventType": "swiss",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "bhc1",
+      "bh",
+      "aroc1",
+      "de"
+    ],
+    "tiebreaksOverride": "202\n201\n203",
+    "officialUrl": "http://dummy.url",
+    "timeControl": "180+2",
+    "chessResultsUrls": "",
+    "isFideRated": true,
+    "startAt": "2026-06-01T10:00:00.000Z",
+    "endAt": "2026-06-01T18:00:00.000Z"
+  },
+  "groups": [
+    {
+      "id": 10,
+      "roomId": 1001,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 1101,
+      "roomId": 1001,
+      "groupId": 10,
+      "slug": "01",
+      "startAt": "2026-06-01T10:00:00.000Z"
+    },
+    {
+      "id": 1102,
+      "roomId": 1001,
+      "groupId": 10,
+      "slug": "02",
+      "startAt": "2026-06-01T11:00:00.000Z"
+    },
+    {
+      "id": 1103,
+      "roomId": 1001,
+      "groupId": 10,
+      "slug": "03",
+      "startAt": "2026-06-01T12:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 5001,
+      "roomId": 1001,
+      "roundId": 1101,
+      "slug": "Alpha-Beta",
+      "whiteId": 201,
+      "blackId": 202,
+      "whiteElo": 2600,
+      "blackElo": 2580,
+      "whiteTitle": "GM",
+      "blackTitle": "GM",
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "BBB",
+      "result": "1-0",
+      "scoring": "",
+      "white": {
+        "id": 201,
+        "name": "Player Alpha",
+        "fideId": 900001,
+        "fed": "AAA",
+        "elo": 2600,
+        "title": "GM"
+      },
+      "black": {
+        "id": 202,
+        "name": "Player Beta",
+        "fideId": 900002,
+        "fed": "BBB",
+        "elo": 2580,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 5002,
+      "roomId": 1001,
+      "roundId": 1101,
+      "slug": "Gamma-bye",
+      "whiteId": 203,
+      "blackId": 9999,
+      "whiteElo": 2400,
+      "whiteTitle": "IM",
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "CCC",
+      "result": "1-0",
+      "metadata": {
+        "sourceWhiteName": "Player Gamma",
+        "sourceBlackName": "bye"
+      },
+      "white": {
+        "id": 203,
+        "name": "Player Gamma",
+        "fideId": 900003,
+        "fed": "CCC",
+        "elo": 2400,
+        "title": "IM"
+      },
+      "black": {
+        "id": 9999,
+        "name": "bye",
+        "firstName": "bye",
+        "lastName": ""
+      }
+    },
+    {
+      "id": 5003,
+      "roomId": 1001,
+      "roundId": 1102,
+      "slug": "Beta-Gamma",
+      "whiteId": 202,
+      "blackId": 203,
+      "whiteElo": 2580,
+      "blackElo": 2400,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "BBB",
+      "blackTeam": "CCC",
+      "result": "1-0",
+      "white": {
+        "id": 202,
+        "name": "Player Beta",
+        "fideId": 900002,
+        "fed": "BBB",
+        "elo": 2580,
+        "title": "GM"
+      },
+      "black": {
+        "id": 203,
+        "name": "Player Gamma",
+        "fideId": 900003,
+        "fed": "CCC",
+        "elo": 2400,
+        "title": "IM"
+      }
+    },
+    {
+      "id": 5004,
+      "roomId": 1001,
+      "roundId": 1102,
+      "slug": "Alpha-bye",
+      "whiteId": 201,
+      "blackId": 9999,
+      "whiteElo": 2605,
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "AAA",
+      "result": "1-0",
+      "metadata": {
+        "sourceWhiteName": "Player Alpha",
+        "sourceBlackName": "bye"
+      },
+      "white": {
+        "id": 201,
+        "name": "Player Alpha",
+        "fideId": "00900001",
+        "fed": "AAA",
+        "elo": 2605,
+        "title": "GM"
+      },
+      "black": {
+        "id": 9999,
+        "name": "bye"
+      }
+    },
+    {
+      "id": 5005,
+      "roomId": 1001,
+      "roundId": 1103,
+      "slug": "Gamma-Alpha",
+      "whiteId": 203,
+      "blackId": 201,
+      "whiteElo": 2400,
+      "blackElo": 2605,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "CCC",
+      "blackTeam": "AAA",
+      "result": "1-0",
+      "white": {
+        "id": 203,
+        "name": "Player Gamma",
+        "fideId": 900003,
+        "fed": "CCC",
+        "elo": 2400,
+        "title": "IM"
+      },
+      "black": {
+        "id": 201,
+        "name": "Player Alpha",
+        "fideId": 900001,
+        "fed": "AAA",
+        "elo": 2605,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 5006,
+      "roomId": 1001,
+      "roundId": 1103,
+      "slug": "Beta-bye",
+      "whiteId": 202,
+      "blackId": 9999,
+      "whiteElo": 2580,
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "BBB",
+      "result": "1-0",
+      "metadata": {
+        "sourceWhiteName": "Player Beta",
+        "sourceBlackName": "bye"
+      },
+      "white": {
+        "id": 202,
+        "name": "Player Beta",
+        "fideId": 900002,
+        "fed": "BBB",
+        "elo": 2580,
+        "title": "GM"
+      },
+      "black": {
+        "id": 9999,
+        "name": "bye"
+      }
+    }
+  ],
+  "cached": false
+}

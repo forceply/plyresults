@@ -394,7 +394,7 @@ export interface SourceEvidence {
   revision?: Fact<string>; observed_at?: Fact<string>; published_update?: Fact<string>;
   authority: Authority; coverage: Coverage;
 }
-export type IdentityNamespace = 'chess_results_start_number' | 'chess_com_username' | 'lichess_user' | 'fide_trf_seed' | 'swiss_manager_start_number';
+export type IdentityNamespace = 'chess_results_start_number' | 'chess_com_username' | 'chess_com_player_id' | 'lichess_user' | 'fide_trf_seed' | 'swiss_manager_start_number';
 export interface Participant {
   team_name?: Fact<string>;
   kind: EventKind; name?: Fact<string>; provider_id?: Fact<string>; id_namespace?: Fact<IdentityNamespace>;
@@ -467,26 +467,35 @@ export interface RoomDerivationInfo {
   format: string | null; website: string | null; fide_rated: boolean | null;
   start_ms: number | null; end_ms: number | null;
 }
+export interface ChessComGameMetadata {
+  sourceWhiteName?: string | null; sourceBlackName?: string | null;
+}
 export interface ChessComPlayer {
+  id?: string | null;
   username: string; name: string | null; fideId: string | null; rating: number | null;
   elo: number | null; eloClassical: number | null; fideRating: number | null;
   title: string | null; federation: string | null; fed: string | null; team: string | null;
 }
 export interface ChessComRoomGame {
-  id: string | null; roundId: string | null; roundSlug: string | null; board: number | null;
-  table: number | null; white: ChessComPlayer; black: ChessComPlayer; whiteElo: number | null;
-  blackElo: number | null; whiteTeam: string | null; blackTeam: string | null;
-  result: string | null; status: string | null;
+  id: string | null; roomId?: string | null; roundId: string | null; roundSlug: string | null; slug?: string | null;
+  board: number | null; table: number | null; whiteId?: string | null; blackId?: string | null;
+  white: ChessComPlayer; black: ChessComPlayer; whiteElo: number | null; blackElo: number | null;
+  whiteTitle?: string | null; blackTitle?: string | null;
+  whiteTeam: string | null; blackTeam: string | null;
+  result: string | null; status: string | null; metadata?: ChessComGameMetadata | null;
 }
 export interface ChessComRound {
-  id: string | null; slug: string | null; name: string | null; startAt: string | null;
+  id: string | null; roomId?: string | null; slug: string | null; name: string | null; startAt: string | null;
   endAt: string | null; roundNumber: number | null; finished: boolean | null;
 }
 export interface ChessComRoom {
-  name: string; eventName: string | null; eventType: string | null; format: string | null;
-  status: string | null; scoring: string | null; expectedBoards: number | null; complete: boolean | null;
+  id?: string | null; slug?: string | null;
+  name: string; eventName: string | null; indexName?: string | null; eventType: string | null; format: string | null;
+  status: string | null; scoring: string | null; tiebreaks?: string[]; tiebreaksOverride?: string | null;
+  expectedBoards: number | null; complete: boolean | null;
   timeControl: string | null; timeControls: string | null; venue: string | null; location: string | null;
-  website: string | null; fideRated: boolean | null; startTime: number | null; startDate: number | null;
+  website: string | null; officialUrl?: string | null; chessResultsUrls?: string[];
+  fideRated: boolean | null; startTime: number | null; startDate: number | null;
   endTime: number | null; endDate: number | null; startAt: string | null; endAt: string | null;
   players: ChessComPlayer[]; rounds: ChessComRound[]; games: ChessComRoomGame[];
 }

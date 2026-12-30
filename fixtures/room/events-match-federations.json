@@ -1,0 +1,101 @@
+{
+  "room": {
+    "id": 3003,
+    "slug": "synthetic-events-match",
+    "name": "Synthetic Championship Match",
+    "indexName": "MainIndex",
+    "eventType": "match",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "officialUrl": "https://example.org/event",
+    "timeControl": "7200+30"
+  },
+  "groups": [
+    {
+      "id": 30,
+      "roomId": 3003,
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 3101,
+      "roomId": 3003,
+      "groupId": 30,
+      "slug": "01",
+      "startAt": "2026-08-01T09:00:00.000Z"
+    },
+    {
+      "id": 3102,
+      "roomId": 3003,
+      "groupId": 30,
+      "slug": "02",
+      "startAt": "2026-08-02T09:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 7001,
+      "roomId": 3003,
+      "roundId": 3101,
+      "table": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "BBB",
+      "result": "1/2-1/2",
+      "whiteId": 401,
+      "blackId": 402,
+      "whiteElo": 2780,
+      "blackElo": 2790,
+      "white": {
+        "id": 401,
+        "name": "Contender One",
+        "fideId": 910001,
+        "fed": "AAA",
+        "elo": 2780,
+        "title": "GM"
+      },
+      "black": {
+        "id": 402,
+        "name": "Contender Two",
+        "fideId": 910002,
+        "fed": "BBB",
+        "elo": 2790,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 7002,
+      "roomId": 3003,
+      "roundId": 3102,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "BBB",
+      "blackTeam": "AAA",
+      "result": "1-0",
+      "whiteId": 402,
+      "blackId": 401,
+      "whiteElo": 2805,
+      "blackElo": 2765,
+      "white": {
+        "id": 402,
+        "name": "Contender Two",
+        "fideId": 910002,
+        "fed": "BBB",
+        "elo": 2805,
+        "title": "GM"
+      },
+      "black": {
+        "id": 401,
+        "name": "Contender One",
+        "fideId": 910001,
+        "fed": "AAA",
+        "elo": 2765,
+        "title": "GM"
+      }
+    }
+  ],
+  "cached": false
+}

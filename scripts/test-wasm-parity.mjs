@@ -214,7 +214,7 @@ for(const entry of manifest.fixtures){
     canonicalChecks++;
   }
 }
-for(const name of ['individual','team','ambiguous']) {
+for(const name of ['individual','team','ambiguous','events-swiss-bye-override','events-id-only-knockout','events-match-federations','events-team-match-scoring']) {
   const filename=path.join(rootDir,'fixtures','room',name+'.json');const bytes=readFileSync(filename);
   for(const retain of [false,true]){
     const ctx={retain_provider_details:retain,include_observations:true};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);

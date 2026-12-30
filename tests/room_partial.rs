@@ -454,3 +454,50 @@ fn round_local_identity_requires_explicit_scope_and_unique_declared_links() {
     assert_eq!(scoped.quarantined.len(), 4);
     assert_eq!(scoped.accepted_occurrences, 0);
 }
+
+#[test]
+fn partial_events_id_only_and_conflict_clears_tiebreaks_override() {
+    let raw = br#"{
+      "room": {"id": 50, "name": "Partial Events", "eventType": "swiss", "scoring": "1-1/2", "tiebreaksOverride": "2\n1"},
+      "rounds": [{"id": 1, "roomId": 50, "slug": "01"}],
+      "games": [
+        {"id": 100, "roomId": 50, "roundId": 1, "whiteId": 1, "blackId": 2, "white": {"id": 1, "name": "One"}, "black": {"id": 2, "name": "Two"}, "result": "1-0"},
+        {"id": 100, "roomId": 50, "roundId": 1, "whiteId": 1, "blackId": 2, "white": {"id": 1, "name": "One"}, "black": {"id": 2, "name": "Two"}, "result": "0-1"},
+        {"id": 101, "roomId": 50, "roundId": 1, "whiteId": 3, "blackId": 4, "white": {"id": 3, "name": "Three"}, "black": {"id": 4, "name": "Four"}, "result": "1-0"}
+      ]
+    }"#;
+    let out = derive_partial_chesscom_room_json(raw, &RoomLimits::default()).unwrap();
+    assert_eq!(out.accepted_occurrences, 1);
+    assert_eq!(out.quarantined.len(), 2);
+    assert_eq!(out.observed.tiebreaks_override.as_deref(), Some("2\n1"));
+    assert!(
+        !out.tables
+            .warnings
+            .iter()
+            .any(|w| w.code == "tiebreaks_override_applied")
+    );
+    assert!(
+        !out.tables
+            .derivation
+            .ranking_basis
+            .contains("tiebreaksOverride")
+    );
+    assert!(
+        out.tables
+            .standings
+            .rows
+            .iter()
+            .all(|r| r.rank.is_none() && r.match_points.is_none())
+    );
+    assert_eq!(
+        out.tables
+            .standings
+            .rows
+            .iter()
+            .find(|r| r.name == "Three")
+            .unwrap()
+            .game_points
+            .as_deref(),
+        Some("1")
+    );
+}

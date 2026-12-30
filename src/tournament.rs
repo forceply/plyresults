@@ -131,6 +131,8 @@ pub enum IdentityNamespace {
     ChessResultsStartNumber,
     /// Chess.com account username as supplied.
     ChessComUsername,
+    /// Chess.com Events API numeric player identifier as supplied.
+    ChessComPlayerId,
     /// Lichess account identifier (future).
     LichessUser,
     /// TRF local participant seed (future).
@@ -1215,7 +1217,7 @@ pub fn provider_support() -> Vec<ProviderSupport> {
     use TournamentProvider::*;
     [
         (ChessResults, Verified, "Official XLSX export tables; real reference and synthetic qualification"),
-        (ChessCom, Experimental, "Caller-supplied bounded room JSON only; synthetic qualification, unstable and no verified live source"),
+        (ChessCom, Experimental, "Caller-supplied bounded room JSON (including Events API envelopes); experimental pending owner qualification"),
         (Lichess, Planned, "Documented broadcast snapshots; not implemented"),
         (FideTrf, Planned, "Local tournament report files; not implemented"),
         (SwissManager, Planned, "Lawful local tournament files; not implemented"),
@@ -1280,15 +1282,21 @@ pub struct ObservedGame {
 }
 
 fn observed_player(p: &crate::room::ChessComPlayer) -> Participant {
-    let mut r = participant(
-        EventKind::Player,
-        fact(&p.name),
-        optional_text(&p.username),
-        false,
-    );
-    if matches!(r.provider_id, Fact::Value(_)) {
-        r.id_namespace = Fact::Value(IdentityNamespace::ChessComUsername);
-    }
+    let (pid, ns) = if !p.username.trim().is_empty() {
+        (
+            optional_text(&p.username),
+            Fact::Value(IdentityNamespace::ChessComUsername),
+        )
+    } else if let Some(id) = p.id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        (
+            Fact::Value(id.to_owned()),
+            Fact::Value(IdentityNamespace::ChessComPlayerId),
+        )
+    } else {
+        (Fact::Missing, Fact::Missing)
+    };
+    let mut r = participant(EventKind::Player, fact(&p.name), pid, false);
+    r.id_namespace = ns;
     r.title = fact(&p.title);
     r.fide_id = fact(&p.fide_id);
     r.federation = p.federation.clone().or_else(|| p.fed.clone()).into();
@@ -1438,6 +1446,32 @@ pub fn project_experimental_chesscom_room(
                 };
                 let mut white = observed_player(&g.white);
                 let mut black = observed_player(&g.black);
+                if matches!(white.provider_id, Fact::Missing)
+                    && let Some(id) = g
+                        .white_id
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                {
+                    white.provider_id = Fact::Value(id.to_owned());
+                    white.id_namespace = Fact::Value(IdentityNamespace::ChessComPlayerId);
+                }
+                if matches!(black.provider_id, Fact::Missing)
+                    && let Some(id) = g
+                        .black_id
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                {
+                    black.provider_id = Fact::Value(id.to_owned());
+                    black.id_namespace = Fact::Value(IdentityNamespace::ChessComPlayerId);
+                }
+                if matches!(white.title, Fact::Missing) {
+                    white.title = fact(&g.white_title);
+                }
+                if matches!(black.title, Fact::Missing) {
+                    black.title = fact(&g.black_title);
+                }
                 if matches!(white.rating, Fact::Missing) {
                     white.rating = g
                         .white_elo
@@ -1452,6 +1486,18 @@ pub fn project_experimental_chesscom_room(
                         .map(|n| n.to_string())
                         .into();
                 }
+                let white_bye = crate::room::is_explicit_bye_player(
+                    &g.white,
+                    g.metadata
+                        .as_ref()
+                        .and_then(|m| m.source_white_name.as_deref()),
+                );
+                let black_bye = crate::room::is_explicit_bye_player(
+                    &g.black,
+                    g.metadata
+                        .as_ref()
+                        .and_then(|m| m.source_black_name.as_deref()),
+                );
                 ObservedGame {
                     round_id: fact(&g.round_id),
                     round_slug: fact(&g.round_slug),
@@ -1461,18 +1507,22 @@ pub fn project_experimental_chesscom_room(
                     game: Game {
                         provider_id: fact(&g.id),
                         board: g.board.map(|n| n.to_string()).into(),
-                        first: side(
-                            white,
-                            if status == PairingStatus::Bye {
-                                Fact::Unknown
-                            } else {
-                                Fact::Value(BoardColor::White)
-                            },
-                            Fact::Missing,
-                        ),
+                        first: if status == PairingStatus::Bye && white_bye {
+                            absent_side(status, Fact::NotApplicable)
+                        } else {
+                            side(
+                                white,
+                                if status == PairingStatus::Bye {
+                                    Fact::Unknown
+                                } else {
+                                    Fact::Value(BoardColor::White)
+                                },
+                                Fact::Missing,
+                            )
+                        },
                         second: if status == PairingStatus::Bye
-                            && g.black.username.is_empty()
-                            && g.black.name.is_none()
+                            && (black_bye
+                                || (g.black.username.is_empty() && g.black.name.is_none()))
                         {
                             absent_side(status, Fact::NotApplicable)
                         } else {

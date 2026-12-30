@@ -265,9 +265,12 @@ pub fn derive_partial_chesscom_room_with_scope(
     // Preserve original source metadata; only the derived completeness claim
     // is changed. Individual and board scores remain admitted observations.
     let old_complete = room.complete;
-    if has_conflict {
+    let old_tiebreaks_override = if has_conflict {
         room.complete = Some(false);
-    }
+        room.tiebreaks_override.take()
+    } else {
+        None
+    };
     let (mut tables, _) = derive_parts_with_options(
         &room,
         limits,
@@ -313,6 +316,9 @@ pub fn derive_partial_chesscom_room_with_scope(
             .push_str("; conflicted observations excluded, ranks withheld");
     }
     room.complete = old_complete;
+    if let Some(tbo) = old_tiebreaks_override {
+        room.tiebreaks_override = Some(tbo);
+    }
 
     if !has_conflict {
         return Ok(PartialRoomObservation {
