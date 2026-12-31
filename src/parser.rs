@@ -13,7 +13,10 @@ use crate::types::{
     ScheduleEntry, SheetMetadata, StandingRow, StandingsColumn, StandingsTable, StartingListRow,
     StartingListTable, TableKind, TeamPairingRow, UnmatchedMatchDiagnostic,
 };
-use std::collections::{HashMap, HashSet};
+use std::{
+    borrow::Cow,
+    collections::{HashMap, HashSet},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Role {
@@ -517,8 +520,15 @@ fn is_adjacent_bilingual_pair(indices: &[usize], keys: &[String]) -> bool {
         && indices.iter().all(|i| is_team_name_header(&keys[*i]))
 }
 
-fn find_standings_header(rows: &[Vec<String>]) -> Option<usize> {
-    rows.iter().position(|row| {
+struct StandingsHeader {
+    pos: usize,
+    keys: Vec<String>,
+    roles: Vec<Role>,
+    name_indices: Vec<usize>,
+}
+
+fn find_standings_header(rows: &[Vec<String>]) -> Option<StandingsHeader> {
+    rows.iter().enumerate().find_map(|(pos, row)| {
         let keys: Vec<String> = row.iter().map(|cell| header_key(cell)).collect();
         let roles: Vec<Role> = keys.iter().map(|key| classify_header(key)).collect();
         let name_indices: Vec<usize> = roles
@@ -526,36 +536,71 @@ fn find_standings_header(rows: &[Vec<String>]) -> Option<usize> {
             .enumerate()
             .filter_map(|(i, r)| (*r == Role::Name).then_some(i))
             .collect();
-        roles.contains(&Role::Rank)
+        if roles.contains(&Role::Rank)
             && (name_indices.len() == 1 || is_adjacent_bilingual_pair(&name_indices, &keys))
+        {
+            Some(StandingsHeader {
+                pos,
+                keys,
+                roles,
+                name_indices,
+            })
+        } else {
+            None
+        }
     })
 }
 
-/// Parse a team or individual standings sheet (`art=0` team or `art=1` ranking).
-///
-/// Rejects unrecognized or genuinely ambiguous headers with [`crate::ErrorCode::ShapeChanged`].
-pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, PlyResultsError> {
-    let header_pos = find_standings_header(rows).ok_or_else(|| {
-        PlyResultsError::shape_changed(
-            "standings table header not recognized (requires rank and single name/team column)",
-            "standings_header_not_found",
-        )
-    })?;
-    let header = &rows[header_pos];
-    let keys: Vec<String> = header.iter().map(|cell| header_key(cell)).collect();
-    let roles: Vec<Role> = keys.iter().map(|key| classify_header(key)).collect();
-
-    let name_indices: Vec<usize> = roles
-        .iter()
-        .enumerate()
-        .filter_map(|(i, r)| (*r == Role::Name).then_some(i))
-        .collect();
-    if name_indices.len() != 1 && !is_adjacent_bilingual_pair(&name_indices, &keys) {
-        return Err(PlyResultsError::shape_changed(
-            "ambiguous standings header: multiple name/team columns found",
-            "ambiguous_standings_header",
-        ));
+/// Move a cell from an owned, decoded row when it is already trimmed; the
+/// public borrowed-grid path keeps its original cloning and trimming rules.
+fn take_standings_cell(row: &mut Cow<'_, [String]>, index: usize) -> Option<String> {
+    match row {
+        Cow::Borrowed(cells) => cell_opt(cells, index),
+        Cow::Owned(cells) => {
+            let value = cells.get_mut(index)?;
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                None
+            } else if trimmed.len() == value.len() {
+                Some(std::mem::take(value))
+            } else {
+                Some(trimmed.to_owned())
+            }
+        }
     }
+}
+
+/// Parse a team or individual standings sheet ('art=0' team or 'art=1' ranking).
+///
+/// Rejects unrecognized or genuinely ambiguous headers with [crate::ErrorCode::ShapeChanged].
+pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, PlyResultsError> {
+    parse_standings_cow(Cow::Borrowed(rows), None)
+}
+
+pub(crate) fn parse_standings_sheet_owned(
+    rows: Vec<Vec<String>>,
+) -> Result<StandingsTable, PlyResultsError> {
+    parse_standings_cow(Cow::Owned(rows), None)
+}
+
+fn parse_standings_cow(
+    mut rows: Cow<'_, [Vec<String>]>,
+    header: Option<StandingsHeader>,
+) -> Result<StandingsTable, PlyResultsError> {
+    let StandingsHeader {
+        pos: header_pos,
+        keys,
+        roles,
+        name_indices,
+    } = header
+        .or_else(|| find_standings_header(&rows))
+        .ok_or_else(|| {
+            PlyResultsError::shape_changed(
+                "standings table header not recognized (requires rank and single name/team column)",
+                "standings_header_not_found",
+            )
+        })?;
+    let header = &rows[header_pos];
     let name_idx = name_indices[0];
     let secondary_name_idx = (name_indices.len() == 2).then(|| name_indices[1]);
 
@@ -572,7 +617,7 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
     let fide_id_idx = roles.iter().position(|role| *role == Role::FideId);
     let club_idx = roles.iter().position(|role| *role == Role::ClubOrCity);
     let explicit_title_idx = roles.iter().position(|role| *role == Role::Title);
-    let meanings = tiebreak_meanings(rows);
+    let meanings = tiebreak_meanings(&rows);
 
     let mut mp_idx = roles.iter().position(|role| *role == Role::MatchPoints);
     let mut gp_idx = roles.iter().position(|role| *role == Role::GamePoints);
@@ -632,19 +677,30 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         }
     });
 
-    let mut out_rows: Vec<StandingRow> = Vec::new();
+    // Compute sheet metadata and annotations before consuming any row.
+    let title = sheet_title(&rows, header_pos);
+    let metadata = extract_sheet_metadata(&rows, header_pos);
+    // Limit speculative reservation even when a huge sheet consists of empty
+    // rows or annotations. The remaining decoded grid already passed limits.
+    let mut out_rows: Vec<StandingRow> = Vec::with_capacity((rows.len() - header_pos - 1).min(128));
     let mut prev_inherited = false;
 
-    for row in rows.iter().skip(header_pos + 1) {
-        if is_footer_row(row) {
+    for ix in header_pos + 1..rows.len() {
+        if is_footer_row(&rows[ix]) {
             break;
         }
-        let Some(name) =
-            cell_opt(row, name_idx).or_else(|| secondary_name_idx.and_then(|i| cell_opt(row, i)))
+        let mut row = match &mut rows {
+            Cow::Borrowed(cells) => Cow::Borrowed(cells[ix].as_slice()),
+            Cow::Owned(cells) => Cow::Owned(std::mem::take(&mut cells[ix])),
+        };
+        // Secondary bilingual name is also explicitly retained as a column,
+        // so duplicate only that fallback and the required redundant fields.
+        let Some(name) = take_standings_cell(&mut row, name_idx)
+            .or_else(|| secondary_name_idx.and_then(|i| cell_opt(&row, i)))
         else {
             continue;
         };
-        let raw_rank = rank_idx.and_then(|index| cell_opt(row, index));
+        let raw_rank = rank_idx.and_then(|index| take_standings_cell(&mut row, index));
         let (rank, inherited) = match raw_rank {
             Some(r) => {
                 prev_inherited = false;
@@ -668,20 +724,20 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
         out_rows.push(StandingRow {
             rank,
             rank_shared: inherited,
-            start_no: start_no_idx.and_then(|index| cell_opt(row, index)),
+            start_no: start_no_idx.and_then(|index| take_standings_cell(&mut row, index)),
             name,
-            federation: fed_idx.and_then(|index| cell_opt(row, index)),
+            federation: fed_idx.and_then(|index| take_standings_cell(&mut row, index)),
             title: title_column
                 .and_then(|index| row.get(index))
                 .and_then(|value| skill_title(value.trim())),
-            rating: rtg_idx.and_then(|index| cell_opt(row, index)),
-            fide_id: fide_id_idx.and_then(|index| cell_opt(row, index)),
-            club_or_city: club_idx.and_then(|index| cell_opt(row, index)),
-            match_points: mp_idx.and_then(|index| cell_opt(row, index)),
-            game_points: gp_idx.and_then(|index| cell_opt(row, index)),
+            rating: rtg_idx.and_then(|index| cell_opt(&row, index)),
+            fide_id: fide_id_idx.and_then(|index| cell_opt(&row, index)),
+            club_or_city: club_idx.and_then(|index| cell_opt(&row, index)),
+            match_points: mp_idx.and_then(|index| take_standings_cell(&mut row, index)),
+            game_points: gp_idx.and_then(|index| take_standings_cell(&mut row, index)),
             values: column_indices
                 .iter()
-                .map(|index| cell_opt(row, *index))
+                .map(|index| take_standings_cell(&mut row, *index))
                 .collect(),
         });
     }
@@ -704,8 +760,8 @@ pub fn parse_standings_sheet(rows: &[Vec<String>]) -> Result<StandingsTable, Ply
     Ok(StandingsTable {
         schema_version: SCHEMA_VERSION,
         kind,
-        title: sheet_title(rows, header_pos),
-        metadata: extract_sheet_metadata(rows, header_pos),
+        title,
+        metadata,
         match_points_meaning: mp_meaning,
         game_points_meaning: gp_meaning,
         columns,
@@ -2300,14 +2356,24 @@ pub fn parse_sheet_as(
 ///
 /// Rejects unrecognized or genuinely ambiguous sheets with [`crate::ErrorCode::ShapeChanged`].
 pub fn parse_sheet_auto(rows: &[Vec<String>]) -> Result<ParsedSheet, PlyResultsError> {
-    if find_team_pairing_header(rows).is_some() {
-        return parse_pairings_sheet(rows).map(ParsedSheet::TeamPairings);
+    parse_sheet_auto_cow(Cow::Borrowed(rows))
+}
+
+pub(crate) fn parse_sheet_auto_owned(
+    rows: Vec<Vec<String>>,
+) -> Result<ParsedSheet, PlyResultsError> {
+    parse_sheet_auto_cow(Cow::Owned(rows))
+}
+
+fn parse_sheet_auto_cow(rows: Cow<'_, [Vec<String>]>) -> Result<ParsedSheet, PlyResultsError> {
+    if find_team_pairing_header(&rows).is_some() {
+        return parse_pairings_sheet(&rows).map(ParsedSheet::TeamPairings);
     }
     if rows
         .iter()
         .any(|r| detect_individual_pairing_columns(r).is_some())
     {
-        return parse_individual_pairings_sheet(rows).map(ParsedSheet::IndividualPairings);
+        return parse_individual_pairings_sheet(&rows).map(ParsedSheet::IndividualPairings);
     }
     if rows
         .iter()
@@ -2316,22 +2382,91 @@ pub fn parse_sheet_auto(rows: &[Vec<String>]) -> Result<ParsedSheet, PlyResultsE
             .iter()
             .any(|r| !r.is_empty() && is_board_marker_header(&r[0]))
     {
-        return parse_board_pairings_sheet(rows).map(ParsedSheet::BoardPairings);
+        return parse_board_pairings_sheet(&rows).map(ParsedSheet::BoardPairings);
     }
-    if find_standings_header(rows).is_some() {
-        return parse_standings_sheet(rows).map(ParsedSheet::Standings);
+    if let Some(header) = find_standings_header(&rows) {
+        return parse_standings_cow(rows, Some(header)).map(ParsedSheet::Standings);
     }
-    if find_player_history_header(rows).is_some() {
-        return parse_player_history_sheet(rows).map(ParsedSheet::PlayerHistory);
+    if find_player_history_header(&rows).is_some() {
+        return parse_player_history_sheet(&rows).map(ParsedSheet::PlayerHistory);
     }
-    if find_starting_list_header(rows).is_some() {
-        return parse_starting_list_sheet(rows).map(ParsedSheet::StartingList);
+    if find_starting_list_header(&rows).is_some() {
+        return parse_starting_list_sheet(&rows).map(ParsedSheet::StartingList);
     }
-    if find_schedule_header(rows).is_some() {
-        return parse_round_schedule_sheet(rows).map(ParsedSheet::RoundSchedule);
+    if find_schedule_header(&rows).is_some() {
+        return parse_round_schedule_sheet(&rows).map(ParsedSheet::RoundSchedule);
     }
     Err(PlyResultsError::shape_changed(
         "worksheet does not match any supported chess-results table shape",
         "unrecognized_sheet_shape",
     ))
+}
+
+#[cfg(test)]
+mod owned_standings_tests {
+    use super::*;
+    fn grid(rows: &[&[&str]]) -> Vec<Vec<String>> {
+        rows.iter()
+            .map(|row| row.iter().map(|cell| cell.to_string()).collect())
+            .collect()
+    }
+    #[test]
+    fn owned_cells_preserve_duplicate_columns_and_bilingual_fallback() {
+        for rows in [
+            grid(&[
+                &["Synthetic"],
+                &[
+                    "Rk.",
+                    "SNo",
+                    "Team",
+                    "Mannschaft",
+                    "FED",
+                    "Rtg",
+                    "FideID",
+                    "Club",
+                    "Pts",
+                    "TB1",
+                ],
+                &[
+                    "1", "1", "", " Team A ", "GER", "2000", "123", "Club A", "1", "9",
+                ],
+                &[
+                    "",
+                    "2",
+                    "Team B",
+                    " Mannschaft B ",
+                    "ISR",
+                    "0",
+                    "",
+                    "",
+                    "0",
+                    "0",
+                ],
+                &["Annotation"],
+            ]),
+            grid(&[
+                &["Synthetic"],
+                &[
+                    "Rk.", "SNo", "", "Name", "Rtg", "RtgI", "FideID", "Club", "Pts", "TB1",
+                ],
+                &[
+                    "1",
+                    "1",
+                    "GM",
+                    " Player A ",
+                    "2100",
+                    "2050",
+                    "123",
+                    "City",
+                    "1",
+                    "9",
+                ],
+                &["1", "2", "", "Player B", "0", "0", "", "", "0", "0"],
+            ]),
+        ] {
+            let borrowed = parse_standings_sheet(&rows).unwrap();
+            let owned = parse_standings_sheet_owned(rows).unwrap();
+            assert_eq!(owned, borrowed);
+        }
+    }
 }

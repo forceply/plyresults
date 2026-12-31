@@ -67,7 +67,7 @@ pub fn parse_xlsx_standings_with_limits(
     limits: &ParseLimits,
 ) -> Result<StandingsTable, PlyResultsError> {
     let rows = read_xlsx_sheet_with_limits(bytes, limits)?;
-    parse_standings_sheet(&rows)
+    parser::parse_standings_sheet_owned(rows)
 }
 
 /// Decode an `.xlsx` buffer with default limits and parse it as a [`StartingListTable`].
@@ -168,7 +168,11 @@ pub fn parse_xlsx_as_with_limits(
     limits: &ParseLimits,
 ) -> Result<ParsedSheet, PlyResultsError> {
     let rows = read_xlsx_sheet_with_limits(bytes, limits)?;
-    parse_sheet_as(&rows, kind)
+    if kind == TableKind::Standings {
+        parser::parse_standings_sheet_owned(rows).map(ParsedSheet::Standings)
+    } else {
+        parse_sheet_as(&rows, kind)
+    }
 }
 
 /// Decode an `.xlsx` buffer with default limits and auto-classify its table shape.
@@ -182,5 +186,5 @@ pub fn parse_xlsx_auto_with_limits(
     limits: &ParseLimits,
 ) -> Result<ParsedSheet, PlyResultsError> {
     let rows = read_xlsx_sheet_with_limits(bytes, limits)?;
-    parse_sheet_auto(&rows)
+    parser::parse_sheet_auto_owned(rows)
 }
