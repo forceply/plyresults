@@ -13,7 +13,7 @@ def points(raw):
     return Fraction(raw.replace("½",".5")) if raw!="½" else Fraction(1,2)
 def score(g):
     if str(g.get("status") or "").lower() in {"live","ongoing","unplayed","scheduled","cancelled","postponed","withdrawn"}:return None
-    return {"1-0":(1,0),"0-1":(0,1),"1/2-1/2":(Fraction(1,2),Fraction(1,2)),"0-0":(0,0),"1-0f":(1,0),"0-1f":(0,1)}.get(g.get("result"))
+    return {"1-0":(1,0),"0-1":(0,1),"1/2-1/2":(Fraction(1,2),Fraction(1,2)),"1/2-0":(Fraction(1,2),0),"0-1/2":(0,Fraction(1,2)),"0-0":(0,0),"1-0f":(1,0),"0-1f":(0,1)}.get(g.get("result"))
 def inspect(path,cli,partial,entry):
     data=path.read_bytes()
     assert len(data)<=MAX_BYTES
@@ -41,6 +41,15 @@ def inspect(path,cli,partial,entry):
     games=[g for r in pairings for g in r["games"]]+[g for r in pairings for m in r["matches"] for g in m["games"]]
     assert len(games)==len(raw["games"])
     assert len(c["observed_games"])==len(raw["games"])
+    for raw_game, observed_game in zip(raw["games"], c["observed_games"]):
+        # The official organizer's exports independently confirmed a
+        # decisive default and both non-played draws. Only evaluate the
+        # explicit lifecycle/termination records here, not generic ranking.
+        if str(raw_game.get("termination") or "").casefold() == "unplayed" and not raw_game.get("status"):
+            expected_status = {"1-0":"forfeit", "0-1":"forfeit", "1/2-1/2":"awarded", "0-0":"forfeit", "*":"unplayed"}.get(raw_game.get("result"))
+            if expected_status:
+                assert observed_game["game"]["status"] == expected_status, "non-played score status mismatch"
+    assert all(r.get("title") is None or r["title"].strip() for r in t["standings"]["rows"]), "empty title leaked"
     statuses=collections.Counter(g["status"] for g in games)
     team=t["standings"]["kind"]=="team"
     match_count=sum(len(r["matches"]) for r in pairings)

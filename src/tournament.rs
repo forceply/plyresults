@@ -316,8 +316,12 @@ pub enum GameStatus {
     Unplayed,
     /// Explicit live state.
     Live,
-    /// Bye or no opponent.
+    /// Explicit bye.
     Bye,
+    /// Explicitly not paired; no game score.
+    Unpaired,
+    /// Non-played awarded score, not a played outcome.
+    Awarded,
     /// Forfeit; not a played board result.
     Forfeit,
     /// Explicit withdrawn participant.
@@ -335,6 +339,9 @@ impl From<PairingStatus> for GameStatus {
             PairingStatus::Played => Self::Played,
             PairingStatus::Unplayed => Self::Unplayed,
             PairingStatus::Bye => Self::Bye,
+            PairingStatus::Unpaired => Self::Unpaired,
+            PairingStatus::Awarded => Self::Awarded,
+            PairingStatus::Unknown => Self::Unknown,
             PairingStatus::Forfeit => Self::Forfeit,
         }
     }
@@ -614,7 +621,7 @@ fn side(p: Participant, color: Fact<BoardColor>, points: Fact<ScoreText>) -> Sid
 fn absent_side(status: PairingStatus, color: Fact<BoardColor>) -> Side {
     Side {
         raw_label: Fact::Missing,
-        participant: if status == PairingStatus::Bye {
+        participant: if matches!(status, PairingStatus::Bye | PairingStatus::Unpaired) {
             Fact::NotApplicable
         } else {
             Fact::Missing
@@ -628,10 +635,16 @@ fn outcome(
     result: &Option<String>,
     first_color: Fact<BoardColor>,
 ) -> Fact<GameOutcome> {
-    if status == PairingStatus::Bye || status == PairingStatus::Forfeit {
+    if matches!(
+        status,
+        PairingStatus::Bye
+            | PairingStatus::Unpaired
+            | PairingStatus::Awarded
+            | PairingStatus::Forfeit
+    ) {
         return Fact::NotApplicable;
     }
-    if status == PairingStatus::Unplayed {
+    if matches!(status, PairingStatus::Unplayed | PairingStatus::Unknown) {
         return Fact::Missing;
     }
     let Some(result) = result else {
@@ -924,7 +937,12 @@ fn project_sheet(
                                         raw_label: Fact::Value(m.white_team_raw),
                                         ..side(f, Fact::NotApplicable, score(m.white_pts))
                                     },
-                                    second: if m.status == PairingStatus::Bye {
+                                    second: if matches!(
+                                        m.status,
+                                        PairingStatus::Bye
+                                            | PairingStatus::Unpaired
+                                            | PairingStatus::Unknown
+                                    ) {
                                         Side {
                                             raw_label: Fact::Value(m.black_team_raw),
                                             points: score(m.black_pts),
@@ -944,7 +962,12 @@ fn project_sheet(
                                         .boards
                                         .into_iter()
                                         .map(|b| {
-                                            let absent = b.away_name.is_empty();
+                                            let present = |name: &str| {
+                                                b.white_name.as_deref() == Some(name)
+                                                    || b.black_name.as_deref() == Some(name)
+                                            };
+                                            let absent = !present(&b.away_name);
+                                            let first_absent = !present(&b.home_name);
                                             let mut f = participant(
                                                 EventKind::Player,
                                                 Fact::Value(b.home_name),
@@ -966,9 +989,19 @@ fn project_sheet(
                                             Game {
                                                 provider_id: Fact::Missing,
                                                 board: owned_optional_text(b.board),
-                                                first: side(f, color(b.home_color), Fact::Missing),
+                                                first: if first_absent {
+                                                    Side {
+                                                        raw_label: f.name,
+                                                        ..absent_side(b.status, Fact::NotApplicable)
+                                                    }
+                                                } else {
+                                                    side(f, color(b.home_color), Fact::Missing)
+                                                },
                                                 second: if absent {
-                                                    absent_side(b.status, color(b.away_color))
+                                                    Side {
+                                                        raw_label: s.name,
+                                                        ..absent_side(b.status, Fact::NotApplicable)
+                                                    }
                                                 } else {
                                                     side(s, color(b.away_color), Fact::Missing)
                                                 },
@@ -976,10 +1009,17 @@ fn project_sheet(
                                                 result: b.result.into(),
                                                 outcome: if matches!(
                                                     b.status,
-                                                    PairingStatus::Bye | PairingStatus::Forfeit
+                                                    PairingStatus::Bye
+                                                        | PairingStatus::Unpaired
+                                                        | PairingStatus::Awarded
+                                                        | PairingStatus::Forfeit
                                                 ) {
                                                     Fact::NotApplicable
-                                                } else if b.status == PairingStatus::Unplayed {
+                                                } else if matches!(
+                                                    b.status,
+                                                    PairingStatus::Unplayed
+                                                        | PairingStatus::Unknown
+                                                ) {
                                                     Fact::Missing
                                                 } else {
                                                     Fact::Unknown
@@ -1038,7 +1078,12 @@ fn project_sheet(
                                     board: owned_optional_text(g.board),
                                     first: side(
                                         f,
-                                        if g.status == PairingStatus::Bye {
+                                        if matches!(
+                                            g.status,
+                                            PairingStatus::Bye
+                                                | PairingStatus::Unpaired
+                                                | PairingStatus::Unknown
+                                        ) {
                                             Fact::Unknown
                                         } else {
                                             Fact::Value(BoardColor::White)
@@ -1046,14 +1091,20 @@ fn project_sheet(
                                         score(g.white_pts),
                                     ),
                                     second: if absent {
-                                        absent_side(
-                                            g.status,
-                                            if g.status == PairingStatus::Bye {
-                                                Fact::NotApplicable
-                                            } else {
-                                                Fact::Unknown
-                                            },
-                                        )
+                                        Side {
+                                            raw_label: g.black_raw_label.into(),
+                                            ..absent_side(
+                                                g.status,
+                                                if matches!(
+                                                    g.status,
+                                                    PairingStatus::Bye | PairingStatus::Unpaired
+                                                ) {
+                                                    Fact::NotApplicable
+                                                } else {
+                                                    Fact::Unknown
+                                                },
+                                            )
+                                        }
                                     } else {
                                         side(s, Fact::Value(BoardColor::Black), score(g.black_pts))
                                     },
@@ -1127,14 +1178,20 @@ fn project_sheet(
                                     Fact::Missing,
                                 ),
                                 second: if absent {
-                                    absent_side(
-                                        h.status,
-                                        if h.status == PairingStatus::Bye {
-                                            Fact::NotApplicable
-                                        } else {
-                                            opponent_color
-                                        },
-                                    )
+                                    Side {
+                                        raw_label: h.opponent_raw_label.into(),
+                                        ..absent_side(
+                                            h.status,
+                                            if matches!(
+                                                h.status,
+                                                PairingStatus::Bye | PairingStatus::Unpaired
+                                            ) {
+                                                Fact::NotApplicable
+                                            } else {
+                                                opponent_color
+                                            },
+                                        )
+                                    }
                                 } else {
                                     side(p, opponent_color, score(h.opponent_pts))
                                 },
@@ -1144,10 +1201,16 @@ fn project_sheet(
                                 // pair scores; retain them verbatim until orientation is proven.
                                 outcome: if matches!(
                                     h.status,
-                                    PairingStatus::Bye | PairingStatus::Forfeit
+                                    PairingStatus::Bye
+                                        | PairingStatus::Unpaired
+                                        | PairingStatus::Awarded
+                                        | PairingStatus::Forfeit
                                 ) {
                                     Fact::NotApplicable
-                                } else if h.status == PairingStatus::Unplayed {
+                                } else if matches!(
+                                    h.status,
+                                    PairingStatus::Unplayed | PairingStatus::Unknown
+                                ) {
                                     Fact::Missing
                                 } else {
                                     Fact::Unknown
@@ -1380,7 +1443,13 @@ fn observed_player(p: &crate::room::ChessComPlayer) -> Participant {
     };
     let mut r = participant(EventKind::Player, fact(&p.name), pid, false);
     r.id_namespace = ns;
-    r.title = fact(&p.title);
+    r.title = p
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .into();
     r.fide_id = fact(&p.fide_id);
     r.federation = p.federation.clone().or_else(|| p.fed.clone()).into();
     r.rating = crate::room::rating(p).into();
@@ -1620,7 +1689,13 @@ pub fn project_experimental_chesscom_room(
                     (PairingStatus::Played, Some((4, 0))) => Fact::Value(GameOutcome::WhiteWin),
                     (PairingStatus::Played, Some((0, 4))) => Fact::Value(GameOutcome::BlackWin),
                     (PairingStatus::Played, Some((2, 2))) => Fact::Value(GameOutcome::Draw),
-                    (PairingStatus::Bye | PairingStatus::Forfeit, _) => Fact::NotApplicable,
+                    (
+                        PairingStatus::Bye
+                        | PairingStatus::Unpaired
+                        | PairingStatus::Awarded
+                        | PairingStatus::Forfeit,
+                        _,
+                    ) => Fact::NotApplicable,
                     (PairingStatus::Unplayed, _) => {
                         if g.result.as_ref().is_some_and(|r| !r.is_empty() && r != "*") {
                             Fact::Unknown
@@ -1632,6 +1707,24 @@ pub fn project_experimental_chesscom_room(
                 };
                 let mut white = observed_player(&g.white);
                 let mut black = observed_player(&g.black);
+                if matches!(white.title, Fact::Missing) {
+                    white.title = g
+                        .white_title
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .into();
+                }
+                if matches!(black.title, Fact::Missing) {
+                    black.title = g
+                        .black_title
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .into();
+                }
                 if matches!(white.provider_id, Fact::Missing)
                     && let Some(id) = g
                         .white_id

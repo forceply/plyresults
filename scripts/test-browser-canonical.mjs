@@ -11,7 +11,10 @@ const pw=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 const specimens=[
  {file:'fixtures/admitted/team-standings-annotated.xlsx',kind:'standings'},
  {file:'fixtures/admitted/individual-pairings-art2.xlsx',kind:'individual_pairings'},
+ {file:'fixtures/admitted/individual-unpaired-art2.xlsx',kind:'individual_pairings'},
  {file:'fixtures/admitted/round-schedule-art14.xlsx',kind:'round_schedule'},
+ {file:'generated/nonplayed-award.json',room:true,data:{room:{name:'Synthetic',eventType:'swiss',scoring:'1-1/2'},rounds:[{id:1,slug:'1'}],games:[{id:1,roundId:1,white:{id:1,name:'A',title:' '},black:{id:2,name:'B',title:''},termination:'Unplayed',result:'0-1'},{id:2,roundId:1,white:{id:3,name:'C'},black:{id:4,name:'D'},termination:'Unplayed',result:'1/2-1/2'}]}},
+
  ...JSON.parse(readFileSync(path.join(root,'fixtures/room/manifest.json'))).fixtures.map(e=>({file:'fixtures/room/'+e.name,room:true})),
  ...generateRoomScaleFixtures().map(e=>({file:'generated/'+e.label+'.json',room:true, data:e.data})),
  {file:'fixtures/room/partial-conflicts.json',partial:'room'},

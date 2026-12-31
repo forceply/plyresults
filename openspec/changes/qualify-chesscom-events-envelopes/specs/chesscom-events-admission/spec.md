@@ -36,3 +36,14 @@ The library SHALL expose typed room-format and capability evidence independent o
 #### Scenario: Capability query
 - **WHEN** a consumer queries scoped room capabilities
 - **THEN** it can distinguish verified individual Swiss observation/points and qualified team observation/attested match-point scope from experimental ordering and unsupported official ranking/live transport, with identical native and WASM metadata.
+
+### Requirement: Preserve unpaired and non-played source semantics
+The library SHALL distinguish explicit unpaired source labels from allocated byes and unknown missing opponents. It SHALL preserve the raw source label and lexical result without implying a completed game or outcome. A recorded non-played decisive/default or awarded drawn score SHALL conserve recognized points but SHALL NOT count a played win; explicit unfinished lifecycle takes precedence. Blank optional title strings SHALL not become known title facts. Exact legacy tournament links SHALL normalize through the same validated source reference boundary without allowing unrelated paths or ambiguous identities.
+
+#### Scenario: Published unpaired placeholder
+- **WHEN** a paired-table row contains an explicit not-paired label and lexical zero with no opponent
+- **THEN** the row is unpaired with non-applicable opponent/outcome, retaining raw evidence without a played or bye score.
+
+#### Scenario: A verified scored non-played result
+- **WHEN** a recognized provider non-played termination accompanies a recorded result and no explicit unfinished lifecycle conflicts
+- **THEN** points are preserved as a non-played award, not a played win; unrecognized or absent scores remain unscored.

@@ -49,6 +49,7 @@ pub fn is_allowed_chess_results_host(host: &str) -> bool {
 pub const SUPPORTED_ART_CODES: [u32; 6] = [0, 1, 2, 3, 9, 14];
 
 /// Parse and validate a Chess-results tournament URL into a canonical [`ChessResultsRef`].
+/// Also accepts the exact legacy `/tnrWZ.aspx?tno=<digits>` form with one positive identifier.
 ///
 /// Rejects:
 /// - Non-HTTP/HTTPS schemes or embedded credentials (`user:pass@host`)
@@ -122,6 +123,7 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
 
     let lower_path = path.to_ascii_lowercase();
     let seg = lower_path.strip_prefix('/').unwrap_or(&lower_path);
+    let legacy = seg == "tnrwz.aspx";
     let after_tnr = seg.strip_prefix("tnr").ok_or_else(|| {
         PlyResultsError::invalid_input(
             format!("URL path '{path}' must be /tnr<digits>.aspx"),
@@ -133,9 +135,10 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
         Some(dot) => (&after_tnr[..dot], &after_tnr[dot..]),
         None => (after_tnr, ""),
     };
-    if digits_part.is_empty()
-        || digits_part.len() > 12
-        || !digits_part.bytes().all(|b| b.is_ascii_digit())
+    if !legacy
+        && (digits_part.is_empty()
+            || digits_part.len() > 12
+            || !digits_part.bytes().all(|b| b.is_ascii_digit()))
     {
         return Err(PlyResultsError::invalid_input(
             format!("malformed tournament identifier in path '{path}'"),
@@ -149,6 +152,7 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
         ));
     }
 
+    let mut legacy_tno = None;
     let mut art: Option<u32> = None;
     let mut round: Option<u32> = None;
     let mut language: Option<u32> = None;
@@ -168,6 +172,21 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
                 )
             })?;
             match k.to_ascii_lowercase().as_str() {
+                "tno" => {
+                    if !legacy
+                        || legacy_tno.is_some()
+                        || v.is_empty()
+                        || v.len() > 12
+                        || !v.bytes().all(|b| b.is_ascii_digit())
+                        || v.bytes().all(|b| b == b'0')
+                    {
+                        return Err(PlyResultsError::invalid_input(
+                            "Invalid or ambiguous legacy tournament number",
+                            "invalid_tnr",
+                        ));
+                    }
+                    legacy_tno = Some(v);
+                }
                 "art" => {
                     let parsed = v.parse::<u32>().map_err(|_| {
                         PlyResultsError::invalid_input(
@@ -237,7 +256,18 @@ pub fn parse_chess_results_url(url: &str) -> Result<ChessResultsRef, PlyResultsE
     }
 
     Ok(ChessResultsRef {
-        tnr: digits_part.to_string(),
+        tnr: if legacy {
+            legacy_tno
+                .ok_or_else(|| {
+                    PlyResultsError::invalid_input(
+                        "Legacy tournament URL requires one positive tno",
+                        "missing_tnr",
+                    )
+                })?
+                .to_owned()
+        } else {
+            digits_part.to_owned()
+        },
         art: art.unwrap_or(0),
         round,
         language: language.unwrap_or(1),

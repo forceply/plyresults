@@ -24,6 +24,9 @@ function normalizeOldPartial(p,team){
  if(!team){
   for(const r of p.tables.standings.rows){assert.equal(r.match_points,r.game_points);r.match_points=null;}
   p.tables.standings.match_points_meaning=null;
+  const wins=p.tables.standings.columns.find(c=>c.key==='wins');
+  assert.equal(wins.meaning,'Observed wins');
+  wins.meaning='Observed played wins, excluding non-played awards';
  }
  return p;
 }
@@ -42,5 +45,5 @@ for(const [label,n,rounds,team] of [['swiss64',64,8,false],['swiss512',512,10,fa
   raw[lane].push((performance.now()-start)/repeat);
   assert(result.quarantined.length===0);
  }
- console.log(JSON.stringify({shape:label,games,mode:'partial_JSON_owned',baseline:'npm_registry_0.2.1',common_output_exact:true,intentional_difference:team?'none':'individual match_points no longer duplicates game_points',repeats:repeat,blocks:15,p50_ms_AA_candidate:raw.map(a=>pct(a,.5)),p95_ms_AA_candidate:raw.map(a=>pct(a,.95)),raw_ms:raw}));
+ console.log(JSON.stringify({shape:label,games,mode:'partial_JSON_owned',baseline:'npm_registry_0.2.1',common_output_exact:true,intentional_difference:team?'none':'individual match_points no longer duplicates game_points; wins label clarifies played wins (identical all-played synthetic output values)',repeats:repeat,blocks:15,p50_ms_AA_candidate:raw.map(a=>pct(a,.5)),p95_ms_AA_candidate:raw.map(a=>pct(a,.95)),raw_ms:raw}));
 }

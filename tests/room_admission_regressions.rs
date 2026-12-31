@@ -284,3 +284,76 @@ fn transitive_identity_conflict_is_rejected_even_without_roster() {
         );
     }
 }
+
+#[test]
+fn scored_unplayed_termination_is_a_nonplayed_award() {
+    for (result, status, expected_status, point_sum) in [
+        ("0-1", None, GameStatus::Forfeit, 1_u32),
+        ("1-0", None, GameStatus::Forfeit, 1),
+        ("0-0", None, GameStatus::Forfeit, 0),
+        ("", None, GameStatus::Unplayed, 0),
+        ("*", None, GameStatus::Unplayed, 0),
+        ("1/2-1/2", None, GameStatus::Awarded, 1),
+        ("0-1", Some("live"), GameStatus::Live, 0),
+    ] {
+        let v = run(
+            json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A","title":" "},"black":{"id":2,"name":"B","title":""},"blackTitle":" FM ","termination":"Unplayed","status":status,"result":result}]),
+            Some("swiss"),
+            None,
+        );
+        let t = core(&v);
+        assert_eq!(
+            t.standings
+                .rows
+                .iter()
+                .map(|r| r
+                    .game_points
+                    .as_deref()
+                    .unwrap_or("0")
+                    .replace("½", ".5")
+                    .parse::<f64>()
+                    .unwrap())
+                .sum::<f64>(),
+            f64::from(point_sum)
+        );
+        assert!(
+            t.standings
+                .rows
+                .iter()
+                .all(|r| r.values.get(1).and_then(Option::as_deref) == Some("0"))
+        );
+        assert_eq!(
+            t.standings
+                .rows
+                .iter()
+                .find(|r| r.name == "A")
+                .unwrap()
+                .title,
+            None
+        );
+        assert_eq!(
+            t.standings
+                .rows
+                .iter()
+                .find(|r| r.name == "B")
+                .unwrap()
+                .title
+                .as_deref(),
+            Some("FM")
+        );
+        let c = canon(&v);
+        let game = &c.observed_games.as_ref().unwrap()[0].game;
+        assert_eq!(game.status, expected_status);
+        assert_ne!(game.outcome, Fact::Value(GameOutcome::BlackWin));
+        assert_ne!(game.outcome, Fact::Value(GameOutcome::WhiteWin));
+        let projected = c
+            .views
+            .iter()
+            .find_map(|v| match &v.view {
+                TournamentView::Pairings { rounds, .. } => Some(&rounds[0].games[0]),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(projected.status, expected_status);
+    }
+}

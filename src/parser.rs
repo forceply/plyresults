@@ -889,19 +889,29 @@ fn is_bye_label(raw: &str) -> bool {
     let key = raw.trim().to_lowercase();
     matches!(
         key.as_str(),
-        "bye"
-            | "spielfrei"
-            | "exempt"
-            | "descansa"
-            | "not paired"
-            | "nicht gepaart"
-            | "без пары"
-            | "חופשי"
+        "bye" | "spielfrei" | "exempt" | "descansa" | "חופשי"
     )
 }
 
+fn is_unpaired_label(raw: &str) -> bool {
+    matches!(
+        raw.trim().to_lowercase().as_str(),
+        "not paired" | "nicht gepaart" | "без пары"
+    )
+}
+
+fn is_nonparticipant_label(raw: &str) -> bool {
+    is_unpaired_label(raw) || is_bye_label(raw)
+}
+
 fn classify_pairing_status(opponent: Option<&str>, result: Option<&str>) -> PairingStatus {
-    if opponent.is_none_or(is_bye_label) {
+    let Some(opponent) = opponent.filter(|s| !s.trim().is_empty()) else {
+        return PairingStatus::Unknown;
+    };
+    if is_unpaired_label(opponent) {
+        return PairingStatus::Unpaired;
+    }
+    if is_bye_label(opponent) {
         return PairingStatus::Bye;
     }
     let Some(res) = result.map(str::trim).filter(|r| !r.is_empty()) else {
@@ -1357,10 +1367,10 @@ pub fn parse_board_pairings_sheet(rows: &[Vec<String>]) -> Result<PairingsTable,
             let away_rating = cell_opt(row, current_layout.away_rtg_col);
             let raw_result = cell_opt(row, current_layout.result_col);
 
-            let home_is_bye = home_name.is_empty() || is_bye_label(&home_name);
-            let away_is_bye = away_name.is_empty() || is_bye_label(&away_name);
-            let status = if home_is_bye || away_is_bye {
-                PairingStatus::Bye
+            let home_is_bye = home_name.is_empty() || is_nonparticipant_label(&home_name);
+            let away_is_bye = away_name.is_empty() || is_nonparticipant_label(&away_name);
+            let status = if home_is_bye {
+                classify_pairing_status(Some(&home_name), raw_result.as_deref())
             } else {
                 classify_pairing_status(Some(&away_name), raw_result.as_deref())
             };
@@ -1460,7 +1470,10 @@ pub fn merge_pairings_with_boards(
         let mut used_board_indices = HashSet::new();
 
         for match_row in &mut round.rows {
-            if match_row.status == PairingStatus::Bye {
+            if matches!(
+                match_row.status,
+                PairingStatus::Bye | PairingStatus::Unpaired | PairingStatus::Unknown
+            ) {
                 continue;
             }
             let white = clean_team_name(&match_row.white_team);
@@ -1705,7 +1718,8 @@ pub fn parse_individual_pairings_sheet(
             continue;
         };
         let black_raw = cell_opt(row, cols.black_name_idx);
-        let black_name = black_raw.filter(|b| !is_bye_label(b));
+        let status_opponent = black_raw.as_deref();
+        let black_raw_label = black_raw.as_ref().filter(|b| is_unpaired_label(b)).cloned();
 
         let raw_result = match (cols.white_res_idx, cols.black_res_idx, cols.single_res_idx) {
             (Some(wr), Some(br), _) => match (cell_opt(row, wr), cell_opt(row, br)) {
@@ -1715,7 +1729,7 @@ pub fn parse_individual_pairings_sheet(
             (_, _, Some(sr)) => cell_opt(row, sr),
             _ => None,
         };
-        let status = classify_pairing_status(black_name.as_deref(), raw_result.as_deref());
+        let status = classify_pairing_status(status_opponent, raw_result.as_deref());
         let result = if status == PairingStatus::Unplayed {
             None
         } else {
@@ -1736,7 +1750,8 @@ pub fn parse_individual_pairings_sheet(
             black_title: cols
                 .black_title_idx
                 .and_then(|i| skill_title(&cell_at(row, i))),
-            black_name,
+            black_name: black_raw.filter(|b| !is_nonparticipant_label(b)),
+            black_raw_label,
             black_federation: cols.black_fed_idx.and_then(|i| cell_opt(row, i)),
             black_rating: cols.black_rtg_idx.and_then(|i| cell_opt(row, i)),
             black_pts: cols.black_pts_idx.and_then(|i| cell_opt(row, i)),
@@ -1964,7 +1979,7 @@ pub fn parse_player_history_sheet(
             continue;
         }
         let raw_name = cell_opt(row, name_idx);
-        let opponent_name = raw_name.filter(|n| !is_bye_label(n));
+        let opponent_raw_label = raw_name.as_ref().filter(|n| is_unpaired_label(n)).cloned();
         let raw_result_full = cell_opt(row, res_idx);
         let mut color = color_idx
             .and_then(|i| cell_opt(row, i))
@@ -1996,7 +2011,7 @@ pub fn parse_player_history_sheet(
             }
             trimmed.to_string()
         });
-        let status = classify_pairing_status(opponent_name.as_deref(), raw_result.as_deref());
+        let status = classify_pairing_status(raw_name.as_deref(), raw_result.as_deref());
         let result = if status == PairingStatus::Unplayed {
             None
         } else {
@@ -2008,7 +2023,8 @@ pub fn parse_player_history_sheet(
             board: board_idx.and_then(|i| cell_opt(row, i)),
             opponent_start_no: sno_idx.and_then(|i| cell_opt(row, i)),
             opponent_title: title_idx.and_then(|i| skill_title(&cell_at(row, i))),
-            opponent_name,
+            opponent_name: raw_name.filter(|n| !is_nonparticipant_label(n)),
+            opponent_raw_label,
             opponent_rating: rtg_idx.and_then(|i| cell_opt(row, i)),
             opponent_federation: fed_idx.and_then(|i| cell_opt(row, i)),
             opponent_pts: pts_idx.and_then(|i| cell_opt(row, i)),
@@ -2087,7 +2103,7 @@ pub fn derive_team_schedule(table: &PairingsTable, team_name: &str) -> Competito
                     time: round.time.clone(),
                     board: row.board.clone(),
                     color: BoardColor::White,
-                    opponent: (!is_bye_label(&black)).then_some(black),
+                    opponent: (!is_nonparticipant_label(&black)).then_some(black),
                     opponent_team: None,
                     team: Some(white),
                     result: row.result.clone(),
@@ -2149,8 +2165,9 @@ pub fn derive_player_schedule_from_team_pairings(
                         time: round.time.clone(),
                         board: b.board.clone(),
                         color: b.home_color,
-                        opponent: (!b.away_name.is_empty() && !is_bye_label(&b.away_name))
-                            .then(|| b.away_name.clone()),
+                        opponent: (!b.away_name.is_empty()
+                            && !is_nonparticipant_label(&b.away_name))
+                        .then(|| b.away_name.clone()),
                         opponent_team: Some(match_row.black_team.clone()),
                         team: Some(match_row.white_team.clone()),
                         result: b.result.clone(),
@@ -2165,8 +2182,9 @@ pub fn derive_player_schedule_from_team_pairings(
                         time: round.time.clone(),
                         board: b.board.clone(),
                         color: b.away_color,
-                        opponent: (!b.home_name.is_empty() && !is_bye_label(&b.home_name))
-                            .then(|| b.home_name.clone()),
+                        opponent: (!b.home_name.is_empty()
+                            && !is_nonparticipant_label(&b.home_name))
+                        .then(|| b.home_name.clone()),
                         opponent_team: Some(match_row.white_team.clone()),
                         team: Some(match_row.black_team.clone()),
                         result: b.result.clone(),

@@ -51,6 +51,14 @@
       "sha256": "86b88c4f67fc718a6f210a137fc8f836fcaa2d43d4ce17dd6575f4edbc409c0f"
     },
     {
+      "name": "individual-unpaired-art2.xlsx",
+      "op": "individual_pairings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1661,
+      "sha256": "7d15b6763b426cb7a226f66f34790136dc0fac1c4c7de0ef4947af9bc08a49fa"
+    },
+    {
       "name": "round-schedule-art14.xlsx",
       "op": "round_schedule",
       "expect_ok": true,

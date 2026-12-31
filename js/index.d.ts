@@ -24,7 +24,7 @@ export declare class PlyResultsError extends Error {
 }
 
 export type EventKind = 'team' | 'player';
-export type PairingStatus = 'played' | 'unplayed' | 'bye' | 'forfeit';
+export type PairingStatus = 'played' | 'unplayed' | 'bye' | 'unpaired' | 'awarded' | 'unknown' | 'forfeit';
 export type BoardColor = 'white' | 'black' | 'unknown';
 export type TableKind =
   | 'standings'
@@ -193,6 +193,7 @@ export interface IndividualPairingRow {
   black_start_no: string | null;
   black_title: string | null;
   black_name: string | null;
+  black_raw_label?: string;
   black_federation: string | null;
   black_rating: string | null;
   black_pts: string | null;
@@ -237,6 +238,7 @@ export interface PlayerHistoryRow {
   opponent_start_no: string | null;
   opponent_title: string | null;
   opponent_name: string | null;
+  opponent_raw_label?: string;
   opponent_rating: string | null;
   opponent_federation: string | null;
   opponent_pts: string | null;
@@ -411,7 +413,7 @@ export interface Round {
 export type GameOutcome = 'white_win' | 'black_win' | 'draw';
 export interface ExactDecimal { coefficient: string; scale: number }
 export interface ScoreText { raw: string; decimal?: Fact<ExactDecimal> }
-export type GameStatus = PairingStatus | 'live' | 'withdrawn' | 'cancelled' | 'postponed' | 'unknown';
+export type GameStatus = PairingStatus | 'live' | 'withdrawn' | 'cancelled' | 'postponed';
 export interface Side { raw_label?: Fact<string>; participant?: Fact<Participant>; color?: Fact<BoardColor>; points?: Fact<ScoreText> }
 export interface Game {
   provider_id?: Fact<string>;

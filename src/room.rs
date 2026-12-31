@@ -609,8 +609,30 @@ fn result_status_with_byes(
             },
         );
     }
+    // A recorded decisive/default result with termination Unplayed is a
+    // non-played award, not a played win (independent official corroboration).
+    // Never infer scoring from an empty or ambiguous termination/result.
+    if term == "unplayed" && matches!(norm.as_ref(), "½-½" | "1/2-1/2" | "0.5-0.5") {
+        return (PairingStatus::Awarded, Some((2, 2)));
+    }
+    if term == "unplayed"
+        && !matches!(
+            norm.as_ref(),
+            "1-0" | "0-1" | "+--" | "--+" | "1f-0f" | "0f-1f" | "1-0f" | "0-1f" | "0f-0f" | "0-0"
+        )
+    {
+        if !norm.is_empty() && norm != "*" {
+            warn(
+                w,
+                "conflicting_result_status",
+                "Unplayed termination with ambiguous score; score withheld.",
+            );
+        }
+        return (PairingStatus::Unplayed, None);
+    }
     if status == "forfeit"
         || term == "forfeit"
+        || term == "unplayed"
         || matches!(
             norm.as_ref(),
             "+--" | "--+" | "1f-0f" | "0f-1f" | "1-0f" | "0-1f" | "0f-0f" | "0-0"
@@ -1008,8 +1030,8 @@ impl IdentityIndex {
                 if existing.fide_id.is_none() {
                     existing.fide_id = p.fide_id.clone();
                 }
-                if existing.title.is_none() {
-                    existing.title = p.title.clone().or_else(|| game_title.map(str::to_owned));
+                if trimmed(existing.title.as_deref()).is_none() {
+                    existing.title = nonempty(p.title.as_deref()).or_else(|| nonempty(game_title));
                 }
                 if existing.federation.is_none() {
                     existing.federation = p.federation.clone().or_else(|| p.fed.clone());
@@ -1027,9 +1049,7 @@ impl IdentityIndex {
                 if cloned.id.is_none() {
                     cloned.id = pid.map(str::to_owned);
                 }
-                if cloned.title.is_none() {
-                    cloned.title = game_title.map(str::to_owned);
-                }
+                cloned.title = nonempty(cloned.title.as_deref()).or_else(|| nonempty(game_title));
                 this.players.push(cloned);
                 id
             };
@@ -1357,7 +1377,7 @@ fn roster(
                 StartingListRow {
                     start_no: None,
                     name: r.name.clone(),
-                    title: r.title.clone(),
+                    title: nonempty(r.title.as_deref()),
                     federation: r.federation.clone(),
                     rating: r.rating.clone(),
                     fide_id: r.fide_id.clone(),
@@ -1712,7 +1732,7 @@ fn individual(
                 for (id, pts) in [(a, x), (b, y)] {
                     let s = &mut scores[*id];
                     s.points += pts;
-                    s.wins += u64::from(pts == 4);
+                    s.wins += u64::from(status == PairingStatus::Played && pts == 4);
                 }
                 scored_games.push((*a, *b, x as u8, y as u8));
             }
@@ -1736,7 +1756,7 @@ fn individual(
                     white_title: if white_bye {
                         None
                     } else {
-                        pa.title.clone().or_else(|| g.white_title.clone())
+                        nonempty(pa.title.as_deref()).or_else(|| nonempty(g.white_title.as_deref()))
                     },
                     white_name: if white_bye {
                         String::new()
@@ -1758,8 +1778,9 @@ fn individual(
                     black_title: if black_bye {
                         None
                     } else {
-                        pb.title.clone().or_else(|| g.black_title.clone())
+                        nonempty(pb.title.as_deref()).or_else(|| nonempty(g.black_title.as_deref()))
                     },
+                    black_raw_label: None,
                     black_name: if black_bye {
                         None
                     } else {
@@ -1812,7 +1833,7 @@ fn individual(
         let sb = sb_scores[id];
         let ov = override_pos.as_ref().and_then(|v| v[id]);
         let mut row = standing_base(display(p));
-        row.title = p.title.clone();
+        row.title = nonempty(p.title.as_deref());
         row.federation = p.federation.clone().or_else(|| p.fed.clone());
         row.rating = rating(p);
         row.fide_id = p.fide_id.clone();
@@ -1867,7 +1888,7 @@ fn individual(
         StandingsColumn {
             key: "wins".into(),
             label: "W".into(),
-            meaning: Some("Observed wins".into()),
+            meaning: Some("Observed played wins, excluding non-played awards".into()),
         },
     ];
     let standings = table(
@@ -2049,8 +2070,8 @@ fn project_team_board(
             &g.black,
             &w_name,
             &b_name,
-            g.white.title.clone().or_else(|| g.white_title.clone()),
-            g.black.title.clone().or_else(|| g.black_title.clone()),
+            nonempty(g.white.title.as_deref()).or_else(|| nonempty(g.white_title.as_deref())),
+            nonempty(g.black.title.as_deref()).or_else(|| nonempty(g.black_title.as_deref())),
             BoardColor::White,
             BoardColor::Black,
         )
@@ -2060,8 +2081,8 @@ fn project_team_board(
             &g.white,
             &b_name,
             &w_name,
-            g.black.title.clone().or_else(|| g.black_title.clone()),
-            g.white.title.clone().or_else(|| g.white_title.clone()),
+            nonempty(g.black.title.as_deref()).or_else(|| nonempty(g.black_title.as_deref())),
+            nonempty(g.white.title.as_deref()).or_else(|| nonempty(g.white_title.as_deref())),
             BoardColor::Black,
             BoardColor::White,
         )

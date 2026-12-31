@@ -249,3 +249,27 @@ console.log(`PASS: ${canonicalChecks} canonical native == Node WASM == Web WASM 
  }
  console.log('PASS: cross-realm binary buffers/views and forged brands');
 }
+
+for (const api of [nodeApi,webApi]) {
+  const input=readFileSync(path.join(fixturesDir,'individual-unpaired-art2.xlsx'));
+  const games=api.parseTournamentXlsx(input,'individual_pairings').view.rounds[0].games;
+  assert.deepStrictEqual(games.map(g=>g.status),['unpaired','unpaired','unpaired','unknown','bye','unplayed','played','forfeit']);
+  for(const g of games.slice(0,3)){
+    assert.equal(g.second.participant.state,'not_applicable');
+    assert.equal(g.second.raw_label.state,'value');
+    assert.equal(g.result.value,'0');
+    assert.equal(g.outcome.state,'not_applicable');
+  }
+  const legacy=api.parseChessResultsUrl('https://s1.chess-results.com/tnrWZ.aspx?lan=10&tno=123456');
+  assert.equal(legacy.tnr,'123456');
+}
+console.log('PASS: explicit unpaired vs bye and legacy source URL semantics');
+
+{
+ const data=new TextEncoder().encode(JSON.stringify({room:{name:'Synthetic',eventType:'swiss',scoring:'1-1/2'},rounds:[{id:1,slug:'1'}],games:[{id:1,roundId:1,white:{id:1,name:'A',title:' '},black:{id:2,name:'B',title:''},termination:'Unplayed',result:'0-1'},{id:2,roundId:1,white:{id:3,name:'C'},black:{id:4,name:'D'},termination:'Unplayed',result:'1/2-1/2'}]}));
+ for(const api of [nodeApi,webApi]){
+   const res=api.parseExperimentalChessComRoom(data,{include_observations:true});
+   assert.deepStrictEqual(res.observed_games.map(g=>g.game.status),['forfeit','awarded']);
+   assert(res.observed_games.every(g=>g.game.outcome.state==='not_applicable'));
+ }
+}

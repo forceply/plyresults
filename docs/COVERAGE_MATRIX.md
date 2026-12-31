@@ -25,7 +25,7 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 - **Shared ranks:** Forward-fills blank rank cells in tied groups and marks every tied member with `rank_shared: true`.
 - **Distinct missing vs zero vs unplayed vs bye vs forfeit:**
   - Absent/unavailable cells serialize as `None` / `null`, distinct from explicit `"0"`.
-  - Pairings carry explicit `PairingStatus` (`played`, `unplayed`, `bye`, `forfeit`) and set `result: None` when unplayed.
+  - Pairings carry explicit `PairingStatus` (`played`, `unplayed`, `bye`, `unpaired`, `unknown`, `forfeit`, `awarded`) and preserve the source lexical result. Unpaired/unknown rows do not imply a game score; non-played awarded scores are never played wins.
 - **Unknown columns:** Preserved in `columns` (`extra{index}`) with original header labels and aligned row values.
 - **Workbook decoding:** Resolves `xl/workbook.xml` + `xl/_rels/workbook.xml.rels` first worksheet and optional `sharedStrings.xml`; supports shared strings, inline strings (`t="inlineStr"`), rich-text `<t>` runs (ignoring `<rPh>` phonetic runs), sparse/reordered cell references, cached formula values (`<v>` without evaluating `<f>`), and never decompresses embedded images/media/drawings/macros.
 

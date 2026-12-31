@@ -96,6 +96,14 @@ fn normalize_old_core(mut v: Value, team: bool) -> Value {
             r["match_points"] = Value::Null;
         }
         table["match_points_meaning"] = Value::Null;
+        let wins = table["columns"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|c| c["key"] == "wins")
+            .unwrap();
+        assert_eq!(wins["meaning"], "Observed wins");
+        wins["meaning"] = json!("Observed played wins, excluding non-played awards");
     }
     v
 }
@@ -191,7 +199,7 @@ fn main() {
             }
             println!(
                 "{}",
-                json!({"shape":label,"games":new.games.len(),"mode":if owned{"valid_observation_source_retained"}else{"strict_borrowed"},"common_tables_exact":true,"baseline":"published 0.2.1","common_partial_exact":true,"intentional_difference":if team{"none"}else{"individual match_points no longer duplicates game_points"},"blocks":21,"repeats":repeats,"p50_ms_published_AA_candidate":raw.each_ref().map(|x|pct(x,0.5)),"p95_ms_published_AA_candidate":raw.each_ref().map(|x|pct(x,0.95)),"allocation_count_bytes_published_candidate":alloc,"raw_ms":raw})
+                json!({"shape":label,"games":new.games.len(),"mode":if owned{"valid_observation_source_retained"}else{"strict_borrowed"},"common_tables_exact":true,"baseline":"published 0.2.1","common_partial_exact":true,"intentional_difference":if team{"none"}else{"individual match_points no longer duplicates game_points; wins label clarifies played wins (identical all-played synthetic output values)"},"blocks":21,"repeats":repeats,"p50_ms_published_AA_candidate":raw.each_ref().map(|x|pct(x,0.5)),"p95_ms_published_AA_candidate":raw.each_ref().map(|x|pct(x,0.95)),"allocation_count_bytes_published_candidate":alloc,"raw_ms":raw})
             );
         }
     }

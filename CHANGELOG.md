@@ -8,8 +8,10 @@ All notable changes to PlyResults are documented in this file.
 - Support verified caller-supplied individual Swiss observations and standard points, match/knockout observations without official placement, and actual team board grouping/observed scores. Match points require attested complete scored boards; official rankings and live transport are not provided.
 - Add `chesscom_room_capabilities()` / `chesscomRoomCapabilities()`, distinguishing verified scoped parsing from provider-wide experimental status and unsupported official ranking/transport.
 - Withhold canonical standings and ranks for unknown, conflicting, nonranking or unsupported scoring formats; omit team ranking when completed match points are unknown. Partial mode quarantines inconsistent identity components, strict mode rejects.
-- Source compatibility: expanded public Rust room structs and enums require consumers to update explicit struct literals/exhaustive matches. Existing verified Chess-results XLSX contracts are unchanged.
-- Twelve actual local observations (16,618 game occurrences), checksum-bound anonymous fixtures, generated room workloads, native/Node/Web parity and hosted qualification; no private provider data redistributed. See [release scope](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
+- Distinguish explicit Chess-results not-paired rows (`unpaired`) and missing opponent facts (`unknown`) from a real bye; preserve raw source label and result without inventing a game outcome. Accept the validated legacy tournament URL form `/tnrWZ.aspx?tno=<digits>`.
+- Recognize Chess.com recorded non-played decisive defaults and awarded draws without counting played wins; normalize blank optional titles. Authoritatively corroborated actual organizer results.
+- Source compatibility: expanded public Rust room and pairing structs and enums require consumers to update explicit struct literals/exhaustive matches. Existing completed Chess-results game semantics are unchanged.
+- Twelve original actual local observations (16,618 game occurrences), plus 35 additional observations (9,029 game occurrences; possible overlap), checksum-bound anonymous fixtures, generated room workloads, native/Node/Web parity and hosted qualification; no private provider data redistributed. See [release scope](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
 
 ## [0.2.1] - 2026-12-29
 

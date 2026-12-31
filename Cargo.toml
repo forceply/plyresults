@@ -29,6 +29,7 @@ include = [
     "docs/qualification/plyresults-030/RELEASE-SCOPE.md",
     "docs/RELEASE-NOTES-0.3.0.md",
     "qualification/chesscom-real-manifest.json",
+    "qualification/chesscom-real-additional-manifest.json",
 ]
 
 [lib]
