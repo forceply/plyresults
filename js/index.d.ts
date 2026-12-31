@@ -1,4 +1,5 @@
 export const SCHEMA_VERSION: 1;
+export const TOURNAMENT_SCHEMA_VERSION: 2;
 
 export type ErrorCode =
   | 'not_published'
@@ -382,17 +383,21 @@ export type Fact<T> =
 /** Omitted scalar facts mean missing; explicit unknown/not-applicable and values are never omitted. */
 export function factOrMissing<T>(fact?: Fact<T>): Fact<T>;
 export type TournamentProvider = 'chess_results' | 'chess_com' | 'lichess' | 'fide_trf' | 'swiss_manager';
-export type SupportLevel = 'verified' | 'experimental' | 'planned';
+/** ForcePly parser admission tier, neither endorsement nor source fact authority. */
+export type SupportLevel = 'officially_supported' | 'unofficially_supported' | 'experimental';
+/** Parser input format, not the acquisition path or permission of a particular payload. */
+export type ProviderInputContract = 'documented_provider_export' | 'unofficial_provider_envelope' | 'unspecified';
+export type ProviderParserEvidence = 'qualified_within_scope' | 'limited' | 'not_implemented' | 'unknown';
 export type Authority = 'official_published' | 'source_reported' | 'derived_provisional';
 export type Coverage = 'unknown' | 'partial' | 'complete';
 export interface ProviderSupport {
-  provider: TournamentProvider; level: SupportLevel; scope: string; fetch_supported: false;
+  provider: TournamentProvider; level: SupportLevel; input_contract: ProviderInputContract; parser_evidence: ProviderParserEvidence; scope: string; fetch_supported: false;
 }
 export interface ChessResultsContext {
   retain_provider_details?: boolean; reference?: ChessResultsRef | null; revision?: string | null; observed_at?: string | null;
 }
 export interface SourceEvidence {
-  chess_results_reference: ChessResultsRef | null; support: SupportLevel; provider: TournamentProvider; event_id?: Fact<string>; section_id?: Fact<string>;
+  chess_results_reference: ChessResultsRef | null; support: SupportLevel; input_contract: ProviderInputContract; provider: TournamentProvider; event_id?: Fact<string>; section_id?: Fact<string>;
   revision?: Fact<string>; observed_at?: Fact<string>; published_update?: Fact<string>;
   authority: Authority; coverage: Coverage;
 }
@@ -443,11 +448,19 @@ export type TournamentView =
 export type ProviderDetails =
   | { provider: 'chess_results'; sheet: ParsedSheet; reference: ChessResultsRef | null }
   | { provider: 'chess_com_derived'; sheet: ParsedSheet };
+export interface TimeControlStage {
+  initial_seconds: number; increment_seconds: number | null; moves: number | null;
+}
+export interface TimeControl { stages: TimeControlStage[]; compact: string; }
 export interface TournamentSnapshot {
-  schema_version: 1; omitted_provider_detail: boolean; source: SourceEvidence; title?: Fact<string>; metadata: SheetMetadata;
-  view: TournamentView; provider_details: ProviderDetails | null; warnings: ParseWarning[];
+  schema_version: 2; omitted_provider_detail: boolean; source: SourceEvidence; title?: Fact<string>; metadata: SheetMetadata;
+  time_control?: Fact<TimeControl>; view: TournamentView; provider_details: ProviderDetails | null; warnings: ParseWarning[];
 }
 export function providerSupport(): ProviderSupport[];
+/** Normalize a standalone source clock label without downloading or parsing a tournament.
+ * Unknown input formats are unknown, and absent input is missing.
+ * Keep the original raw label as the fallback display. */
+export function normalizeTimeControl(raw: string | null | undefined, provider: TournamentProvider): Fact<TimeControl>;
 export type RoomCapabilityFormat = 'individual_swiss' | 'individual_round_robin' | 'individual_match_knockout' | 'team_match' | 'team_swiss_round_robin' | 'any';
 export type RoomCapabilityKind = 'observed_tables' | 'observed_points' | 'provisional_ranking' | 'attested_match_points' | 'official_ranking' | 'live_transport';
 export type RoomCapabilityEvidence = 'verified' | 'experimental' | 'unsupported';

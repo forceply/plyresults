@@ -45,7 +45,7 @@ function check(file,bytes,expected){
      assert.equal(g[e.side==='first'?'second':'first'].participant.state,'not_applicable',file);
    }
  }
- assert(v.views.every(x=>x.source.support==='experimental'&&x.source.authority==='derived_provisional'));
+ assert(v.views.every(x=>x.schema_version===2&&x.source.support==='unofficially_supported'&&x.source.input_contract==='unofficial_provider_envelope'&&x.source.authority==='derived_provisional'));
  if(expected.expected_partial_quarantined!==null&&expected.expected_partial_quarantined!==undefined){
    const p=node.parsePartialChessComRoom(bytes);
    assert.equal(p.quarantined.length,expected.expected_partial_quarantined);

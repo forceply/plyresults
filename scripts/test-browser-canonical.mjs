@@ -11,6 +11,8 @@ const pw=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 const specimens=[
  {file:'fixtures/admitted/team-standings-annotated.xlsx',kind:'standings'},
  {file:'fixtures/admitted/individual-pairings-art2.xlsx',kind:'individual_pairings'},
+ {file:'fixtures/admitted/individual-standings-time-control-de.xlsx',kind:'standings'},
+ {file:'fixtures/admitted/individual-standings-time-control-ambiguous.xlsx',kind:'standings'},
  {file:'fixtures/admitted/individual-unpaired-art2.xlsx',kind:'individual_pairings'},
  {file:'fixtures/admitted/round-schedule-art14.xlsx',kind:'round_schedule'},
  {file:'generated/nonplayed-award.json',room:true,data:{room:{name:'Synthetic',eventType:'swiss',scoring:'1-1/2'},rounds:[{id:1,slug:'1'}],games:[{id:1,roundId:1,white:{id:1,name:'A',title:' '},black:{id:2,name:'B',title:''},termination:'Unplayed',result:'0-1'},{id:2,roundId:1,white:{id:3,name:'C'},black:{id:4,name:'D'},termination:'Unplayed',result:'1/2-1/2'}]}},
@@ -41,8 +43,9 @@ try{for(const engine of ['chromium','firefox','webkit']){
       outputs.push(normal);
     }
     let spoofRejected=false;try{api.parseTournamentXlsx({[Symbol.toStringTag]:'ArrayBuffer'})}catch(e){spoofRejected=e.detail==='invalid_bytes_input'}
-    return {outputs,support:api.providerSupport(),capabilities:api.chesscomRoomCapabilities(),spoofRejected};
+    const clockCases=[['chess_com','180'],['chess_com','180+2'],['chess_com','40/5400:1800+30'],['chess_com','4294967296'],['chess_results','90 Minuten + 30 Sekunden'],['chess_results','3+2'],['chess_results',null],['lichess','180']];
+    return {outputs,support:api.providerSupport(),capabilities:api.chesscomRoomCapabilities(),clocks:clockCases.map(([p,r])=>api.normalizeTimeControl(r,p)),spoofRejected};
   },specimens.map(({data,...s})=>s));
-  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());assert.deepStrictEqual(actual.capabilities,nodeApi.chesscomRoomCapabilities());assert.equal(actual.spoofRejected,true);console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
+  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());assert.deepStrictEqual(actual.capabilities,nodeApi.chesscomRoomCapabilities());assert.deepStrictEqual(actual.clocks,[[ "chess_com","180"],["chess_com","180+2"],["chess_com","40/5400:1800+30"],["chess_com","4294967296"],["chess_results","90 Minuten + 30 Sekunden"],["chess_results","3+2"],["chess_results",null],["lichess","180"]].map(([p,r])=>nodeApi.normalizeTimeControl(r,p)));assert.equal(actual.spoofRejected,true);console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
  }finally{await browser.close();}
 }}finally{await new Promise(resolve=>server.close(resolve));}

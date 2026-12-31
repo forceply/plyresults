@@ -20,6 +20,7 @@ pub mod parser;
 pub mod provider;
 /// Experimental caller-supplied room inputs; not verified provider integration.
 pub mod room;
+pub mod time_control;
 pub mod tournament;
 pub mod types;
 pub mod xlsx;
@@ -41,6 +42,7 @@ pub use provider::{
     ChessResultsRef, build_chess_results_export_url, classify_export_response,
     is_allowed_chess_results_host, parse_chess_results_url,
 };
+pub use time_control::{TimeControl, TimeControlStage, normalize_time_control};
 pub use tournament::{
     ChessResultsContext, TOURNAMENT_SCHEMA_VERSION, TournamentSnapshot, parse_tournament_xlsx,
 };

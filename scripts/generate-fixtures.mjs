@@ -197,6 +197,20 @@ const files = [
       ['Wertung1: Buchholz'],
     ]),
   },
+  ...[
+    ['individual-standings-time-control-de.xlsx', 'Bedenkzeit : 90 Minuten + 30 Sekunden'],
+    ['individual-standings-time-control-ambiguous.xlsx', 'Time control : 3+2'],
+  ].map(([name, clock]) => ({
+    name, op: 'standings', expect_ok: true,
+    bytes: buildXlsx([
+      ['Synthetic clock metadata'],
+      [clock],
+      ['Final Ranking after 1 Rounds'],
+      ['Rk.', 'SNo', 'Name', 'FED', 'Rtg', 'Pts'],
+      ['1', '1', 'Synthetic A', 'GER', '2100', '1'],
+      ['2', '2', 'Synthetic B', 'GER', '2000', '0'],
+    ]),
+  })),
   {
     name: 'starting-list-individual.xlsx',
     op: 'starting_list',

@@ -1,5 +1,5 @@
 import wasmInit, { initSync as wasmInitSync } from './plyresults_bg.js';
-import { createApi, PlyResultsError, SCHEMA_VERSION } from './core.js';
+import { createApi, PlyResultsError, SCHEMA_VERSION, TOURNAMENT_SCHEMA_VERSION } from './core.js';
 
 let initialized = false;
 let initPromise = null;
@@ -47,10 +47,11 @@ const api = createApi(() => {
   }
 });
 
-export { PlyResultsError, SCHEMA_VERSION };
+export { PlyResultsError, SCHEMA_VERSION, TOURNAMENT_SCHEMA_VERSION };
 export const {
   factOrMissing,
   providerSupport,
+  normalizeTimeControl,
   chesscomRoomCapabilities,
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,

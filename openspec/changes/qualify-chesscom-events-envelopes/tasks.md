@@ -21,3 +21,12 @@
 - [x] 4.1 Make explicit aborts take precedence over score/bye and recognize suspended or unknown lifecycle states conservatively.
 - [x] 4.2 Preserve stable IDs on both observed bye sides; add a synthetic bound fixture and regression contracts.
 - [ ] 4.3 Re-run exact independent native/Node/Web and hosted qualification, including real private fixture conservation with aggregate receipts only.
+
+
+## 5. Three-tier provider support
+- [x] 5.1 Implement independent provider admission, input contract and parser evidence with schema-2 migration and unchanged fact authority/capability semantics.
+- [ ] 5.2 Verify native/Node/Web completeness, legacy metadata reads, hosted browser/consumer parity and exact package/competitive qualification.
+
+## 6. Provider clock metadata
+- [x] 6.1 Add a conservative bounded native normalization helper, generated Node/Web API and canonical schema-2 field preserving legacy raw label.
+- [ ] 6.2 Verify multilingual/overflow/ambiguity/unknown and exact native/Node/Web/browser catalogue and canonical projection parity.

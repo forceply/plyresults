@@ -2,12 +2,12 @@
 //! parsed sheets; it never reinterprets XLSX bytes or guesses identities.
 use crate::{
     BoardColor, ChessResultsRef, EventKind, PairingStatus, ParseLimits, ParseWarning, ParsedSheet,
-    PlyResultsError, SheetMetadata, TableKind,
+    PlyResultsError, SheetMetadata, TableKind, TimeControl, normalize_time_control,
 };
 use serde::{Deserialize, Serialize};
 
 /// Independent version of the canonical snapshot wire contract.
-pub const TOURNAMENT_SCHEMA_VERSION: u32 = 1;
+pub const TOURNAMENT_SCHEMA_VERSION: u32 = 2;
 
 /// Source knowledge, distinct from explicit zero or empty text.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ impl<T> From<Option<T>> for Fact<T> {
 pub enum TournamentProvider {
     /// Official Chess-results XLSX.
     ChessResults,
-    /// Chess.com broadcast room (future independently admitted adapter).
+    /// Chess.com caller-supplied broadcast room envelope.
     ChessCom,
     /// Lichess broadcast (future).
     Lichess,
@@ -97,6 +97,9 @@ pub struct SourceEvidence {
     pub chess_results_reference: Option<ChessResultsRef>,
     /// Provider admission status, separate from snapshot authority.
     pub support: SupportLevel,
+    /// Input contract accepted by the parser, not how this particular input was acquired.
+    #[serde(default)]
+    pub input_contract: ProviderInputContract,
     /// Provider namespace.
     pub provider: TournamentProvider,
     /// Source-scoped event ID; Chess-results tournament ID also scopes the section.
@@ -559,6 +562,7 @@ pub struct TournamentSnapshot {
     /// Explicit notice when provider-specific supplementary representation is omitted.
     pub omitted_provider_detail: bool,
     /// Canonical schema version, independent of legacy DTO schema version.
+    #[serde(deserialize_with = "read_tournament_schema_version")]
     pub schema_version: u32,
     /// Source identity, coverage, and authority.
     pub source: SourceEvidence,
@@ -567,12 +571,30 @@ pub struct TournamentSnapshot {
     pub title: Fact<String>,
     /// Canonical published metadata and unrecognized metadata labels.
     pub metadata: SheetMetadata,
+    /// Typed duration metadata; original source text remains in metadata.time_control.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub time_control: Fact<TimeControl>,
     /// Provider-neutral facts for this view.
     pub view: TournamentView,
     /// Explicit original source representation; no discarded legacy fields.
     pub provider_details: Option<ProviderDetails>,
     /// Original parser diagnostics.
     pub warnings: Vec<ParseWarning>,
+}
+
+// V1 and V2 share all canonical chess facts. V1 lacks the new provenance
+// metadata, which is restored as unknown/unspecified by serde defaults.
+// Normalize the version on read so reserialization never emits V2 labels
+// while advertising V1's incompatible wire schema.
+fn read_tournament_schema_version<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u32, D::Error> {
+    match u32::deserialize(deserializer)? {
+        1 | TOURNAMENT_SCHEMA_VERSION => Ok(TOURNAMENT_SCHEMA_VERSION),
+        other => Err(serde::de::Error::custom(format_args!(
+            "unsupported canonical tournament schema version {other}"
+        ))),
+    }
 }
 
 fn fact(value: &Option<String>) -> Fact<String> {
@@ -1228,7 +1250,8 @@ fn project_sheet(
         source: SourceEvidence {
             provider: TournamentProvider::ChessResults,
             chess_results_reference: context.reference.clone(),
-            support: SupportLevel::Verified,
+            support: SupportLevel::OfficiallySupported,
+            input_contract: ProviderInputContract::DocumentedProviderExport,
             event_id: context.reference.as_ref().map(|r| r.tnr.clone()).into(),
             section_id: Fact::Missing,
             revision: fact(&context.revision),
@@ -1242,6 +1265,10 @@ fn project_sheet(
             coverage: Coverage::Unknown,
         },
         title: title.into(),
+        time_control: normalize_time_control(
+            metadata.time_control.as_deref(),
+            TournamentProvider::ChessResults,
+        ),
         metadata,
         view,
         warnings,
@@ -1249,16 +1276,48 @@ fn project_sheet(
     })
 }
 
-/// Per-provider admission level is not a statement about every supplied snapshot.
+/// ForcePly parser admission tier, not a statement about provider endorsement,
+/// acquisition authorization, every format, or a particular source fact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SupportLevel {
-    /// Representative real reference fixtures and exact outcomes independently qualified.
-    Verified,
-    /// Opt-in caller-supplied data contract; consult scoped capabilities for actual-input evidence.
+    /// Qualified parser for a documented, provider-supplied export contract.
+    #[serde(alias = "verified")]
+    OfficiallySupported,
+    /// Qualified parser within its declared scope, using an unofficial input contract.
+    UnofficiallySupported,
+    /// Limited or unqualified integration; check parser evidence for availability.
+    #[serde(alias = "planned")]
     Experimental,
-    /// Proposed future adapter; no parser available.
-    Planned,
+}
+
+/// Form of input supported by the parser. Does not attest the acquisition path
+/// or rights for any particular payload supplied by the host.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderInputContract {
+    /// Documented provider-supplied export format.
+    DocumentedProviderExport,
+    /// Unofficial/ad-hoc provider envelope supplied by the caller.
+    UnofficialProviderEnvelope,
+    /// No admitted input contract, or older serialized metadata omitted it.
+    #[default]
+    Unspecified,
+}
+
+/// Independent parser evidence/availability, distinct from the provider input contract.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderParserEvidence {
+    /// Representative inputs independently qualified within the stated scope.
+    QualifiedWithinScope,
+    /// An implemented parser has limited or incomplete qualification.
+    Limited,
+    /// No parser is shipped; a provider namespace or roadmap item alone is not support.
+    NotImplemented,
+    /// Older serialized metadata did not report this evidence explicitly.
+    #[default]
+    Unknown,
 }
 
 /// Static capabilities and evidence level. No provider endorsement is implied.
@@ -1268,6 +1327,12 @@ pub struct ProviderSupport {
     pub provider: TournamentProvider,
     /// Admission level for this release.
     pub level: SupportLevel,
+    /// Form of input admitted by the parser, independent of fact authority.
+    #[serde(default)]
+    pub input_contract: ProviderInputContract,
+    /// Parser availability and breadth of qualification, independent of transport.
+    #[serde(default)]
+    pub parser_evidence: ProviderParserEvidence,
     /// Human-readable exact scope.
     pub scope: String,
     /// True only if this library implements provider transport (none do).
@@ -1276,15 +1341,24 @@ pub struct ProviderSupport {
 
 /// Query the admission matrix without performing network or parsing work.
 pub fn provider_support() -> Vec<ProviderSupport> {
+    use ProviderInputContract::*;
+    use ProviderParserEvidence::*;
     use SupportLevel::*;
     use TournamentProvider::*;
     [
-        (ChessResults, Verified, "Official XLSX export tables; real reference and synthetic qualification"),
-        (ChessCom, Experimental, "Caller-supplied bounded Events room JSON; scoped observed facts verified, provider-wide integration remains experimental"),
-        (Lichess, Planned, "Documented broadcast snapshots; not implemented"),
-        (FideTrf, Planned, "Local tournament report files; not implemented"),
-        (SwissManager, Planned, "Lawful local tournament files; not implemented"),
-    ].into_iter().map(|(provider,level,scope)| ProviderSupport{provider,level,scope:scope.to_owned(),fetch_supported:false}).collect()
+        (ChessResults, OfficiallySupported, DocumentedProviderExport, QualifiedWithinScope,
+            "Provider-supplied XLSX export tables; real reference and synthetic qualification"),
+        (ChessCom, UnofficiallySupported, UnofficialProviderEnvelope, QualifiedWithinScope,
+            "Caller-supplied bounded Events room JSON; qualified observed facts only within declared capabilities, provisional rankings and no live transport"),
+        (Lichess, Experimental, Unspecified, NotImplemented,
+            "Documented broadcast snapshots; parser not implemented"),
+        (FideTrf, Experimental, Unspecified, NotImplemented,
+            "Local tournament report files; parser not implemented"),
+        (SwissManager, Experimental, Unspecified, NotImplemented,
+            "Lawful local tournament files; parser not implemented"),
+    ].into_iter().map(|(provider,level,input_contract,parser_evidence,scope)| ProviderSupport{
+        provider,level,input_contract,parser_evidence,scope:scope.to_owned(),fetch_supported:false
+    }).collect()
 }
 
 /// Competition families for scoped Chess.com room-parser evidence.
@@ -1545,6 +1619,20 @@ pub fn project_experimental_chesscom_room(
         Some(false) => Coverage::Partial,
         None => Coverage::Unknown,
     };
+    let primary_time = room
+        .time_control
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let alternate_time = room
+        .time_controls
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let room_time_control = match (primary_time, alternate_time) {
+        (Some(a), Some(b)) if a != b => Fact::Unknown,
+        (a, b) => normalize_time_control(a.or(b), TournamentProvider::ChessCom),
+    };
     let mut views = Vec::with_capacity(sheets.len());
     let projection_context = ChessResultsContext {
         retain_provider_details: context.retain_provider_details,
@@ -1664,7 +1752,8 @@ pub fn project_experimental_chesscom_room(
         v.source = SourceEvidence {
             provider: TournamentProvider::ChessCom,
             chess_results_reference: None,
-            support: SupportLevel::Experimental,
+            support: SupportLevel::UnofficiallySupported,
+            input_contract: ProviderInputContract::UnofficialProviderEnvelope,
             event_id: fact(&context.event_id),
             section_id: fact(&context.section_id),
             revision: fact(&context.revision),
@@ -1673,6 +1762,7 @@ pub fn project_experimental_chesscom_room(
             authority: Authority::DerivedProvisional,
             coverage,
         };
+        v.time_control = room_time_control.clone();
         v.omitted_provider_detail = !context.retain_provider_details;
         views.push(v);
     }

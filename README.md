@@ -31,13 +31,13 @@ One typed model for standings, starting lists, games, team matches, round schedu
 
 | Source | Support | Scope |
 |---|---|---|
-| Chess-results | **Verified** | Official published XLSX table contract; independently checked real and synthetic outcomes |
-| Chess.com | **Experimental provider-wide; scoped verified parser (0.3.0 RC)** | Caller-supplied known-format observations and standard points; 12 privately qualified actual rooms; provisional ranking is not official, no live transport |
-| Lichess broadcasts | **Planned** | Documented snapshot adapter not yet implemented |
-| FIDE TRF | **Planned** | Local report file adapter not yet implemented |
-| Swiss-Manager | **Planned** | Local tournament file adapter not yet implemented |
+| Chess-results | **Officially supported** | Qualified provider-supplied XLSX export; independently checked real and synthetic outcomes |
+| Chess.com | **Unofficially supported (0.3.0 RC)** | Qualified caller-supplied Events room JSON within declared capabilities; unofficial input contract, provisional ranking only, no live transport |
+| Lichess broadcasts | **Experimental (not implemented)** | Documented snapshot adapter not yet implemented |
+| FIDE TRF | **Experimental (not implemented)** | Local report file adapter not yet implemented |
+| Swiss-Manager | **Experimental (not implemented)** | Local tournament file adapter not yet implemented |
 
-These are ForcePly qualification levels, not provider endorsement or guarantees of all source values. All source transport remains the host application's responsibility. Experimental derived rankings are never official.
+These are ForcePly parser admission tiers, not provider endorsement or guarantees of all source values. Officially supported means a qualified documented provider export; unofficially supported means a qualified parser for an unofficial input contract; experimental means limited or unimplemented. Inspect independent input-contract and parser-evidence fields plus scoped room capabilities. All source transport remains the host application's responsibility. Derived rankings are never official.
 
 ```rust
 use plyresults::{ParseLimits, tournament::{parse_tournament_xlsx, ChessResultsContext, provider_support}};
@@ -53,7 +53,7 @@ fn example(bytes: &[u8]) -> Result<(), plyresults::PlyResultsError> {
 import { parseTournamentXlsx, parseExperimentalChessComRoom, providerSupport } from 'plyresults';
 const snapshot = parseTournamentXlsx(xlsxBytes); // local caller-supplied bytes
 const rich = parseTournamentXlsx(xlsxBytes, 'standings', { retain_provider_details: true });
-// Explicit experimental opt-in; caller supplies bounded JSON, not a web URL.
+// Unofficially supported parser within scope; caller supplies bounded JSON, not a web URL.
 const provisional = parseExperimentalChessComRoom(roomJsonBytes, { requested_views: ['standings'] });
 // Request raw source observation game/round/roster IDs explicitly if needed.
 const observed = parseExperimentalChessComRoom(roomJsonBytes, { include_observations: true });
@@ -176,7 +176,7 @@ export async function POST(req: Request) {
 
 The [final same-commit qualification](https://github.com/forceply/plyresults/actions/runs/52408423229) includes raw paired data, output equivalence, p95 and memory; [canonical projection methodology](docs/qualification/canonical-020/README.md) distinguishes richer output from equal work, and [earlier evidence](docs/qualification/plyresults-020/RECEIPT.md) retains comparison details and limitations. These results concern specific workloads, not universal superiority. Native RSS was 0.94–1.00× and WASM RSS 1.01–1.04× the published baseline on the final hosted lanes.
 
-The optional Chess.com room projection is experimental and accepts caller-supplied JSON only. No live Chess.com endpoint or automated provider access is qualified.
+The optional Chess.com room projection is unofficially supported within declared capabilities and accepts caller-supplied JSON only. No live Chess.com endpoint or automated provider access is qualified. Provisional ranking and unqualified formats retain their scoped experimental evidence.
 
 ### Historical 0.1.0 development baseline
 
@@ -216,3 +216,14 @@ PlyResults provides the tournament information layer in the [ForcePly](https://f
 ## License
 
 MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Chess-results and other provider names identify intended input formats only, not affiliation or endorsement.
+
+### Normalize time controls without a tournament
+Use the same core as canonical snapshots, with an explicit provider and original clock label.
+
+```ts
+import { normalizeTimeControl } from 'plyresults';
+const time = normalizeTimeControl('180+2', 'chess_com');
+if (time.state === 'value') console.log(time.value.compact); // 3 min + 2 sec
+```
+
+Rust: `normalize_time_control(Some("180+2"), TournamentProvider::ChessCom)`. A canonical snapshot carries the optional normalized fact and its existing raw metadata label. Unknown/ambiguous inputs remain unknown; preserve the raw label for display fallback. No unitless Chess-results numbers are guessed.

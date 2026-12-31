@@ -12,7 +12,7 @@ PlyResults SHALL expose one versioned provider-neutral Rust/WASM/TypeScript mode
 - **THEN** the exact legacy parsed table and relevant source details are recoverable without reparsing; default lean output has equal canonical facts and explicit omitted-details notice.
 
 ### Requirement: Provenance and source coverage
-Support level SHALL be orthogonal to authority and completeness. Verified is qualified contract evidence, not endorsement or every value's finality; Experimental is explicit opt-in synthetic qualification; Planned has no available parser.
+Support level SHALL be orthogonal to authority and completeness. Officially supported denotes qualified documented provider export; unofficially supported denotes qualified unofficial input contract within its scope; experimental denotes limited qualification or absence of a parser. Input contract and parser evidence SHALL be independent metadata. None implies endorsement, acquisition authorization, transport or every value's finality.
 
 #### Scenario: Unverified room
 - **WHEN** caller-supplied Chess.com room data is decoded

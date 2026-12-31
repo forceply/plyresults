@@ -19,6 +19,22 @@
       "sha256": "3b5f950cfdc92d95cc10fd04f0801f5937144c2ceb9c663f4a85f0ad3b9f7dc4"
     },
     {
+      "name": "individual-standings-time-control-de.xlsx",
+      "op": "standings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1394,
+      "sha256": "66b4acd4edecfcfc329a4717e8fcfdfad98e2eccf952f69101fe678e82d33110"
+    },
+    {
+      "name": "individual-standings-time-control-ambiguous.xlsx",
+      "op": "standings",
+      "expect_ok": true,
+      "expected_code": null,
+      "bytes": 1381,
+      "sha256": "6c4e6382e1588a5854d6dc4160d6d03dc7c256ac737b75d576fd4ae2cbbc1abe"
+    },
+    {
       "name": "starting-list-individual.xlsx",
       "op": "starting_list",
       "expect_ok": true,

@@ -80,3 +80,33 @@ Exact legacy tournament links SHALL normalize through the same validated source 
 #### Scenario: Legacy tournament link admission
 - **WHEN** an admitted provider link supplies one valid legacy tournament identifier
 - **THEN** the canonical reference is returned; unrelated paths and ambiguous identifiers are rejected.
+
+### Requirement: Three-tier provider support metadata
+The library SHALL expose officially supported, unofficially supported and experimental admission tiers independently of the input contract, parser evidence, fact authority, coverage and scoped capabilities.
+
+#### Scenario: Qualified and unimplemented provider parsers
+- **WHEN** a caller queries provider support
+- **THEN** qualified Chess-results documented exports are officially supported, the scoped caller-supplied Chess.com envelope parser is unofficially supported, and future unimplemented parsers are experimental with explicit not-implemented evidence. No fetch is supported.
+
+#### Scenario: Canonical source metadata
+- **WHEN** canonical views are projected from either input contract
+- **THEN** wire schema 2 records the input contract and current tier without changing source authority or completeness. Older experimental metadata is not promoted by deserialization; omitted evidence is unknown or unspecified.
+
+#### Scenario: Scoped capability and error preservation
+- **WHEN** a caller supplies unsupported, conflicting or incomplete room observations
+- **THEN** tier metadata does not change admission, quarantine, limits, scoring or ranking evidence and does not claim provider endorsement, official placement or acquisition authorization.
+
+### Requirement: Provider-specific normalized time controls
+Canonical views SHALL retain the original raw clock label and include optional typed clock periods only for confidently recognized provider formats. The same bounded single-core operation SHALL be independently callable without acquiring or parsing a tournament.
+
+#### Scenario: PGN-style provider seconds
+- **WHEN** a caller supplies Chess.com clock labels of 180, 180+2 or explicit move-count periods
+- **THEN** exact checked initial seconds, increment and move counts are returned with a compact display label; omitted and explicit zero increment values remain distinguishable where source semantics allow it.
+
+#### Scenario: Explicit multilingual export units
+- **WHEN** a Chess-results label has unambiguous recognized duration units
+- **THEN** exact duration is normalized; unitless ambiguous, unsupported delay/hourglass, conflicting, oversized and overflowing labels retain raw text and return unknown rather than guessed values.
+
+#### Scenario: Native and browser catalogue use
+- **WHEN** the standalone helper or projected canonical view receives the same provider clock label
+- **THEN** native Rust and Node/Web WASM report equivalent typed facts, while legacy table DTOs and parser admission, authority and capability evidence are unchanged.
