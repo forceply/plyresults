@@ -1,6 +1,6 @@
-# PlyResults 0.3.0 release candidate scope
+# PlyResults 0.3.0 release scope
 
-**Unpublished.** The owner approved the 0.3.0 version and preparation of a release candidate, not publication. Cargo `publish = false` and npm `private: true` are mandatory during qualification. No tag, merge or registry operation is authorized. Published installation remains 0.2.1.
+**Qualified release.** The exact runtime source is commit `99d7656ac2237b14b0072a1fd7f39864df418e60` (tree `5324228595ac73e4932d9c0a6f4dd00e220da710`). All closed-gate correctness, package and competitive jobs passed, and the owner separately approved 0.3.0 publication. Publication flags and release documentation are the only release-preparation changes; publishable archives must pass exact-byte rehearsal.
 
 The single Rust core is available through native Rust, generated Node/Web WASM and TypeScript. Existing verified Chess-results XLSX functions, canonical data and errors are unchanged. Chess.com support is scoped rather than blanket:
 
@@ -31,7 +31,7 @@ The single Rust core is available through native Rust, generated Node/Web WASM a
 - Fetching, rate limits, authentication/caching and source permission are host responsibilities.
 
 ## Publication gate
-First qualify exact closed-gate archives and fresh external Rust/npm consumers. Owner may later authorize a separate metadata-only gate opening, exact publishable-byte rehearsal and release; no current credentialed workflow or tag is requested.
+Closed-gate archives and fresh Rust/npm consumers passed. Owner approved release. The unchanged publishing workflows qualify the publishable archives again before native or npm publication.
 
 
 ### Source-proven follow-up: unpaired and non-played scores
@@ -51,3 +51,7 @@ The XLSX standings decoder now transfers already-owned cell strings to the same 
 Separate local synthetic instrumentation of the same 41/500/5000-row workbooks measured 1,602→1,173, 18,138→13,118 and 180,153→130,133 allocation/reallocation calls respectively compared with the earlier 0.3.0 candidate (about 27% fewer). The 41-row cumulative requested bytes fell from 259,226 to 147,962. Randomized equal-work Node/WASM diagnostics retained exact output; the historical 0.1.0 baseline and current 0.2.1 were measured separately. These local observations are not an unconditional performance claim or a waiver: the exact amended hosted performance screen is required before publication.
 
 Username-only room identity resolution can omit unused provider/FIDE-map reservation and link checks after a complete observation scan confirms that neither namespace occurs. Any non-username claim, including scalar game-side IDs, retains the original linked-identity and conflict path. Local paired equal-output native diagnostics showed modest median gains; an initial 512-player tail excursion did not reproduce in a 320-sample-per-lane repeat, so this is not a blanket latency claim.
+
+## Final hosted qualification
+
+The [competitive screen](https://github.com/forceply/plyresults/actions/runs/52996379475), [push CI](https://github.com/forceply/plyresults/actions/runs/52996372992), [PR CI](https://github.com/forceply/plyresults/actions/runs/52996379481) and [archive rehearsal](https://github.com/forceply/plyresults/actions/runs/52996372987) all passed. Six native and six WASM XLSX p95 comparisons against historical 0.1.0 improved by 21.3–25.9% and 19.0–44.4%, respectively. Against current 0.2.1, WASM XLSX p95 ranged from 19.8% faster to 2.9% slower. The native Swiss room diagnostics retained a 7.3–12.7% strict and 8.2–11.6% source-retaining partial median overhead; team medians were flat to 2.3% slower. WASM room partial medians ranged from 4.0% faster to 5.8% slower. These distinct diagnostic workflows are disclosed rather than presented as universal superiority; the unchanged formal performance screen passed without exceptions. Independent local exact strict and partial native/Node/Web parity covered 84 saved caller inputs (47,019 occurrences with overlap possible), including bounded resource rejection, 315 source metadata views and unchanged normalized time controls. No private provider payloads accompany the release.

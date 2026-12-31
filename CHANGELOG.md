@@ -2,7 +2,7 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.3.0] - Release candidate (unpublished)
+## [0.3.0] - 2026-12-31
 
 - Admit bounded Chess.com Events room envelopes with genuine numeric/FIDE/user identities, stable IDs in canonical roster and pairings, scored byes, explicit unfinished-state precedence, and forfeits.
 - Support verified caller-supplied individual Swiss observations and standard points, match/knockout observations without official placement, and actual team board grouping/observed scores. Match points require attested complete scored boards; official rankings and live transport are not provided.

@@ -1,7 +1,7 @@
 {
   "name": "plyresults",
   "version": "0.3.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Typed, bounded WebAssembly/TypeScript chess tournament data toolkit; qualified Chess-results spreadsheets and unofficial caller-supplied room projections.",
   "license": "MIT",
