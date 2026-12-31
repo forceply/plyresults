@@ -497,19 +497,58 @@ pub(crate) fn unfinished_status(status: Option<&str>) -> Option<GameStatus> {
     match s.as_ref() {
         "ongoing" | "live" | "in_progress" | "in-progress" | "inprogress" | "playing"
         | "active" | "started" => Some(GameStatus::Live),
-        "cancelled" | "canceled" => Some(GameStatus::Cancelled),
+        "cancelled" | "canceled" | "aborted" => Some(GameStatus::Cancelled),
         "postponed" => Some(GameStatus::Postponed),
         "withdrawn" => Some(GameStatus::Withdrawn),
         "unplayed" | "scheduled" | "pending" | "not_started" | "not-started" | "notstarted"
-        | "upcoming" | "adjourned" => Some(GameStatus::Unplayed),
+        | "upcoming" | "adjourned" | "suspended" | "paused" => Some(GameStatus::Unplayed),
         _ => None,
     }
 }
+fn known_completed_status(status: &str) -> bool {
+    // Explicit terminal lifecycle words are not scores by themselves.
+    matches!(
+        status,
+        "played"
+            | "finished"
+            | "complete"
+            | "completed"
+            | "ended"
+            | "final"
+            | "forfeit"
+            | "double-forfeit"
+            | "double_forfeit"
+            | "bye"
+            | "awarded"
+    )
+}
+fn explicitly_aborted(status: &str, termination: &str) -> bool {
+    status == "aborted" || termination == "aborted"
+}
 pub(crate) fn canonical_unplayed_status(g: &ChessComRoomGame) -> Option<GameStatus> {
+    let status = folded(g.status.as_deref().unwrap_or(""));
+    let termination = folded(g.termination.as_deref().unwrap_or(""));
+    if explicitly_aborted(status.as_ref(), termination.as_ref()) {
+        return Some(GameStatus::Cancelled);
+    }
     unfinished_status(g.status.as_deref()).or_else(|| {
-        (folded(g.termination.as_deref().unwrap_or("")) == "aborted")
-            .then_some(GameStatus::Cancelled)
+        (!status.is_empty() && !known_completed_status(status.as_ref()))
+            .then_some(GameStatus::Unknown)
     })
+}
+pub(crate) fn has_stable_room_identity(p: &ChessComPlayer, scalar: Option<&str>) -> bool {
+    trimmed(Some(&p.username)).is_some()
+        || valid_fide(p.fide_id.as_deref()).is_some()
+        || trimmed(p.id.as_deref())
+            .or_else(|| trimmed(scalar))
+            .is_some()
+}
+pub(crate) fn absent_bye_side(
+    p: &ChessComPlayer,
+    scalar: Option<&str>,
+    explicit_bye: bool,
+) -> bool {
+    explicit_bye || (!has_stable_room_identity(p, scalar) && trimmed(p.name.as_deref()).is_none())
 }
 fn parse_bye_score(norm: &str) -> Option<(u64, u64)> {
     match norm {
@@ -567,6 +606,27 @@ fn result_status_with_byes(
                 .collect(),
         ),
     };
+    let status = folded(g.status.as_deref().unwrap_or(""));
+    let term = folded(g.termination.as_deref().unwrap_or(""));
+    // Aborted games never award points, including contradictory bye markers or
+    // final-looking tokens. A conventional aborted 0-0 is not a double forfeit.
+    if explicitly_aborted(status.as_ref(), term.as_ref()) {
+        let conflicting_result = !norm.is_empty() && norm != "*" && norm != "0-0";
+        let conflicting_lifecycle = (!status.is_empty()
+            && !matches!(
+                status.as_ref(),
+                "aborted" | "cancelled" | "canceled" | "unplayed"
+            ))
+            || (status == "aborted" && !term.is_empty() && term != "aborted");
+        if conflicting_result || conflicting_lifecycle || white_bye || black_bye {
+            warn(
+                w,
+                "conflicting_result_status",
+                "Aborted game conflicts with a result, lifecycle or bye marker; score withheld.",
+            );
+        }
+        return (PairingStatus::Unplayed, None);
+    }
     // Explicit unfinished states MUST take precedence over any result token,
     // forfeit marker, or bye heuristic so ongoing/unplayed games are never
     // counted as completed.
@@ -580,18 +640,44 @@ fn result_status_with_byes(
         }
         return (PairingStatus::Unplayed, None);
     }
-    let status = folded(g.status.as_deref().unwrap_or(""));
-    let term = folded(g.termination.as_deref().unwrap_or(""));
-    if status == "bye" || norm == "bye" || white_bye || black_bye {
-        let identity = |p: &ChessComPlayer, scalar: Option<&str>| {
-            trimmed(Some(&p.username)).is_some()
-                || valid_fide(p.fide_id.as_deref()).is_some()
-                || trimmed(p.id.as_deref())
-                    .or_else(|| trimmed(scalar))
-                    .is_some()
+    // Unlike free-text termination descriptions, an explicit unrecognized
+    // lifecycle is not evidence that a game finished. Preserve the caller's
+    // raw observation, diagnose it and fail closed rather than award points.
+    if !status.is_empty() && !known_completed_status(status.as_ref()) {
+        warn(
+            w,
+            "unknown_game_status",
+            "Unrecognized explicit game lifecycle; score withheld.",
+        );
+        return (PairingStatus::Unplayed, None);
+    }
+    // An explicit double-forfeit cannot become a positive bye award.
+    if matches!(term.as_ref(), "double-forfeit" | "double_forfeit")
+        || matches!(status.as_ref(), "double-forfeit" | "double_forfeit")
+    {
+        if status == "bye" || norm == "bye" || white_bye || black_bye {
+            warn(
+                w,
+                "conflicting_result_status",
+                "Double-forfeit conflicts with a bye marker; no positive score awarded.",
+            );
+        }
+        let p = match norm.as_ref() {
+            "0-0" | "0f-0f" | "" | "*" => Some((0, 0)),
+            _ => None,
         };
-        let real_white = !white_bye && identity(&g.white, g.white_id.as_deref());
-        let real_black = !black_bye && identity(&g.black, g.black_id.as_deref());
+        if p.is_none() {
+            warn(
+                w,
+                "unknown_forfeit_score",
+                "Double-forfeit conflicts with the published result; score withheld.",
+            );
+        }
+        return (PairingStatus::Forfeit, p);
+    }
+    if status == "bye" || norm == "bye" || white_bye || black_bye {
+        let real_white = !white_bye && has_stable_room_identity(&g.white, g.white_id.as_deref());
+        let real_black = !black_bye && has_stable_room_identity(&g.black, g.black_id.as_deref());
         let score = parse_bye_score(norm.as_ref());
         if score.is_some() && real_white == real_black {
             warn(
@@ -615,32 +701,22 @@ fn result_status_with_byes(
             },
         );
     }
-    // Aborted online games are commonly encoded as termination="aborted" with
-    // result="0-0" (or empty/"*"). Never classify them as double forfeits.
-    if term == "aborted" {
-        if !norm.is_empty() && norm != "*" && norm != "0-0" {
-            warn(
-                w,
-                "conflicting_result_status",
-                "Aborted termination conflicts with a scored result; score withheld.",
-            );
-        }
-        return (PairingStatus::Unplayed, None);
-    }
-    // Explicit double-forfeit termination maps unambiguously to 0-0 forfeit.
-    if matches!(term.as_ref(), "double-forfeit" | "double_forfeit") {
-        let p = match norm.as_ref() {
-            "0-0" | "0f-0f" | "" | "*" => Some((0, 0)),
+    if status == "awarded" {
+        let points = match norm.as_ref() {
+            "1-0" => Some((4, 0)),
+            "0-1" => Some((0, 4)),
+            "½-½" | "1/2-1/2" | "0.5-0.5" => Some((2, 2)),
+            "0-0" => Some((0, 0)),
             _ => None,
         };
-        if p.is_none() {
+        if points.is_none() && !norm.is_empty() && norm != "*" {
             warn(
                 w,
-                "unknown_forfeit_score",
-                "Double-forfeit conflicts with the published result; score withheld.",
+                "unknown_result",
+                "An unrecognized awarded result is preserved but not scored.",
             );
         }
-        return (PairingStatus::Forfeit, p);
+        return (PairingStatus::Awarded, points);
     }
     // A recorded decisive/default result with termination Unplayed is a
     // non-played award, not a played win (independent official corroboration).

@@ -1781,7 +1781,12 @@ pub fn project_experimental_chesscom_room(
                     game: Game {
                         provider_id: fact(&g.id),
                         board: g.board.map(|n| n.to_string()).into(),
-                        first: if status == PairingStatus::Bye && white_bye {
+                        first: if status == PairingStatus::Bye
+                            && crate::room::absent_bye_side(
+                                &g.white,
+                                g.white_id.as_deref(),
+                                white_bye,
+                            ) {
                             absent_side(status, Fact::NotApplicable)
                         } else {
                             side(
@@ -1795,9 +1800,11 @@ pub fn project_experimental_chesscom_room(
                             )
                         },
                         second: if status == PairingStatus::Bye
-                            && (black_bye
-                                || (g.black.username.is_empty() && g.black.name.is_none()))
-                        {
+                            && crate::room::absent_bye_side(
+                                &g.black,
+                                g.black_id.as_deref(),
+                                black_bye,
+                            ) {
                             absent_side(status, Fact::NotApplicable)
                         } else {
                             side(black, Fact::Value(BoardColor::Black), Fact::Missing)

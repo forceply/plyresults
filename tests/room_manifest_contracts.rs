@@ -8,7 +8,7 @@ fn all_room_fixture_contracts() {
         serde_json::from_slice(&std::fs::read(root.join("manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["schema_version"], 1);
     let entries = manifest["fixtures"].as_array().unwrap();
-    assert_eq!(entries.len(), 16);
+    assert_eq!(entries.len(), 17);
     for e in entries {
         let name = e["name"].as_str().unwrap();
         let bytes = std::fs::read(root.join(name)).unwrap();

@@ -1,0 +1,238 @@
+{
+  "room": {
+    "id": 9901,
+    "slug": "synthetic-lifecycle-identity",
+    "name": "Synthetic lifecycle and identity",
+    "eventType": "swiss"
+  },
+  "rounds": [
+    {
+      "id": 1,
+      "slug": "01"
+    }
+  ],
+  "games": [
+    {
+      "id": 1,
+      "roundId": 1,
+      "white": {
+        "id": 1,
+        "name": "Synthetic 1"
+      },
+      "black": {
+        "id": 2,
+        "name": "Synthetic 2"
+      },
+      "result": "0-0",
+      "status": "aborted"
+    },
+    {
+      "id": 2,
+      "roundId": 1,
+      "white": {
+        "id": 3,
+        "name": "Synthetic 3"
+      },
+      "black": {
+        "name": "bye"
+      },
+      "result": "1-0",
+      "status": "bye",
+      "termination": "aborted"
+    },
+    {
+      "id": 3,
+      "roundId": 1,
+      "white": {
+        "id": 4,
+        "name": "Synthetic 4"
+      },
+      "black": {
+        "id": 5,
+        "name": "Synthetic 5"
+      },
+      "result": "1-0",
+      "status": "suspended"
+    },
+    {
+      "id": 4,
+      "roundId": 1,
+      "white": {
+        "id": 6,
+        "name": "Synthetic 6"
+      },
+      "black": {
+        "id": 7,
+        "name": "Synthetic 7"
+      },
+      "result": "1-0",
+      "status": "future-provider-state"
+    },
+    {
+      "id": 5,
+      "roundId": 1,
+      "white": {
+        "name": "bye"
+      },
+      "black": {
+        "id": 8
+      },
+      "result": "0-1"
+    },
+    {
+      "id": 6,
+      "roundId": 1,
+      "white": {
+        "name": "bye"
+      },
+      "black": {},
+      "result": "0-1",
+      "blackId": 9
+    },
+    {
+      "id": 7,
+      "roundId": 1,
+      "white": {
+        "id": 10
+      },
+      "black": {
+        "name": "bye"
+      },
+      "result": "1-0"
+    },
+    {
+      "id": 8,
+      "roundId": 1,
+      "white": {
+        "id": 11,
+        "name": "Synthetic 11"
+      },
+      "black": {
+        "id": 12,
+        "name": "Synthetic 12"
+      },
+      "result": "1-0",
+      "status": "completed"
+    },
+    {
+      "id": 9,
+      "roundId": 1,
+      "white": {
+        "id": 13,
+        "name": "Synthetic 13"
+      },
+      "black": {
+        "id": 14,
+        "name": "Synthetic 14"
+      },
+      "result": "1/2-1/2",
+      "status": "awarded"
+    },
+    {
+      "id": 10,
+      "roundId": 1,
+      "white": {
+        "id": 15,
+        "name": "Synthetic 15"
+      },
+      "black": {
+        "id": 16,
+        "name": "Synthetic 16"
+      },
+      "result": "*",
+      "status": "double-forfeit"
+    },
+    {
+      "id": 11,
+      "roundId": 1,
+      "white": {
+        "id": 17,
+        "name": "Synthetic 17"
+      },
+      "black": {
+        "id": 18,
+        "name": "Synthetic 18"
+      },
+      "result": "1-0",
+      "status": "future-provider-state",
+      "termination": "forfeit"
+    },
+    {
+      "id": 12,
+      "roundId": 1,
+      "white": {
+        "id": 19,
+        "name": "Synthetic 19"
+      },
+      "black": {
+        "name": "bye"
+      },
+      "result": "1-0",
+      "termination": "aborted"
+    },
+    {
+      "id": 13,
+      "roundId": 1,
+      "white": {
+        "name": "bye"
+      },
+      "black": {
+        "fideId": 990013
+      },
+      "result": "0-1"
+    },
+    {
+      "id": 14,
+      "roundId": 1,
+      "white": {
+        "name": "bye"
+      },
+      "black": {
+        "username": "synthetic-u14"
+      },
+      "result": "0-1"
+    },
+    {
+      "id": 15,
+      "roundId": 1,
+      "white": {
+        "id": 20,
+        "name": "Synthetic 20"
+      },
+      "black": {
+        "id": 21,
+        "name": "Synthetic 21"
+      },
+      "result": "0-0",
+      "status": "aborted",
+      "termination": "aborted"
+    },
+    {
+      "id": 16,
+      "roundId": 1,
+      "white": {
+        "id": 22,
+        "name": "Synthetic 22"
+      },
+      "black": {
+        "name": "bye"
+      },
+      "status": "bye",
+      "termination": "double-forfeit",
+      "result": "1-0"
+    },
+    {
+      "id": 17,
+      "roundId": 1,
+      "white": {
+        "id": 23,
+        "name": "Synthetic 23"
+      },
+      "black": {
+        "name": "bye"
+      },
+      "status": "double-forfeit",
+      "result": "0-0"
+    }
+  ]
+}

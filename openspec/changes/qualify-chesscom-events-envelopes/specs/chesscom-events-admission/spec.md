@@ -18,6 +18,22 @@ The parser SHALL withhold score for explicitly unfinished observations, preserve
 - **WHEN** a live or otherwise unfinished observation includes a final-looking result or forfeit
 - **THEN** its score is withheld and the conflict is diagnosed.
 
+#### Scenario: Aborted or conflicting lifecycle
+- **WHEN** the status or termination explicitly identifies an aborted game, including a conflicting bye marker or scored result
+- **THEN** the canonical state is cancelled, no points or played outcome are awarded, and contradictory evidence is diagnosed without discarding the original observations.
+
+#### Scenario: Conflicting double-forfeit and bye
+- **WHEN** explicit double-forfeit evidence appears with a bye marker or incompatible positive result
+- **THEN** a positive bye award is never generated; compatible zero-point scores may be retained, and contradictions are diagnosed.
+
+#### Scenario: Unknown and suspended lifecycle
+- **WHEN** a nonblank explicit game lifecycle is unknown, or suspended or paused, even with a final-looking result
+- **THEN** no points are awarded; the unknown state is explicitly diagnosed, and suspended or paused is not a completed game.
+
+#### Scenario: ID-only allocated bye
+- **WHEN** either side of an allocated bye is a genuine participant identified by a stable provider ID, username or positive FIDE ID but no display name
+- **THEN** observed and derived views retain that participant and do not fabricate an opponent or erase its identity.
+
 #### Scenario: Global board numbering without match completion evidence
 - **WHEN** a team observation uses global board numbers and lacks expected board count or completed-round evidence
 - **THEN** observed board point sums and team-pair groups are available, but unknown match points and ranks are withheld.

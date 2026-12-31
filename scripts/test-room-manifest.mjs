@@ -32,7 +32,18 @@ function check(file,bytes,expected){
  if(expected.games!==undefined)assert.equal(games.length,expected.games);
  else {
   if(expected.expected_kind==='player')assert.equal(games.length,expected.expected_games);
-  for(const [name,status] of [['expected_byes','bye'],['expected_forfeits','forfeit'],['expected_awarded','awarded']])if(expected[name]!==undefined)assert.equal(games.filter(g=>g.status===status).length,expected[name],file);if(expected.expected_cancelled_canonical!==undefined)assert.equal(games.filter(g=>g.status==='cancelled').length,expected.expected_cancelled_canonical,file);
+  for(const [name,status] of [['expected_byes','bye'],['expected_forfeits','forfeit'],['expected_awarded','awarded']])if(expected[name]!==undefined)assert.equal(games.filter(g=>g.status===status).length,expected[name],file);
+  for(const [name,status] of [['expected_cancelled_canonical','cancelled'],['expected_unknown_canonical','unknown'],['expected_unplayed_canonical','unplayed']])if(expected[name]!==undefined)assert.equal(games.filter(g=>g.status===status).length,expected[name],file);
+ }
+ if(expected.expected_observed_bye_identity){
+   const observed=new Map(v.observed_games.map(g=>[g.game.provider_id?.value,g.game]));
+   for(const e of expected.expected_observed_bye_identity){
+     const g=observed.get(e.game_id);assert.equal(g.status,'bye',file);
+     const p=g[e.side].participant;assert.equal(p.state,'value',file);
+     if(e.id!==undefined)assert.equal(p.value.provider_id?.value,e.id,file);
+     if(e.fide_id!==undefined)assert.equal(p.value.fide_id?.value,e.fide_id,file);
+     assert.equal(g[e.side==='first'?'second':'first'].participant.state,'not_applicable',file);
+   }
  }
  assert(v.views.every(x=>x.source.support==='experimental'&&x.source.authority==='derived_provisional'));
  if(expected.expected_partial_quarantined!==null&&expected.expected_partial_quarantined!==undefined){

@@ -533,3 +533,156 @@ fn forfeit_draw_aborted_double_forfeit_and_blank_observed_titles() {
         panic!("expected black participant");
     }
 }
+
+#[test]
+fn conservative_lifecycle_and_identity_only_byes() {
+    let v: Value = serde_json::from_slice(include_bytes!(
+        "../fixtures/room/events-lifecycle-identity-guards.json"
+    ))
+    .unwrap();
+    let c = canon(&v);
+    let observed = c.observed_games.as_ref().unwrap();
+    let expected = [
+        GameStatus::Cancelled,
+        GameStatus::Cancelled,
+        GameStatus::Unplayed,
+        GameStatus::Unknown,
+        GameStatus::Bye,
+        GameStatus::Bye,
+        GameStatus::Bye,
+        GameStatus::Played,
+        GameStatus::Awarded,
+        GameStatus::Forfeit,
+        GameStatus::Unknown,
+        GameStatus::Cancelled,
+        GameStatus::Bye,
+        GameStatus::Bye,
+        GameStatus::Cancelled,
+        GameStatus::Forfeit,
+        GameStatus::Forfeit,
+    ];
+    assert_eq!(
+        observed.iter().map(|o| o.game.status).collect::<Vec<_>>(),
+        expected
+    );
+    let projected = c
+        .views
+        .iter()
+        .find_map(|view| match &view.view {
+            TournamentView::Pairings { rounds, .. } => Some(&rounds[0].games),
+            _ => None,
+        })
+        .unwrap();
+    // Pairings are ordered by pairing identity, not raw source ordinal.
+    let project = |index: usize| {
+        let id = (index + 1).to_string();
+        projected
+            .iter()
+            .find(|g| g.provider_id == Fact::Value(id.clone()))
+            .unwrap()
+    };
+    for (i, status) in expected.iter().enumerate() {
+        assert_eq!(project(i).status, *status);
+    }
+    for (i, first_side, provider_id, fide_id) in [
+        (4, false, Some("8"), None),
+        (5, false, Some("9"), None),
+        (6, true, Some("10"), None),
+        (12, false, None, Some("990013")),
+        (13, false, Some("synthetic-u14"), None),
+    ] {
+        for game in [&observed[i].game, project(i)] {
+            let (side, absent) = if first_side {
+                (&game.first, &game.second)
+            } else {
+                (&game.second, &game.first)
+            };
+            assert_eq!(absent.participant, Fact::NotApplicable);
+            let Fact::Value(participant) = &side.participant else {
+                panic!("stable bye participant lost: {i}")
+            };
+            if let Some(id) = provider_id {
+                assert_eq!(participant.provider_id, Fact::Value(id.to_owned()));
+            }
+            if let Some(id) = fide_id {
+                assert_eq!(participant.fide_id, Fact::Value(id.to_owned()));
+            }
+            assert_eq!(game.outcome, Fact::NotApplicable);
+        }
+    }
+    let t = core(&v);
+    assert_eq!(
+        t.standings
+            .rows
+            .iter()
+            .filter(|row| row.game_points.as_deref() == Some("1"))
+            .count(),
+        6
+    );
+    assert_eq!(
+        t.standings
+            .rows
+            .iter()
+            .filter(|row| row.game_points.as_deref() == Some("½"))
+            .count(),
+        2
+    );
+    assert!(t.warnings.iter().any(|w| w.code == "unknown_game_status"));
+    assert!(
+        t.warnings
+            .iter()
+            .any(|w| w.code == "conflicting_result_status")
+    );
+    assert!(t.warnings.iter().any(|w| w.code == "unknown_forfeit_score"));
+}
+
+#[test]
+fn terminal_lifecycle_aliases_preserve_ordinary_results() {
+    for status in [
+        "played",
+        "finished",
+        "complete",
+        "completed",
+        "ended",
+        "final",
+    ] {
+        let v = run(
+            json!([{"id":1,"roundId":1,"white":{"id":1},"black":{"id":2},
+            "status":status,"result":"1-0"}]),
+            Some("swiss"),
+            None,
+        );
+        let t = core(&v);
+        assert!(
+            t.standings
+                .rows
+                .iter()
+                .any(|r| r.game_points.as_deref() == Some("1")),
+            "{status}"
+        );
+        assert!(
+            !t.warnings.iter().any(|w| w.code == "unknown_game_status"),
+            "{status}"
+        );
+        assert_eq!(
+            canon(&v).observed_games.unwrap()[0].game.status,
+            GameStatus::Played
+        );
+    }
+    let v = run(
+        json!([{"id":1,"roundId":1,"white":{"id":1},"black":{"id":2},
+        "status":"aborted","result":"0-0"}]),
+        Some("swiss"),
+        None,
+    );
+    assert!(
+        !core(&v)
+            .warnings
+            .iter()
+            .any(|w| w.code == "conflicting_result_status")
+    );
+    assert_eq!(
+        canon(&v).observed_games.unwrap()[0].game.status,
+        GameStatus::Cancelled
+    );
+}

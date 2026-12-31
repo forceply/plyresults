@@ -16,3 +16,8 @@
 - [x] 3.2 Independently corroborate non-played decisive/default and drawn awards, normalize optional blank titles and admit legacy URL form.
 - [x] 3.3 Qualify 35 additional actual observations with aggregate-only independent point and identity/group conservation; preserve original 12.
 - [ ] 3.4 Complete exact amended native/Node/Web/browser and hosted archive/competitive qualification.
+
+## 4. Independent adversarial follow-up
+- [x] 4.1 Make explicit aborts take precedence over score/bye and recognize suspended or unknown lifecycle states conservatively.
+- [x] 4.2 Preserve stable IDs on both observed bye sides; add a synthetic bound fixture and regression contracts.
+- [ ] 4.3 Re-run exact independent native/Node/Web and hosted qualification, including real private fixture conservation with aggregate receipts only.

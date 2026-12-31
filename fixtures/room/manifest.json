@@ -686,6 +686,67 @@
         ]
       ],
       "expected_partial_quarantined": 0
+    },
+    {
+      "name": "events-lifecycle-identity-guards.json",
+      "bytes": 4092,
+      "sha256": "12a0ca188dc97ae6e41f8a97f97f54de0558b21d8b6a41ed109d49e7240cebfe",
+      "shape_class": "synthetic-lifecycle-contradictions-and-id-only-bye",
+      "expect_ok": true,
+      "expected_error_detail": null,
+      "expected_kind": "player",
+      "expected_rows": 25,
+      "expected_rounds": 1,
+      "expected_games": 17,
+      "expected_matches": 0,
+      "expected_byes": 5,
+      "expected_forfeits": 3,
+      "expected_unplayed": 7,
+      "expected_awarded": 1,
+      "expected_cancelled_canonical": 4,
+      "expected_unknown_canonical": 2,
+      "expected_unplayed_canonical": 1,
+      "expected_has_match_points": false,
+      "expected_ranks_withheld": false,
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
+      "expected_warnings_include": [
+        "conflicting_result_status",
+        "unknown_game_status",
+        "unknown_forfeit_score"
+      ],
+      "expected_warnings_exclude": [
+        "unknown_result",
+        "ambiguous_bye_score"
+      ],
+      "expected_top": [],
+      "expected_partial_quarantined": 0,
+      "expected_observed_bye_identity": [
+        {
+          "game_id": "5",
+          "side": "second",
+          "id": "8"
+        },
+        {
+          "game_id": "6",
+          "side": "second",
+          "id": "9"
+        },
+        {
+          "game_id": "7",
+          "side": "first",
+          "id": "10"
+        },
+        {
+          "game_id": "13",
+          "side": "second",
+          "fide_id": "990013"
+        },
+        {
+          "game_id": "14",
+          "side": "second",
+          "id": "synthetic-u14"
+        }
+      ]
     }
   ]
 }
