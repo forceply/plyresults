@@ -17,11 +17,11 @@ PlyResults makes chess tournament information reusable in native applications, w
 - **Official published results:** Read Chess-results Excel exports with tournament-aware semantics and defensive input limits.
 - **One semantic core:** MIT-licensed native Rust and generated Node/Web WebAssembly with TypeScript definitions, no network, filesystem or UI dependency in the library. The npm package has no runtime npm dependencies.
 
-- **Measured performance:** On all six final equal-work native and all six WASM comparison cells, 0.2.0 improves median and p95 latency over 0.1.0. See the scoped results and methodology below.
+- **Measured performance:** 0.3.0 reduces p95 latency in all six native (21–26%) and all six WASM (19–44%) equal-work XLSX benchmarks versus 0.1.0. [Verified results and limitations](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
 
-> **Install 0.2.1:** [Rust crate](https://crates.io/crates/plyresults/0.2.1) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.1). Native and npm releases use the same Rust semantic core.
+> **Install 0.3.0:** [Rust crate](https://crates.io/crates/plyresults/0.3.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.3.0). Native and npm releases use the same Rust semantic core.
 
-> **0.3.0 release candidate (unpublished):** bounded Chess.com Events room envelopes with scoped verified caller-supplied observation parsing, stable numeric/FIDE identities, conservative ranking and match scoring, plus typed `chesscomRoomCapabilities()`. The currently published versions remain 0.2.1. [Candidate scope and migration](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
+> **New in 0.3.0:** bounded Chess.com Events room envelope parsing, stable numeric/FIDE identities, conservative rankings and scoring, explicit support tiers, a normalized clock API, and reduced XLSX allocations. [Release scope and migration](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
 
 > **New in 0.2.1:** extends experimental caller-projected room observations with conflict quarantine, preservation of source occurrences, accepted/coalesced counts, conservative affected-round completion and optional explicitly attested round-local game IDs. Strict 0.2.0 room and verified XLSX interfaces remain unchanged. New Rust API: derive_partial_chesscom_room / derive_partial_chesscom_room_with_scope; Node/Web: parsePartialChessComRoom(bytes, limits?, identityScope?). Default scope is room-global. This is not live Chess.com data-source verification.
 
@@ -32,7 +32,7 @@ One typed model for standings, starting lists, games, team matches, round schedu
 | Source | Support | Scope |
 |---|---|---|
 | Chess-results | **Officially supported** | Qualified provider-supplied XLSX export; independently checked real and synthetic outcomes |
-| Chess.com | **Unofficially supported (0.3.0 RC)** | Qualified caller-supplied Events room JSON within declared capabilities; unofficial input contract, provisional ranking only, no live transport |
+| Chess.com | **Unofficially supported** | Qualified caller-supplied Events room JSON within declared capabilities; unofficial input contract, provisional ranking only, no live transport |
 | Lichess broadcasts | **Experimental (not implemented)** | Documented snapshot adapter not yet implemented |
 | FIDE TRF | **Experimental (not implemented)** | Local report file adapter not yet implemented |
 | Swiss-Manager | **Experimental (not implemented)** | Local tournament file adapter not yet implemented |
@@ -76,7 +76,7 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 ### Native Rust
 
 ```sh
-cargo add plyresults@0.2.1
+cargo add plyresults@0.3.0
 ```
 
 ```rust
@@ -108,7 +108,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-Install the Rust-backed Node/Web package with `npm install plyresults@0.2.1`.
+Install the Rust-backed Node/Web package with `npm install plyresults@0.3.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
