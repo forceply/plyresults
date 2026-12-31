@@ -516,11 +516,38 @@ fn parse_bye_score(norm: &str) -> Option<(u64, u64)> {
         _ => None,
     }
 }
+fn game_bye_sides(g: &ChessComRoomGame) -> (bool, bool) {
+    let meta = g.metadata.as_ref();
+    (
+        is_explicit_bye_player(&g.white, meta.and_then(|m| m.source_white_name.as_deref())),
+        is_explicit_bye_player(&g.black, meta.and_then(|m| m.source_black_name.as_deref())),
+    )
+}
 pub(crate) fn result_status(
     g: &ChessComRoomGame,
     w: &mut Vec<ParseWarning>,
 ) -> (PairingStatus, Option<(u64, u64)>) {
+    let (white_bye, black_bye) = game_bye_sides(g);
+    result_status_with_byes(g, w, white_bye, black_bye)
+}
+fn result_status_with_byes(
+    g: &ChessComRoomGame,
+    w: &mut Vec<ParseWarning>,
+    white_bye: bool,
+    black_bye: bool,
+) -> (PairingStatus, Option<(u64, u64)>) {
     let raw = g.result.as_deref().unwrap_or("").trim();
+    // Common recorded game has no explicit lifecycle override or bye.
+    // The exact conventional result tokens need no lexical normalization.
+    if g.status.is_none() && g.termination.is_none() && !white_bye && !black_bye {
+        match raw {
+            "1-0" => return (PairingStatus::Played, Some((4, 0))),
+            "0-1" => return (PairingStatus::Played, Some((0, 4))),
+            "½-½" | "1/2-1/2" | "0.5-0.5" => return (PairingStatus::Played, Some((2, 2))),
+            "*" | "" => return (PairingStatus::Unplayed, None),
+            _ => {}
+        }
+    }
     let norm: Cow<'_, str> = match raw {
         "1-0" | "0-1" | "½-½" | "1/2-1/2" | "0.5-0.5" | "1/2-0" | "0-1/2" | "0.5-0" | "0-0.5"
         | "0-0" | "*" | "" | "bye" | "+--" | "--+" | "1f-0f" | "0f-1f" => Cow::Borrowed(raw),
@@ -549,18 +576,6 @@ pub(crate) fn result_status(
     }
     let status = folded(g.status.as_deref().unwrap_or(""));
     let term = folded(g.termination.as_deref().unwrap_or(""));
-    let white_bye = is_explicit_bye_player(
-        &g.white,
-        g.metadata
-            .as_ref()
-            .and_then(|m| m.source_white_name.as_deref()),
-    );
-    let black_bye = is_explicit_bye_player(
-        &g.black,
-        g.metadata
-            .as_ref()
-            .and_then(|m| m.source_black_name.as_deref()),
-    );
     if status == "bye" || norm == "bye" || white_bye || black_bye {
         let identity = |p: &ChessComPlayer, scalar: Option<&str>| {
             trimmed(Some(&p.username)).is_some()
@@ -663,7 +678,10 @@ fn validate_with_mode(
     }
     let total = std::cell::Cell::new(0usize);
     let check = |v: Option<&str>| {
-        let len = v.map_or(0, str::len);
+        let Some(v) = v else {
+            return Ok(());
+        };
+        let len = v.len();
         let next = total.get().saturating_add(len);
         if len > l.max_field_bytes || next > l.max_projected_bytes {
             Err(limit_error())
@@ -881,38 +899,48 @@ impl IdentityIndex {
         let mut pid_to_user: HashMap<&str, Cow<'_, str>> = HashMap::new();
         let mut pid_to_fide: HashMap<&str, &str> = HashMap::new();
         let mut fide_to_pid: HashMap<&str, &str> = HashMap::new();
-        for (p, source_label, scalar_id, _) in observations.clone() {
-            if is_explicit_bye_player(p, source_label) {
-                continue;
-            }
-            let pid = trimmed(p.id.as_deref()).or_else(|| trimmed(scalar_id));
-            let fide = valid_fide(p.fide_id.as_deref());
-            let user = trimmed(Some(&p.username)).map(folded);
-            if let (Some(f), Some(u)) = (fide, user.as_ref())
-                && (user_to_fide
-                    .insert(u.clone(), f)
-                    .is_some_and(|old| old != f)
-                    || fide_to_user
-                        .insert(f, u.clone())
-                        .is_some_and(|old| old != *u))
-            {
-                return Err(invalid("conflicting_player_identity"));
-            }
-            if let (Some(id), Some(u)) = (pid, user.as_ref())
-                && (user_to_pid
-                    .insert(u.clone(), id)
-                    .is_some_and(|old| old != id)
-                    || pid_to_user
-                        .insert(id, u.clone())
-                        .is_some_and(|old| old != *u))
-            {
-                return Err(invalid("conflicting_player_identity"));
-            }
-            if let (Some(f), Some(id)) = (fide, pid)
-                && (pid_to_fide.insert(id, f).is_some_and(|old| old != f)
-                    || fide_to_pid.insert(f, id).is_some_and(|old| old != id))
-            {
-                return Err(invalid("conflicting_player_identity"));
+        let has_other_namespace = |p: &ChessComPlayer| p.id.is_some() || p.fide_id.is_some();
+        if r.players.iter().any(has_other_namespace)
+            || r.games.iter().any(|g| {
+                g.white_id.is_some()
+                    || g.black_id.is_some()
+                    || has_other_namespace(&g.white)
+                    || has_other_namespace(&g.black)
+            })
+        {
+            for (p, source_label, scalar_id, _) in observations.clone() {
+                if is_explicit_bye_player(p, source_label) {
+                    continue;
+                }
+                let pid = trimmed(p.id.as_deref()).or_else(|| trimmed(scalar_id));
+                let fide = valid_fide(p.fide_id.as_deref());
+                let user = trimmed(Some(&p.username)).map(folded);
+                if let (Some(f), Some(u)) = (fide, user.as_ref())
+                    && (user_to_fide
+                        .insert(u.clone(), f)
+                        .is_some_and(|old| old != f)
+                        || fide_to_user
+                            .insert(f, u.clone())
+                            .is_some_and(|old| old != *u))
+                {
+                    return Err(invalid("conflicting_player_identity"));
+                }
+                if let (Some(id), Some(u)) = (pid, user.as_ref())
+                    && (user_to_pid
+                        .insert(u.clone(), id)
+                        .is_some_and(|old| old != id)
+                        || pid_to_user
+                            .insert(id, u.clone())
+                            .is_some_and(|old| old != *u))
+                {
+                    return Err(invalid("conflicting_player_identity"));
+                }
+                if let (Some(f), Some(id)) = (fide, pid)
+                    && (pid_to_fide.insert(id, f).is_some_and(|old| old != f)
+                        || fide_to_pid.insert(f, id).is_some_and(|old| old != id))
+                {
+                    return Err(invalid("conflicting_player_identity"));
+                }
             }
         }
         let expected = r.players.len().min(max_players);
@@ -950,6 +978,15 @@ impl IdentityIndex {
             }
             let id = if let Some(id) = resolved {
                 let existing = &mut this.players[id];
+                if (p_id.is_none()
+                    && matches!((trimmed(existing.id.as_deref()), pid), (Some(a), Some(b)) if a != b))
+                    || (f_id.is_none()
+                        && matches!((valid_fide(existing.fide_id.as_deref()), fide), (Some(a), Some(b)) if a != b))
+                    || (u_id.is_none()
+                        && matches!((trimmed(Some(&existing.username)), user.as_ref()), (Some(a), Some(b)) if folded(a).as_ref() != b.as_ref()))
+                {
+                    return Err(invalid("conflicting_player_identity"));
+                }
                 if existing.id.is_none() {
                     existing.id = pid.map(str::to_owned);
                 }
@@ -1590,6 +1627,10 @@ pub(crate) struct RoomIdentityMap {
     pub(crate) team_board_games: Vec<Vec<Vec<GameSideRef>>>,
     pub(crate) standings_supported: bool,
 }
+struct IndividualProjection {
+    include_pairings: bool,
+    include_identity_map: bool,
+}
 #[allow(clippy::type_complexity)]
 fn individual(
     r: &ChessComRoom,
@@ -1597,7 +1638,7 @@ fn individual(
     groups: &[Round<'_>],
     m: &SheetMetadata,
     w: &mut Vec<ParseWarning>,
-    include_pairings: bool,
+    projection: IndividualProjection,
     format_class: RoomFormatClass,
 ) -> Result<
     (
@@ -1609,10 +1650,18 @@ fn individual(
     ),
     PlyResultsError,
 > {
+    let IndividualProjection {
+        include_pairings,
+        include_identity_map,
+    } = projection;
     let mut scores: Vec<Score> = (0..ix.players.len()).map(|_| Score::default()).collect();
     let mut rounds = Vec::with_capacity(if include_pairings { groups.len() } else { 0 });
     let mut game_id_map: PairingGameIdMap =
-        Vec::with_capacity(if include_pairings { groups.len() } else { 0 });
+        Vec::with_capacity(if include_identity_map && include_pairings {
+            groups.len()
+        } else {
+            0
+        });
     let mut scored_games: Vec<(usize, usize, u8, u8)> = Vec::with_capacity(r.games.len());
     for group in groups {
         let mut rows = Vec::with_capacity(if include_pairings {
@@ -1620,25 +1669,14 @@ fn individual(
         } else {
             0
         });
-        let mut row_ids = Vec::with_capacity(if include_pairings {
+        let mut row_ids = Vec::with_capacity(if include_identity_map && include_pairings {
             group.games.len()
         } else {
             0
         });
         for g in &group.games {
-            let (status, score) = result_status(g, w);
-            let white_bye = is_explicit_bye_player(
-                &g.white,
-                g.metadata
-                    .as_ref()
-                    .and_then(|m| m.source_white_name.as_deref()),
-            );
-            let black_bye = is_explicit_bye_player(
-                &g.black,
-                g.metadata
-                    .as_ref()
-                    .and_then(|m| m.source_black_name.as_deref()),
-            );
+            let (white_bye, black_bye) = game_bye_sides(g);
+            let (status, score) = result_status_with_byes(g, w, white_bye, black_bye);
             let a = if white_bye {
                 None
             } else {
@@ -1681,15 +1719,17 @@ fn individual(
             if include_pairings {
                 let pa = a.and_then(|id| ix.players.get(id)).unwrap_or(&g.white);
                 let pb = b.and_then(|id| ix.players.get(id)).unwrap_or(&g.black);
-                row_ids.push(GameSideRef {
-                    game_id: nonempty(g.id.as_deref()),
-                    first_player: a,
-                    second_player: b,
-                    first_bye: white_bye,
-                    second_bye: black_bye,
-                    result: nonempty(g.result.as_deref()),
-                    game_status: unfinished_status(g.status.as_deref()),
-                });
+                if include_identity_map {
+                    row_ids.push(GameSideRef {
+                        game_id: nonempty(g.id.as_deref()),
+                        first_player: a,
+                        second_player: b,
+                        first_bye: white_bye,
+                        second_bye: black_bye,
+                        result: nonempty(g.result.as_deref()),
+                        game_status: unfinished_status(g.status.as_deref()),
+                    });
+                }
                 rows.push(IndividualPairingRow {
                     board: board(g),
                     white_start_no: None,
@@ -1750,7 +1790,9 @@ fn individual(
                 time: round_time(group),
                 rows,
             });
-            game_id_map.push(row_ids);
+            if include_identity_map {
+                game_id_map.push(row_ids);
+            }
         }
     }
     let mut sb_scores = vec![0u64; scores.len()];
@@ -1789,7 +1831,11 @@ fn individual(
     let mut last = None;
     let mut rank = 0;
     let mut rows: Vec<StandingRow> = Vec::with_capacity(computed.len());
-    let mut standings_players: Vec<Option<usize>> = Vec::with_capacity(computed.len());
+    let mut standings_players: Vec<Option<usize>> = Vec::with_capacity(if include_identity_map {
+        computed.len()
+    } else {
+        0
+    });
     for (i, (id, p, ov, sb, win, _, mut row)) in computed.into_iter().enumerate() {
         if withhold_standings {
             row.rank = None;
@@ -1807,7 +1853,9 @@ fn individual(
             }
             row.rank = Some(rank.to_string());
         }
-        standings_players.push(Some(id));
+        if include_identity_map {
+            standings_players.push(Some(id));
+        }
         rows.push(row);
     }
     let cols = vec![
@@ -2138,6 +2186,7 @@ impl CompletionGuard {
 
 struct TeamProjection<'a> {
     include_pairings: bool,
+    include_identity_map: bool,
     completion_guard: Option<&'a CompletionGuard>,
     stable_affiliations: Option<&'a StableTeamAffiliations>,
 }
@@ -2161,6 +2210,7 @@ fn team(
 > {
     let TeamProjection {
         include_pairings,
+        include_identity_map,
         completion_guard,
         stable_affiliations,
     } = projection;
@@ -2270,42 +2320,44 @@ fn team(
                     }
                 }
                 if include_pairings {
-                    let white_bye = is_explicit_bye_player(
-                        &g.white,
-                        g.metadata
-                            .as_ref()
-                            .and_then(|m| m.source_white_name.as_deref()),
-                    );
-                    let black_bye = is_explicit_bye_player(
-                        &g.black,
-                        g.metadata
-                            .as_ref()
-                            .and_then(|m| m.source_black_name.as_deref()),
-                    );
-                    let w_ix = if white_bye {
-                        None
-                    } else {
-                        ix.resolve_with_id(&g.white, g.white_id.as_deref())
-                    };
-                    let b_ix = if black_bye {
-                        None
-                    } else {
-                        ix.resolve_with_id(&g.black, g.black_id.as_deref())
-                    };
-                    let (fp, sp, fb, sb) = if *white_home {
-                        (w_ix, b_ix, white_bye, black_bye)
-                    } else {
-                        (b_ix, w_ix, black_bye, white_bye)
-                    };
-                    match_board_map.push(GameSideRef {
-                        game_id: nonempty(g.id.as_deref()),
-                        first_player: fp,
-                        second_player: sp,
-                        first_bye: fb,
-                        second_bye: sb,
-                        result: nonempty(g.result.as_deref()),
-                        game_status: unfinished_status(g.status.as_deref()),
-                    });
+                    if include_identity_map {
+                        let white_bye = is_explicit_bye_player(
+                            &g.white,
+                            g.metadata
+                                .as_ref()
+                                .and_then(|m| m.source_white_name.as_deref()),
+                        );
+                        let black_bye = is_explicit_bye_player(
+                            &g.black,
+                            g.metadata
+                                .as_ref()
+                                .and_then(|m| m.source_black_name.as_deref()),
+                        );
+                        let w_ix = if white_bye {
+                            None
+                        } else {
+                            ix.resolve_with_id(&g.white, g.white_id.as_deref())
+                        };
+                        let b_ix = if black_bye {
+                            None
+                        } else {
+                            ix.resolve_with_id(&g.black, g.black_id.as_deref())
+                        };
+                        let (fp, sp, fb, sb) = if *white_home {
+                            (w_ix, b_ix, white_bye, black_bye)
+                        } else {
+                            (b_ix, w_ix, black_bye, white_bye)
+                        };
+                        match_board_map.push(GameSideRef {
+                            game_id: nonempty(g.id.as_deref()),
+                            first_player: fp,
+                            second_player: sp,
+                            first_bye: fb,
+                            second_bye: sb,
+                            result: nonempty(g.result.as_deref()),
+                            game_status: unfinished_status(g.status.as_deref()),
+                        });
+                    }
                     boards.push(project_team_board(g, *white_home, ix, status));
                 }
             }
@@ -2354,7 +2406,9 @@ fn team(
                 }
             }
             if include_pairings {
-                round_board_map.push(match_board_map);
+                if include_identity_map {
+                    round_board_map.push(match_board_map);
+                }
                 rows.push(TeamPairingRow {
                     board: table_no.map(|n| n.to_string()).unwrap_or_default(),
                     white_team: home.clone(),
@@ -2383,35 +2437,37 @@ fn team(
         for (g, home, away) in unresolved {
             let (status, _) = result_status(g, w);
             if include_pairings {
-                let white_bye = is_explicit_bye_player(
-                    &g.white,
-                    g.metadata
-                        .as_ref()
-                        .and_then(|m| m.source_white_name.as_deref()),
-                );
-                let black_bye = is_explicit_bye_player(
-                    &g.black,
-                    g.metadata
-                        .as_ref()
-                        .and_then(|m| m.source_black_name.as_deref()),
-                );
-                round_board_map.push(vec![GameSideRef {
-                    game_id: nonempty(g.id.as_deref()),
-                    first_player: if white_bye {
-                        None
-                    } else {
-                        ix.resolve_with_id(&g.white, g.white_id.as_deref())
-                    },
-                    second_player: if black_bye {
-                        None
-                    } else {
-                        ix.resolve_with_id(&g.black, g.black_id.as_deref())
-                    },
-                    first_bye: white_bye,
-                    second_bye: black_bye,
-                    result: nonempty(g.result.as_deref()),
-                    game_status: unfinished_status(g.status.as_deref()),
-                }]);
+                if include_identity_map {
+                    let white_bye = is_explicit_bye_player(
+                        &g.white,
+                        g.metadata
+                            .as_ref()
+                            .and_then(|m| m.source_white_name.as_deref()),
+                    );
+                    let black_bye = is_explicit_bye_player(
+                        &g.black,
+                        g.metadata
+                            .as_ref()
+                            .and_then(|m| m.source_black_name.as_deref()),
+                    );
+                    round_board_map.push(vec![GameSideRef {
+                        game_id: nonempty(g.id.as_deref()),
+                        first_player: if white_bye {
+                            None
+                        } else {
+                            ix.resolve_with_id(&g.white, g.white_id.as_deref())
+                        },
+                        second_player: if black_bye {
+                            None
+                        } else {
+                            ix.resolve_with_id(&g.black, g.black_id.as_deref())
+                        },
+                        first_bye: white_bye,
+                        second_bye: black_bye,
+                        result: nonempty(g.result.as_deref()),
+                        game_status: unfinished_status(g.status.as_deref()),
+                    }]);
+                }
                 rows.push(TeamPairingRow {
                     board: g.table.map(|n| n.to_string()).unwrap_or_default(),
                     white_team: home.clone(),
@@ -2440,7 +2496,9 @@ fn team(
                 time: round_time(group),
                 rows,
             });
-            team_board_map.push(round_board_map);
+            if include_identity_map {
+                team_board_map.push(round_board_map);
+            }
         }
     }
     let mut sorted: Vec<_> = teams.into_values().collect();
@@ -2552,6 +2610,7 @@ pub(crate) type Supplementary = (StartingListTable, RoundScheduleTable);
 struct DeriveOptions<'a> {
     include_supplementary: bool,
     include_pairings: bool,
+    include_identity_map: bool,
     kind_override: Option<EventKind>,
     completion_guard: Option<&'a CompletionGuard>,
     stable_affiliations: Option<&'a StableTeamAffiliations>,
@@ -2570,6 +2629,7 @@ pub(crate) fn derive_parts(
         DeriveOptions {
             include_supplementary,
             include_pairings,
+            include_identity_map: false,
             kind_override: None,
             completion_guard: None,
             stable_affiliations: None,
@@ -2591,6 +2651,7 @@ pub(crate) fn derive_parts_with_identities(
         DeriveOptions {
             include_supplementary,
             include_pairings,
+            include_identity_map: true,
             kind_override: None,
             completion_guard: None,
             stable_affiliations: None,
@@ -2607,6 +2668,7 @@ fn derive_parts_with_options(
     let DeriveOptions {
         include_supplementary,
         include_pairings,
+        include_identity_map,
         kind_override,
         completion_guard,
         stable_affiliations,
@@ -2678,12 +2740,17 @@ fn derive_parts_with_options(
                 &mut warnings,
                 TeamProjection {
                     include_pairings,
+                    include_identity_map,
                     completion_guard,
                     stable_affiliations,
                 },
                 format_class,
             )?;
-            standings_players = vec![None; s.rows.len()];
+            standings_players = if include_identity_map {
+                vec![None; s.rows.len()]
+            } else {
+                vec![]
+            };
             team_board_games = tmap;
             (s, p, basis)
         }
@@ -2694,7 +2761,10 @@ fn derive_parts_with_options(
                 &groups,
                 &m,
                 &mut warnings,
-                include_pairings,
+                IndividualProjection {
+                    include_pairings,
+                    include_identity_map,
+                },
                 format_class,
             )?;
             override_applied = ov;
@@ -2754,7 +2824,11 @@ fn derive_parts_with_options(
         end_ms: timestamp(room.end_time.or(room.end_date), room.end_at.as_deref()),
     };
     let id_map = RoomIdentityMap {
-        players: identities.players,
+        players: if include_identity_map {
+            identities.players
+        } else {
+            vec![]
+        },
         standings_players,
         starting_list_players,
         individual_games,

@@ -199,7 +199,9 @@ let canonicalChecks=0;
 const capture = (fn) => { try { return {ok:true,value:fn()}; } catch(e) { return {ok:false,error:e.toJSON()}; } };
 const supports=runNative(['provider_support']);
 for(const api of [nodeApi,webApi]) assert.deepStrictEqual(api.providerSupport(),supports.value);
-canonicalChecks++;
+const scoped=runNative(['room_capabilities']);
+for(const api of [nodeApi,webApi]) assert.deepStrictEqual(api.chesscomRoomCapabilities(),scoped.value);
+canonicalChecks+=2;
 for(const entry of manifest.fixtures){
   if(entry.op==='read_sheet') continue;
   const f=path.join(fixturesDir,entry.name);const bytes=readFileSync(f);

@@ -1192,7 +1192,7 @@ fn project_sheet(
 pub enum SupportLevel {
     /// Representative real reference fixtures and exact outcomes independently qualified.
     Verified,
-    /// Opt-in unstable caller-supplied data contract, synthetic verification only.
+    /// Opt-in caller-supplied data contract; consult scoped capabilities for actual-input evidence.
     Experimental,
     /// Proposed future adapter; no parser available.
     Planned,
@@ -1217,11 +1217,94 @@ pub fn provider_support() -> Vec<ProviderSupport> {
     use TournamentProvider::*;
     [
         (ChessResults, Verified, "Official XLSX export tables; real reference and synthetic qualification"),
-        (ChessCom, Experimental, "Caller-supplied bounded room JSON (including Events API envelopes); experimental pending owner qualification"),
+        (ChessCom, Experimental, "Caller-supplied bounded Events room JSON; scoped observed facts verified, provider-wide integration remains experimental"),
         (Lichess, Planned, "Documented broadcast snapshots; not implemented"),
         (FideTrf, Planned, "Local tournament report files; not implemented"),
         (SwissManager, Planned, "Lawful local tournament files; not implemented"),
     ].into_iter().map(|(provider,level,scope)| ProviderSupport{provider,level,scope:scope.to_owned(),fetch_supported:false}).collect()
+}
+
+/// Competition families for scoped Chess.com room-parser evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityFormat {
+    /// Supported standard individual Swiss format.
+    IndividualSwiss,
+    /// Individual round-robin variants.
+    IndividualRoundRobin,
+    /// Individual match/knockout observations, without official placement.
+    IndividualMatchKnockout,
+    /// Team match envelope with source-observed boards.
+    TeamMatch,
+    /// Other known team Swiss or round-robin formats.
+    TeamSwissRoundRobin,
+    /// Any room format, including unknown or conflicting format.
+    Any,
+}
+/// Independent capabilities, not a blanket provider endorsement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityKind {
+    /// Stable roster, pairings and schedule facts from caller-supplied data.
+    ObservedTables,
+    /// Observed standard game or board points.
+    ObservedPoints,
+    /// Provisional ordering, not official rank.
+    ProvisionalRanking,
+    /// Derived match points, only when caller attests complete scored boards.
+    AttestedMatchPoints,
+    /// Official published rank/placement.
+    OfficialRanking,
+    /// Fetch/auth/cache/live provider integration.
+    LiveTransport,
+}
+/// Evidence boundary for a narrowly specified room capability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityEvidence {
+    /// Actual caller-supplied observations independently checked.
+    Verified,
+    /// Synthetic/adversarial fixtures only or incomplete external oracle.
+    Experimental,
+    /// Not provided by this library.
+    Unsupported,
+}
+/// Scoped caller-supplied room support; does not change source authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomCapability {
+    /// Admitted competition format.
+    pub format: RoomCapabilityFormat,
+    /// Specific operation.
+    pub capability: RoomCapabilityKind,
+    /// Evidence level, not source authority or transport certification.
+    pub evidence: RoomCapabilityEvidence,
+    /// Precise limitation of the verified/experimental contract.
+    pub scope: String,
+}
+/// Query scoped Chess.com room capabilities without accessing any provider.
+pub fn chesscom_room_capabilities() -> Vec<RoomCapability> {
+    use RoomCapabilityEvidence::*;
+    use RoomCapabilityFormat::*;
+    use RoomCapabilityKind::*;
+    [
+        (IndividualSwiss, ObservedTables, Verified, "Caller-supplied standard Swiss identities, roster, pairings, schedule; six actual rooms, no coverage guarantee"),
+        (IndividualSwiss, ObservedPoints, Verified, "Standard game points including explicit byes; independent actual outcome sums"),
+        (IndividualSwiss, ProvisionalRanking, Experimental, "Derived SB/wins or validated provider override; official overlap is partial, not an official placement guarantee"),
+        (IndividualRoundRobin, ObservedTables, Experimental, "Synthetic/adversarial evidence only"),
+        (IndividualRoundRobin, ObservedPoints, Experimental, "Standard scoring only"),
+        (IndividualRoundRobin, ProvisionalRanking, Experimental, "Provisional only"),
+        (IndividualMatchKnockout, ObservedTables, Verified, "Caller-supplied observations; placements withheld"),
+        (IndividualMatchKnockout, ObservedPoints, Verified, "Observed score totals only, not knockout placements"),
+        (TeamMatch, ObservedTables, Verified, "Actual global-board team groups and identities; not evidence of match completion"),
+        (TeamMatch, ObservedPoints, Verified, "Observed board-point sums on two actual Olympiad inputs"),
+        (TeamMatch, AttestedMatchPoints, Verified, "Independent match-point sums on two actual inputs ONLY with separately attested board count and standard match rules"),
+        (TeamMatch, ProvisionalRanking, Experimental, "Only completed match-point observations; generic ordering differs from official tiebreak placement"),
+        (TeamSwissRoundRobin, ObservedTables, Experimental, "Synthetic/adversarial evidence only"),
+        (TeamSwissRoundRobin, ObservedPoints, Experimental, "Standard game scoring only"),
+        (TeamSwissRoundRobin, AttestedMatchPoints, Experimental, "Requires verified completion; synthetic evidence"),
+        (Any, OfficialRanking, Unsupported, "Use an explicitly linked verified official source; room observations are not official standings"),
+        (Any, LiveTransport, Unsupported, "Fetching, credentials, cache and provider availability belong to the host"),
+    ].into_iter().map(|(format,capability,evidence,scope)|RoomCapability{format,capability,evidence,scope:scope.to_owned()}).collect()
 }
 
 /// Request only the room views an application actually needs. Stable output order

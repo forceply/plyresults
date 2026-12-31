@@ -73,11 +73,23 @@ pub fn derive_partial_chesscom_room_with_scope(
     validate_js_numeric(&room)?;
     // An internally inconsistent declared roster cannot be safely repaired by
     // quarantining games; fail loudly instead of choosing an arbitrary anchor.
-    let roster_only = ChessComRoom {
-        players: room.players.clone(),
-        ..Default::default()
+    let multiple_claims = |p: &ChessComPlayer, scalar_id: Option<&str>| {
+        usize::from(trimmed(Some(&p.username)).is_some())
+            + usize::from(valid_fide(p.fide_id.as_deref()).is_some())
+            + usize::from(
+                trimmed(p.id.as_deref())
+                    .or_else(|| trimmed(scalar_id))
+                    .is_some(),
+            )
+            > 1
     };
-    IdentityIndex::create(&roster_only, limits.max_players)?;
+    if room.players.iter().any(|p| multiple_claims(p, None)) {
+        let roster_only = ChessComRoom {
+            players: room.players.clone(),
+            ..Default::default()
+        };
+        IdentityIndex::create(&roster_only, limits.max_players)?;
+    }
     let mut conflicts = vec![None; room.games.len()];
     let lookup = RoundLookup::new(&room.rounds);
     // A scoped ID is disambiguated only with an explicitly asserted round
@@ -404,7 +416,24 @@ pub fn derive_partial_chesscom_room_with_scope(
                 }
             }
         };
-    quarantine_identity_conflicts(&room, &mut conflicts);
+    // A single-key observation cannot add an identity edge. With no
+    // declared roster anchors, a fully consistent strict index also proves
+    // that no component needs quarantine; reuse that index rather than
+    // building a second union-find graph. Any conflict uses the full path.
+    let prevalidated = if room.players.is_empty() && conflicts.iter().all(Option::is_none) {
+        IdentityIndex::create(&room, limits.max_players).ok()
+    } else {
+        None
+    };
+    if prevalidated.is_none()
+        && room.games.iter().enumerate().any(|(i, g)| {
+            conflicts[i].is_none()
+                && (multiple_claims(&g.white, g.white_id.as_deref())
+                    || multiple_claims(&g.black, g.black_id.as_deref()))
+        })
+    {
+        quarantine_identity_conflicts(&room, &mut conflicts);
+    }
 
     // Partition without copying game payloads, keeping source ordinals.
     let n = room.games.len();
@@ -426,14 +455,17 @@ pub fn derive_partial_chesscom_room_with_scope(
     }
     // Identity graph uses only admissible retained games and roster. Reuse it
     // if no subsequent game exclusion affects the graph.
-    let identities = IdentityIndex::create(&room, limits.max_players)?;
+    let identities = match prevalidated {
+        Some(index) => index,
+        None => IdentityIndex::create(&room, limits.max_players)?,
+    };
     let kind = event_kind(&room, &identities);
     let stable_affiliations =
         (kind == EventKind::Team).then(|| StableTeamAffiliations::new(&room.players));
     let mut secondary_conflicts = 0;
     for (i, game) in kept_indices.iter().copied().zip(&room.games) {
-        let a = identities.resolve(&game.white);
-        let b = identities.resolve(&game.black);
+        let a = identities.resolve_with_id(&game.white, game.white_id.as_deref());
+        let b = identities.resolve_with_id(&game.black, game.black_id.as_deref());
         let conflict = if a.is_some() && a == b {
             Some(RoomConflict::SelfPairing)
         } else if let Some(stable) = &stable_affiliations {
@@ -542,6 +574,7 @@ pub fn derive_partial_chesscom_room_with_scope(
         DeriveOptions {
             include_supplementary: false,
             include_pairings: true,
+            include_identity_map: false,
             kind_override: has_conflict.then_some(kind),
             completion_guard: has_conflict.then_some(&completion_guard),
             stable_affiliations: stable_affiliations.as_ref(),

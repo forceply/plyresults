@@ -28,3 +28,11 @@ Public CI SHALL verify all checksum-bound anonymous fixture contracts and determ
 #### Scenario: Authorized local capture verification
 - **WHEN** an authorized exact capture is supplied to the manual verifier
 - **THEN** its SHA-256, non-identifying conservation and score checks are recorded without transmitting or printing raw provider data.
+
+
+### Requirement: Scoped capability admission
+The library SHALL expose typed room-format and capability evidence independent of provider-wide support and source authority. Verified caller-supplied observation parsing SHALL NOT imply official ranking, complete coverage or live transport.
+
+#### Scenario: Capability query
+- **WHEN** a consumer queries scoped room capabilities
+- **THEN** it can distinguish verified individual Swiss observation/points and qualified team observation/attested match-point scope from experimental ordering and unsupported official ranking/live transport, with identical native and WASM metadata.

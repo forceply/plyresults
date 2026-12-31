@@ -21,6 +21,8 @@ PlyResults makes chess tournament information reusable in native applications, w
 
 > **Install 0.2.1:** [Rust crate](https://crates.io/crates/plyresults/0.2.1) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.2.1). Native and npm releases use the same Rust semantic core.
 
+> **0.3.0 release candidate (unpublished):** bounded Chess.com Events room envelopes with scoped verified caller-supplied observation parsing, stable numeric/FIDE identities, conservative ranking and match scoring, plus typed `chesscomRoomCapabilities()`. The currently published versions remain 0.2.1. [Candidate scope and migration](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
+
 > **New in 0.2.1:** extends experimental caller-projected room observations with conflict quarantine, preservation of source occurrences, accepted/coalesced counts, conservative affected-round completion and optional explicitly attested round-local game IDs. Strict 0.2.0 room and verified XLSX interfaces remain unchanged. New Rust API: derive_partial_chesscom_room / derive_partial_chesscom_room_with_scope; Node/Web: parsePartialChessComRoom(bytes, limits?, identityScope?). Default scope is room-global. This is not live Chess.com data-source verification.
 
 ## Unified tournament model
@@ -30,7 +32,7 @@ One typed model for standings, starting lists, games, team matches, round schedu
 | Source | Support | Scope |
 |---|---|---|
 | Chess-results | **Verified** | Official published XLSX table contract; independently checked real and synthetic outcomes |
-| Chess.com | **Experimental** | Explicit opt-in caller-supplied room JSON; synthetic tests only; no verified live feed |
+| Chess.com | **Experimental provider-wide; scoped verified parser (0.3.0 RC)** | Caller-supplied known-format observations and standard points; 12 privately qualified actual rooms; provisional ranking is not official, no live transport |
 | Lichess broadcasts | **Planned** | Documented snapshot adapter not yet implemented |
 | FIDE TRF | **Planned** | Local report file adapter not yet implemented |
 | Swiss-Manager | **Planned** | Local tournament file adapter not yet implemented |

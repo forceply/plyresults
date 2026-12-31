@@ -506,3 +506,32 @@ fn cross_provider_canonical_parity_and_events_api_namespaces() {
         *cc_standings
     );
 }
+
+#[test]
+fn scoped_room_capability_evidence_does_not_claim_official_or_live_support() {
+    let caps = chesscom_room_capabilities();
+    assert!(
+        caps.iter()
+            .any(|c| c.format == RoomCapabilityFormat::IndividualSwiss
+                && c.capability == RoomCapabilityKind::ObservedTables
+                && c.evidence == RoomCapabilityEvidence::Verified)
+    );
+    assert!(
+        caps.iter()
+            .filter(|c| matches!(
+                c.capability,
+                RoomCapabilityKind::OfficialRanking | RoomCapabilityKind::LiveTransport
+            ))
+            .all(|c| c.evidence == RoomCapabilityEvidence::Unsupported)
+    );
+    assert!(
+        caps.iter()
+            .filter(|c| c.capability == RoomCapabilityKind::ProvisionalRanking)
+            .all(|c| c.evidence != RoomCapabilityEvidence::Verified)
+    );
+    assert!(provider_support().iter().all(|p| !p.fetch_supported));
+    assert_eq!(
+        serde_json::from_slice::<Vec<RoomCapability>>(&serde_json::to_vec(&caps).unwrap()).unwrap(),
+        caps
+    );
+}

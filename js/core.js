@@ -95,6 +95,9 @@ export function createApi(ensureReady) {
     providerSupport() {
       return callJson(wasm.provider_support_json);
     },
+    chesscomRoomCapabilities() {
+      return callJson(wasm.chesscom_room_capabilities_json);
+    },
     parseTournamentXlsx(bytes, kind, context, limits) {
       return callJson(wasm.parse_tournament_xlsx_json, toUint8Array(bytes), kind ?? undefined,
         serializeLimits(context), serializeLimits(limits));

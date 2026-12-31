@@ -446,6 +446,18 @@ export interface TournamentSnapshot {
   view: TournamentView; provider_details: ProviderDetails | null; warnings: ParseWarning[];
 }
 export function providerSupport(): ProviderSupport[];
+export type RoomCapabilityFormat = 'individual_swiss' | 'individual_round_robin' | 'individual_match_knockout' | 'team_match' | 'team_swiss_round_robin' | 'any';
+export type RoomCapabilityKind = 'observed_tables' | 'observed_points' | 'provisional_ranking' | 'attested_match_points' | 'official_ranking' | 'live_transport';
+export type RoomCapabilityEvidence = 'verified' | 'experimental' | 'unsupported';
+export interface RoomCapability {
+  format: RoomCapabilityFormat;
+  capability: RoomCapabilityKind;
+  evidence: RoomCapabilityEvidence;
+  scope: string;
+}
+/** Scope-specific parser evidence, never a provider transport/official-ranking guarantee. */
+export function chesscomRoomCapabilities(): RoomCapability[];
+
 export function parseTournamentXlsx(bytes: BinaryInput, kind?: TableKind | null,
   context?: ChessResultsContext, limits?: ParseLimitsInput): TournamentSnapshot;
 

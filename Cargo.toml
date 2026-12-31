@@ -1,6 +1,6 @@
 [package]
 name = "plyresults"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -10,7 +10,7 @@ homepage = "https://forceply.com/libraries/plyresults"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = ["crates-io"]
+publish = false
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -26,6 +26,9 @@ include = [
     "docs/qualification/plyresults-020/RELEASE-SCOPE.md",
     "docs/qualification/plyresults-021/RELEASE-SCOPE.md",
     "docs/PROVENANCE_AND_COMPARISONS.md",
+    "docs/qualification/plyresults-030/RELEASE-SCOPE.md",
+    "docs/RELEASE-NOTES-0.3.0.md",
+    "qualification/chesscom-real-manifest.json",
 ]
 
 [lib]

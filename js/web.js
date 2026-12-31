@@ -51,6 +51,7 @@ export { PlyResultsError, SCHEMA_VERSION };
 export const {
   factOrMissing,
   providerSupport,
+  chesscomRoomCapabilities,
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,
   parseExperimentalChessComRoom,

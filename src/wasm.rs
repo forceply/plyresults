@@ -300,6 +300,12 @@ pub fn provider_support_json() -> Result<String, JsValue> {
     to_js_json(&crate::tournament::provider_support())
 }
 
+/// Return verified/experimental scoped room capabilities without network access.
+#[wasm_bindgen]
+pub fn chesscom_room_capabilities_json() -> Result<String, JsValue> {
+    to_js_json(&crate::tournament::chesscom_room_capabilities())
+}
+
 fn parse_snapshot_context(
     context_json: Option<String>,
     limits: &ParseLimits,

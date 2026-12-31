@@ -62,3 +62,14 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 0.2.1 candidate adds experimental partial room observations with explicit
 occurrence accounting and typed quarantine; strict existing projections and
 verified spreadsheet support remain unchanged. No partial live provider claim.
+
+## 0.3.0 release candidate: scoped caller-supplied room evidence
+
+The public 0.2.1 release remains unchanged. The unpublished candidate exposes
+`chesscom_room_capabilities()` / `chesscomRoomCapabilities()` to distinguish
+verified actual-input observation parsing from synthetic-only formats and
+unsupported official rankings or transport. The provider-wide Chess.com
+support matrix remains experimental; scoped parser evidence is not a claim
+about source availability, complete coverage or official ranking. See
+[0.3.0 candidate scope](qualification/plyresults-030/RELEASE-SCOPE.md) and
+[room provenance](CHESSCOM_ROOM_PROVENANCE.md).

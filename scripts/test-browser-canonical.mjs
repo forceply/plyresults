@@ -38,8 +38,8 @@ try{for(const engine of ['chromium','firefox','webkit']){
       outputs.push(normal);
     }
     let spoofRejected=false;try{api.parseTournamentXlsx({[Symbol.toStringTag]:'ArrayBuffer'})}catch(e){spoofRejected=e.detail==='invalid_bytes_input'}
-    return {outputs,support:api.providerSupport(),spoofRejected};
+    return {outputs,support:api.providerSupport(),capabilities:api.chesscomRoomCapabilities(),spoofRejected};
   },specimens.map(({data,...s})=>s));
-  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());assert.equal(actual.spoofRejected,true);console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
+  assert.deepStrictEqual(actual.outputs,expected,engine);assert.deepStrictEqual(actual.support,nodeApi.providerSupport());assert.deepStrictEqual(actual.capabilities,nodeApi.chesscomRoomCapabilities());assert.equal(actual.spoofRejected,true);console.log(`PASS ${engine}: ${specimens.length} exact canonical result/error cases and support metadata`);
  }finally{await browser.close();}
 }}finally{await new Promise(resolve=>server.close(resolve));}

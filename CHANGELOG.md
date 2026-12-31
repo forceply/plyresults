@@ -2,6 +2,15 @@
 
 All notable changes to PlyResults are documented in this file.
 
+## [0.3.0] - Release candidate (unpublished)
+
+- Admit bounded Chess.com Events room envelopes with genuine numeric/FIDE/user identities, stable IDs in canonical roster and pairings, scored byes, explicit unfinished-state precedence, and forfeits.
+- Support verified caller-supplied individual Swiss observations and standard points, match/knockout observations without official placement, and actual team board grouping/observed scores. Match points require attested complete scored boards; official rankings and live transport are not provided.
+- Add `chesscom_room_capabilities()` / `chesscomRoomCapabilities()`, distinguishing verified scoped parsing from provider-wide experimental status and unsupported official ranking/transport.
+- Withhold canonical standings and ranks for unknown, conflicting, nonranking or unsupported scoring formats; omit team ranking when completed match points are unknown. Partial mode quarantines inconsistent identity components, strict mode rejects.
+- Source compatibility: expanded public Rust room structs and enums require consumers to update explicit struct literals/exhaustive matches. Existing verified Chess-results XLSX contracts are unchanged.
+- Twelve actual local observations (16,618 game occurrences), checksum-bound anonymous fixtures, generated room workloads, native/Node/Web parity and hosted qualification; no private provider data redistributed. See [release scope](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
+
 ## [0.2.1] - 2026-12-29
 
 - Add opt-in partial observation admission for the existing experimental Chess.com room adapter, retaining every original typed occurrence and explicit accepted, coalesced and quarantined counts. Strict behavior and verified Chess-results APIs are unchanged.

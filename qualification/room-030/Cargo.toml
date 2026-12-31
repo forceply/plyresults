@@ -1,0 +1,13 @@
+[package]
+name = "plyresults-room-030-qualification"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[dependencies]
+candidate = { package = "plyresults", path = "../..", features = ["room-json"] }
+published = { package = "plyresults", version = "=0.2.1", features = ["room-json"] }
+serde_json = "1.0.157"
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

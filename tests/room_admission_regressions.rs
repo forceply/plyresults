@@ -252,3 +252,35 @@ fn unsupported_scoring_does_not_generate_tournament_ranks() {
             .all(|r| r.rank.is_none() && r.match_points.is_none())
     );
 }
+
+#[test]
+fn transitive_identity_conflict_is_rejected_even_without_roster() {
+    // Each direct edge is individually functional, but the connected graph
+    // joins two different usernames through the same FIDE/provider identity.
+    let v = run(
+        json!([
+            {"id":1,"roundId":1,"white":{"username":"a","fideId":"100"},"black":{"id":10},"result":"1-0"},
+            {"id":2,"roundId":1,"white":{"fideId":"100","id":1},"black":{"id":11},"result":"1-0"},
+            {"id":3,"roundId":1,"white":{"id":1,"username":"b"},"black":{"id":12},"result":"1-0"},
+            {"id":4,"roundId":1,"white":{"id":13},"black":{"id":14},"result":"0-1"}
+        ]),
+        Some("swiss"),
+        None,
+    );
+    for reverse in [false, true] {
+        let mut r = v.clone();
+        if reverse {
+            r["games"].as_array_mut().unwrap().reverse();
+        }
+        let bytes = serde_json::to_vec(&r).unwrap();
+        assert!(derive_chesscom_room_json(&bytes, &RoomLimits::default()).is_err());
+        let p = derive_partial_chesscom_room_json(&bytes, &RoomLimits::default()).unwrap();
+        assert_eq!(p.accepted_occurrences, 1);
+        assert_eq!(p.quarantined.len(), 3);
+        assert!(
+            p.quarantined
+                .iter()
+                .all(|q| q.reason == RoomConflict::ConflictingPlayerIdentity)
+        );
+    }
+}
