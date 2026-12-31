@@ -1,0 +1,212 @@
+{
+  "room": {
+    "id": 9101,
+    "slug": "synthetic-online-terminations",
+    "name": "Synthetic Online Terminations Swiss",
+    "indexName": "MainIndex",
+    "eventType": "swiss",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "timeControl": "180+2"
+  },
+  "groups": [
+    {
+      "id": 91,
+      "roomId": 9101,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 9111,
+      "roomId": 9101,
+      "groupId": 91,
+      "slug": "01",
+      "startAt": "2026-12-20T10:00:00.000Z"
+    },
+    {
+      "id": 9112,
+      "roomId": 9101,
+      "groupId": 91,
+      "slug": "02",
+      "startAt": "2026-12-20T11:00:00.000Z"
+    },
+    {
+      "id": 9113,
+      "roomId": 9101,
+      "groupId": 91,
+      "slug": "03",
+      "startAt": "2026-12-20T12:00:00.000Z"
+    },
+    {
+      "id": 9114,
+      "roomId": 9101,
+      "groupId": 91,
+      "slug": "04",
+      "startAt": "2026-12-20T13:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 9121,
+      "roomId": 9101,
+      "roundId": 9111,
+      "board": 1,
+      "whiteId": 1001,
+      "blackId": 1002,
+      "whiteTitle": "",
+      "blackTitle": " ",
+      "result": "1/2-1/2",
+      "termination": "forfeit",
+      "white": {
+        "id": 1001,
+        "name": "PlayerOne",
+        "fideId": 981001,
+        "elo": 2100
+      },
+      "black": {
+        "id": 1002,
+        "name": "PlayerTwo",
+        "fideId": 981002,
+        "elo": 2150
+      }
+    },
+    {
+      "id": 9122,
+      "roomId": 9101,
+      "roundId": 9111,
+      "board": 2,
+      "whiteId": 1003,
+      "blackId": 1004,
+      "result": "0-0",
+      "termination": "aborted",
+      "white": {
+        "id": 1003,
+        "name": "PlayerThree",
+        "fideId": 981003,
+        "elo": 2050
+      },
+      "black": {
+        "id": 1004,
+        "name": "PlayerFour",
+        "fideId": 981004,
+        "elo": 2080
+      }
+    },
+    {
+      "id": 9123,
+      "roomId": 9101,
+      "roundId": 9112,
+      "board": 1,
+      "whiteId": 1001,
+      "blackId": 1003,
+      "result": "0-0",
+      "termination": "double-forfeit",
+      "white": {
+        "id": 1001,
+        "name": "PlayerOne",
+        "fideId": 981001,
+        "elo": 2100
+      },
+      "black": {
+        "id": 1003,
+        "name": "PlayerThree",
+        "fideId": 981003,
+        "elo": 2050
+      }
+    },
+    {
+      "id": 9124,
+      "roomId": 9101,
+      "roundId": 9112,
+      "board": 2,
+      "whiteId": 1002,
+      "blackId": 1004,
+      "result": "1-0",
+      "termination": "abandoned",
+      "white": {
+        "id": 1002,
+        "name": "PlayerTwo",
+        "fideId": 981002,
+        "elo": 2150
+      },
+      "black": {
+        "id": 1004,
+        "name": "PlayerFour",
+        "fideId": 981004,
+        "elo": 2080
+      }
+    },
+    {
+      "id": 9125,
+      "roomId": 9101,
+      "roundId": 9113,
+      "board": 1,
+      "whiteId": 1001,
+      "blackId": 1004,
+      "result": "1/2-1/2",
+      "termination": "timevsinsufficient",
+      "white": {
+        "id": 1001,
+        "name": "PlayerOne",
+        "fideId": 981001,
+        "elo": 2100
+      },
+      "black": {
+        "id": 1004,
+        "name": "PlayerFour",
+        "fideId": 981004,
+        "elo": 2080
+      }
+    },
+    {
+      "id": 9126,
+      "roomId": 9101,
+      "roundId": 9113,
+      "board": 2,
+      "whiteId": 1002,
+      "blackId": 1003,
+      "result": "1/2-1/2",
+      "termination": "50move",
+      "white": {
+        "id": 1002,
+        "name": "PlayerTwo",
+        "fideId": 981002,
+        "elo": 2150
+      },
+      "black": {
+        "id": 1003,
+        "name": "PlayerThree",
+        "fideId": 981003,
+        "elo": 2050
+      }
+    },
+    {
+      "id": 9127,
+      "roomId": 9101,
+      "roundId": 9114,
+      "board": 1,
+      "whiteId": 1004,
+      "blackId": 1001,
+      "result": "1-0",
+      "termination": "PlayerFour won by resignation",
+      "white": {
+        "id": 1004,
+        "name": "PlayerFour",
+        "fideId": 981004,
+        "elo": 2080
+      },
+      "black": {
+        "id": 1001,
+        "name": "PlayerOne",
+        "fideId": 981001,
+        "elo": 2100
+      }
+    }
+  ],
+  "cached": false
+}

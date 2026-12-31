@@ -505,6 +505,12 @@ pub(crate) fn unfinished_status(status: Option<&str>) -> Option<GameStatus> {
         _ => None,
     }
 }
+pub(crate) fn canonical_unplayed_status(g: &ChessComRoomGame) -> Option<GameStatus> {
+    unfinished_status(g.status.as_deref()).or_else(|| {
+        (folded(g.termination.as_deref().unwrap_or("")) == "aborted")
+            .then_some(GameStatus::Cancelled)
+    })
+}
 fn parse_bye_score(norm: &str) -> Option<(u64, u64)> {
     match norm {
         "1-0" => Some((4, 0)),
@@ -609,6 +615,33 @@ fn result_status_with_byes(
             },
         );
     }
+    // Aborted online games are commonly encoded as termination="aborted" with
+    // result="0-0" (or empty/"*"). Never classify them as double forfeits.
+    if term == "aborted" {
+        if !norm.is_empty() && norm != "*" && norm != "0-0" {
+            warn(
+                w,
+                "conflicting_result_status",
+                "Aborted termination conflicts with a scored result; score withheld.",
+            );
+        }
+        return (PairingStatus::Unplayed, None);
+    }
+    // Explicit double-forfeit termination maps unambiguously to 0-0 forfeit.
+    if matches!(term.as_ref(), "double-forfeit" | "double_forfeit") {
+        let p = match norm.as_ref() {
+            "0-0" | "0f-0f" | "" | "*" => Some((0, 0)),
+            _ => None,
+        };
+        if p.is_none() {
+            warn(
+                w,
+                "unknown_forfeit_score",
+                "Double-forfeit conflicts with the published result; score withheld.",
+            );
+        }
+        return (PairingStatus::Forfeit, p);
+    }
     // A recorded decisive/default result with termination Unplayed is a
     // non-played award, not a played win (independent official corroboration).
     // Never infer scoring from an empty or ambiguous termination/result.
@@ -629,6 +662,14 @@ fn result_status_with_byes(
             );
         }
         return (PairingStatus::Unplayed, None);
+    }
+    // Real provider rooms sometimes attach termination="forfeit" to drawn
+    // results (e.g. arbiter-adjudicated/overridden draws). Preserve the half
+    // point for each side as an awarded non-played result.
+    if (status == "forfeit" || term == "forfeit")
+        && matches!(norm.as_ref(), "½-½" | "1/2-1/2" | "0.5-0.5")
+    {
+        return (PairingStatus::Awarded, Some((2, 2)));
     }
     if status == "forfeit"
         || term == "forfeit"
@@ -1747,7 +1788,7 @@ fn individual(
                         first_bye: white_bye,
                         second_bye: black_bye,
                         result: nonempty(g.result.as_deref()),
-                        game_status: unfinished_status(g.status.as_deref()),
+                        game_status: canonical_unplayed_status(g),
                     });
                 }
                 rows.push(IndividualPairingRow {
@@ -2376,7 +2417,7 @@ fn team(
                             first_bye: fb,
                             second_bye: sb,
                             result: nonempty(g.result.as_deref()),
-                            game_status: unfinished_status(g.status.as_deref()),
+                            game_status: canonical_unplayed_status(g),
                         });
                     }
                     boards.push(project_team_board(g, *white_home, ix, status));
@@ -2486,7 +2527,7 @@ fn team(
                         first_bye: white_bye,
                         second_bye: black_bye,
                         result: nonempty(g.result.as_deref()),
-                        game_status: unfinished_status(g.status.as_deref()),
+                        game_status: canonical_unplayed_status(g),
                     }]);
                 }
                 rows.push(TeamPairingRow {

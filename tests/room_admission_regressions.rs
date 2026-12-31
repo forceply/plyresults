@@ -357,3 +357,179 @@ fn scored_unplayed_termination_is_a_nonplayed_award() {
         assert_eq!(projected.status, expected_status);
     }
 }
+
+#[test]
+fn forfeit_draw_aborted_double_forfeit_and_blank_observed_titles() {
+    // 1. termination="forfeit" / status="forfeit" with draw preserves ½-½ as Awarded (0 played wins, no unknown_forfeit_score)
+    for (st, term, res) in [
+        (None, Some("forfeit"), "1/2-1/2"),
+        (None, Some("forfeit"), "0.5-0.5"),
+        (Some("forfeit"), None, "1/2-1/2"),
+    ] {
+        let v = run(
+            json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"status":st,"termination":term,"result":res}]),
+            Some("swiss"),
+            None,
+        );
+        let t = core(&v);
+        assert!(
+            !t.warnings.iter().any(|w| w.code == "unknown_forfeit_score"),
+            "unexpected unknown_forfeit_score for {st:?} {term:?} {res}"
+        );
+        assert_eq!(t.standings.rows[0].game_points.as_deref(), Some("½"));
+        assert_eq!(t.standings.rows[1].game_points.as_deref(), Some("½"));
+        assert!(
+            t.standings
+                .rows
+                .iter()
+                .all(|r| r.values[1].as_deref() == Some("0"))
+        );
+        let c = canon(&v);
+        assert_eq!(
+            c.observed_games.as_ref().unwrap()[0].game.status,
+            GameStatus::Awarded
+        );
+        assert_eq!(
+            c.observed_games.as_ref().unwrap()[0].game.outcome,
+            Fact::NotApplicable
+        );
+        let projected = c
+            .views
+            .iter()
+            .find_map(|vw| match &vw.view {
+                TournamentView::Pairings { rounds, .. } => Some(&rounds[0].games[0]),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(projected.status, GameStatus::Awarded);
+        assert_eq!(projected.outcome, Fact::NotApplicable);
+    }
+
+    // 2. termination="aborted" with 0-0 / "" / "*" => Unplayed (legacy) / Cancelled (canonical), never Forfeit, no warning
+    for res in ["0-0", "", "*"] {
+        let v = run(
+            json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"termination":"aborted","result":res}]),
+            Some("swiss"),
+            None,
+        );
+        let t = core(&v);
+        assert!(
+            !t.warnings
+                .iter()
+                .any(|w| w.code == "conflicting_result_status")
+        );
+        assert!(
+            t.standings
+                .rows
+                .iter()
+                .all(|r| r.game_points.as_deref() == Some("0"))
+        );
+        let RoomPairings::Individual(p) = t.pairings else {
+            panic!()
+        };
+        assert_eq!(
+            p.rounds[0].rows[0].status,
+            plyresults::PairingStatus::Unplayed
+        );
+        let c = canon(&v);
+        assert_eq!(
+            c.observed_games.as_ref().unwrap()[0].game.status,
+            GameStatus::Cancelled
+        );
+        let projected = c
+            .views
+            .iter()
+            .find_map(|vw| match &vw.view {
+                TournamentView::Pairings { rounds, .. } => Some(&rounds[0].games[0]),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(projected.status, GameStatus::Cancelled);
+    }
+    // Aborted with decisive score withholds score and warns conflicting_result_status
+    let bad_abort = run(
+        json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"termination":"aborted","result":"1-0"}]),
+        Some("swiss"),
+        None,
+    );
+    let t = core(&bad_abort);
+    assert!(
+        t.warnings
+            .iter()
+            .any(|w| w.code == "conflicting_result_status")
+    );
+    assert!(
+        t.standings
+            .rows
+            .iter()
+            .all(|r| r.game_points.as_deref() == Some("0"))
+    );
+
+    // 3. Explicit double-forfeit / double_forfeit
+    for (term, res) in [
+        ("double-forfeit", "0-0"),
+        ("double_forfeit", "0f-0f"),
+        ("double-forfeit", ""),
+        ("double-forfeit", "*"),
+    ] {
+        let v = run(
+            json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"termination":term,"result":res}]),
+            Some("swiss"),
+            None,
+        );
+        let t = core(&v);
+        assert!(!t.warnings.iter().any(|w| w.code == "unknown_forfeit_score"));
+        assert!(
+            t.standings
+                .rows
+                .iter()
+                .all(|r| r.game_points.as_deref() == Some("0"))
+        );
+        let RoomPairings::Individual(p) = t.pairings else {
+            panic!()
+        };
+        assert_eq!(
+            p.rounds[0].rows[0].status,
+            plyresults::PairingStatus::Forfeit
+        );
+    }
+    let bad_df = run(
+        json!([{"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"termination":"double-forfeit","result":"1-0"}]),
+        Some("swiss"),
+        None,
+    );
+    let t = core(&bad_df);
+    assert!(t.warnings.iter().any(|w| w.code == "unknown_forfeit_score"));
+    assert!(
+        t.standings
+            .rows
+            .iter()
+            .all(|r| r.game_points.as_deref() == Some("0"))
+    );
+
+    // 4. Online terminations and blank game-level whiteTitle/blackTitle normalization in observed_games
+    let v = run(
+        json!([
+            {"id":1,"roundId":1,"white":{"id":1,"name":"A"},"black":{"id":2,"name":"B"},"whiteTitle":"","blackTitle":"  ","termination":"abandoned","result":"1-0"},
+            {"id":2,"roundId":1,"white":{"id":3,"name":"C"},"black":{"id":4,"name":"D"},"termination":"timevsinsufficient","result":"1/2-1/2"},
+            {"id":3,"roundId":1,"white":{"id":5,"name":"E"},"black":{"id":6,"name":"F"},"termination":"PlayerFive won by resignation","result":"1-0"}
+        ]),
+        Some("swiss"),
+        None,
+    );
+    let c = canon(&v);
+    let obs = c.observed_games.as_ref().unwrap();
+    assert_eq!(obs[0].game.status, GameStatus::Played);
+    assert_eq!(obs[1].game.status, GameStatus::Played);
+    assert_eq!(obs[2].game.status, GameStatus::Played);
+    if let Fact::Value(p) = &obs[0].game.first.participant {
+        assert_eq!(p.title, Fact::Missing);
+    } else {
+        panic!("expected white participant");
+    }
+    if let Fact::Value(p) = &obs[0].game.second.participant {
+        assert_eq!(p.title, Fact::Missing);
+    } else {
+        panic!("expected black participant");
+    }
+}

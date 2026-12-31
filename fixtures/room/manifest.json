@@ -19,7 +19,7 @@
       "expected_unplayed": 1,
       "expected_has_match_points": false,
       "expected_ranks_withheld": false,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "duplicate_display_name"
       ],
@@ -46,7 +46,8 @@
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "team.json",
@@ -86,7 +87,8 @@
           "0"
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "ambiguous.json",
@@ -109,7 +111,8 @@
       "expected_warnings_include": [],
       "expected_warnings_exclude": [],
       "expected_top": [],
-      "expected_partial_quarantined": null
+      "expected_partial_quarantined": null,
+      "expected_awarded": 0
     },
     {
       "name": "partial-conflicts.json",
@@ -132,7 +135,8 @@
       "expected_warnings_include": [],
       "expected_warnings_exclude": [],
       "expected_top": [],
-      "expected_partial_quarantined": 2
+      "expected_partial_quarantined": 2,
+      "expected_awarded": 0
     },
     {
       "name": "events-swiss-bye-override.json",
@@ -151,7 +155,7 @@
       "expected_unplayed": 0,
       "expected_has_match_points": false,
       "expected_ranks_withheld": false,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "tiebreaks_override_applied"
       ],
@@ -179,7 +183,8 @@
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-id-only-knockout.json",
@@ -198,7 +203,7 @@
       "expected_unplayed": 1,
       "expected_has_match_points": false,
       "expected_ranks_withheld": true,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "format_ranking_not_derived",
         "round_number_unknown"
@@ -210,13 +215,13 @@
         [
           null,
           "Squad One",
-          "1½",
+          "1\u00bd",
           null
         ],
         [
           null,
           "Squad Two",
-          "½",
+          "\u00bd",
           null
         ],
         [
@@ -226,7 +231,8 @@
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-match-federations.json",
@@ -245,7 +251,7 @@
       "expected_unplayed": 0,
       "expected_has_match_points": false,
       "expected_ranks_withheld": true,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "format_ranking_not_derived"
       ],
@@ -256,17 +262,18 @@
         [
           null,
           "Contender Two",
-          "1½",
+          "1\u00bd",
           null
         ],
         [
           null,
           "Contender One",
-          "½",
+          "\u00bd",
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-team-match-scoring.json",
@@ -297,17 +304,18 @@
         [
           "1",
           "TEA",
-          "1½",
+          "1\u00bd",
           "2"
         ],
         [
           "2",
           "TEB",
-          "½",
+          "\u00bd",
           "0"
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-olympiad-team-swiss.json",
@@ -338,7 +346,7 @@
         [
           "1",
           "Team Alpha",
-          "9½",
+          "9\u00bd",
           "6"
         ],
         [
@@ -350,7 +358,7 @@
         [
           "3",
           "Team Gamma",
-          "5½",
+          "5\u00bd",
           "2"
         ],
         [
@@ -360,7 +368,8 @@
           "1"
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-olympiad-no-expected-boards.json",
@@ -393,7 +402,7 @@
         [
           null,
           "Team Alpha",
-          "9½",
+          "9\u00bd",
           null
         ],
         [
@@ -405,7 +414,7 @@
         [
           null,
           "Team Gamma",
-          "5½",
+          "5\u00bd",
           null
         ],
         [
@@ -415,7 +424,8 @@
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-womens-world-blitz-live.json",
@@ -434,7 +444,7 @@
       "expected_unplayed": 1,
       "expected_has_match_points": false,
       "expected_ranks_withheld": false,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [],
       "expected_warnings_exclude": [
         "format_ranking_not_derived",
@@ -444,7 +454,7 @@
         [
           "1",
           "Player W4",
-          "1½",
+          "1\u00bd",
           null
         ],
         [
@@ -456,7 +466,7 @@
         [
           "3",
           "Player W3",
-          "½",
+          "\u00bd",
           null
         ],
         [
@@ -466,7 +476,8 @@
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-womens-world-match-same-fed.json",
@@ -485,7 +496,7 @@
       "expected_unplayed": 0,
       "expected_has_match_points": false,
       "expected_ranks_withheld": true,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "format_ranking_not_derived"
       ],
@@ -496,17 +507,18 @@
         [
           null,
           "Champion A",
-          "2½",
+          "2\u00bd",
           null
         ],
         [
           null,
           "Challenger B",
-          "1½",
+          "1\u00bd",
           null
         ]
       ],
-      "expected_partial_quarantined": 0
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
     },
     {
       "name": "events-empty-knockout.json",
@@ -525,12 +537,154 @@
       "expected_unplayed": 0,
       "expected_has_match_points": false,
       "expected_ranks_withheld": true,
-      "expected_scoring_basis": "assumed standard chess game scoring 1-½-0",
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
       "expected_warnings_include": [
         "format_ranking_not_derived"
       ],
       "expected_warnings_exclude": [],
       "expected_top": [],
+      "expected_partial_quarantined": 0,
+      "expected_awarded": 0
+    },
+    {
+      "name": "events-terminations-forfeit-aborted.json",
+      "bytes": 4203,
+      "sha256": "1fc1954daf0127dbc980311a3adcb4138f13fe2865b4b3ec4021cab909d69aa9",
+      "shape_class": "online-terminations-forfeit-draw-aborted",
+      "expect_ok": true,
+      "expected_error_detail": null,
+      "expected_kind": "player",
+      "expected_rows": 4,
+      "expected_rounds": 4,
+      "expected_games": 7,
+      "expected_matches": 0,
+      "expected_byes": 0,
+      "expected_forfeits": 1,
+      "expected_unplayed": 1,
+      "expected_awarded": 1,
+      "expected_cancelled_canonical": 1,
+      "expected_has_match_points": false,
+      "expected_ranks_withheld": false,
+      "expected_scoring_basis": "assumed standard chess game scoring 1-\u00bd-0",
+      "expected_warnings_include": [],
+      "expected_warnings_exclude": [
+        "unknown_forfeit_score",
+        "conflicting_result_status",
+        "unknown_result"
+      ],
+      "expected_top": [
+        [
+          "1",
+          "PlayerTwo",
+          "2",
+          null
+        ],
+        [
+          "2",
+          "PlayerFour",
+          "1\u00bd",
+          null
+        ],
+        [
+          "3",
+          "PlayerOne",
+          "1",
+          null
+        ],
+        [
+          "4",
+          "PlayerThree",
+          "\u00bd",
+          null
+        ]
+      ],
+      "expected_partial_quarantined": 0
+    },
+    {
+      "name": "events-team-round-robin-scheveningen.json",
+      "bytes": 2540,
+      "sha256": "57fb95d75016d5ceb12c681611b30903e9b466582c4c6176500abd6516605ad0",
+      "shape_class": "team-round-robin-scheveningen-raw",
+      "expect_ok": true,
+      "expected_error_detail": null,
+      "expected_kind": "team",
+      "expected_rows": 2,
+      "expected_rounds": 2,
+      "expected_games": 0,
+      "expected_matches": 2,
+      "expected_byes": 0,
+      "expected_forfeits": 0,
+      "expected_unplayed": 0,
+      "expected_awarded": 0,
+      "expected_cancelled_canonical": 0,
+      "expected_has_match_points": false,
+      "expected_ranks_withheld": true,
+      "expected_scoring_basis": "assumed 2-1-0 (game scoring 1-1/2)",
+      "expected_warnings_include": [
+        "assumed_match_scoring",
+        "partial_team_match",
+        "team_ranking_not_derived"
+      ],
+      "expected_warnings_exclude": [
+        "unknown_match_scoring",
+        "same_team_game"
+      ],
+      "expected_top": [
+        [
+          null,
+          "Club East",
+          "2\u00bd",
+          null
+        ],
+        [
+          null,
+          "Club West",
+          "1\u00bd",
+          null
+        ]
+      ],
+      "expected_partial_quarantined": 0
+    },
+    {
+      "name": "events-team-rr-forfeit-draw.json",
+      "bytes": 2494,
+      "sha256": "b3fa477ef5e33848f0b2dddb279d89d2f5bc32700f564c162b90d2f9ec717831",
+      "shape_class": "team-round-robin-forfeit-draw-attested",
+      "expect_ok": true,
+      "expected_error_detail": null,
+      "expected_kind": "team",
+      "expected_rows": 2,
+      "expected_rounds": 1,
+      "expected_games": 0,
+      "expected_matches": 1,
+      "expected_byes": 0,
+      "expected_forfeits": 2,
+      "expected_unplayed": 0,
+      "expected_awarded": 1,
+      "expected_cancelled_canonical": 0,
+      "expected_has_match_points": true,
+      "expected_ranks_withheld": false,
+      "expected_scoring_basis": "published w(1 1/2 0), t(2 1 0)",
+      "expected_warnings_include": [],
+      "expected_warnings_exclude": [
+        "unknown_forfeit_score",
+        "partial_team_match",
+        "unknown_match_scoring"
+      ],
+      "expected_top": [
+        [
+          "1",
+          "Home FC",
+          "2\u00bd",
+          "2"
+        ],
+        [
+          "2",
+          "Away FC",
+          "\u00bd",
+          "0"
+        ]
+      ],
       "expected_partial_quarantined": 0
     }
   ]

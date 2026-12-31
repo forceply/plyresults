@@ -1,0 +1,130 @@
+{
+  "room": {
+    "id": 9102,
+    "slug": "synthetic-scheveningen-team-rr",
+    "name": "Synthetic Scheveningen Prep",
+    "indexName": "MainIndex",
+    "eventType": "team-round-robin",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "timeControl": "900+10"
+  },
+  "groups": [
+    {
+      "id": 92,
+      "roomId": 9102,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 9211,
+      "roomId": 9102,
+      "groupId": 92,
+      "slug": "01",
+      "startAt": "2026-12-26T10:00:00.000Z"
+    },
+    {
+      "id": 9212,
+      "roomId": 9102,
+      "groupId": 92,
+      "slug": "02",
+      "startAt": "2026-12-26T12:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 9221,
+      "roomId": 9102,
+      "roundId": 9211,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "Club East",
+      "blackTeam": "Club West",
+      "whiteId": 2001,
+      "blackId": 2003,
+      "result": "1-0",
+      "white": {
+        "id": 2001,
+        "name": "East One",
+        "fideId": 982001
+      },
+      "black": {
+        "id": 2003,
+        "name": "West One",
+        "fideId": 982003
+      }
+    },
+    {
+      "id": 9222,
+      "roomId": 9102,
+      "roundId": 9211,
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "Club West",
+      "blackTeam": "Club East",
+      "whiteId": 2004,
+      "blackId": 2002,
+      "result": "1/2-1/2",
+      "white": {
+        "id": 2004,
+        "name": "West Two",
+        "fideId": 982004
+      },
+      "black": {
+        "id": 2002,
+        "name": "East Two",
+        "fideId": 982002
+      }
+    },
+    {
+      "id": 9223,
+      "roomId": 9102,
+      "roundId": 9212,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "Club East",
+      "blackTeam": "Club West",
+      "whiteId": 2002,
+      "blackId": 2003,
+      "result": "0-1",
+      "white": {
+        "id": 2002,
+        "name": "East Two",
+        "fideId": 982002
+      },
+      "black": {
+        "id": 2003,
+        "name": "West One",
+        "fideId": 982003
+      }
+    },
+    {
+      "id": 9224,
+      "roomId": 9102,
+      "roundId": 9212,
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "Club West",
+      "blackTeam": "Club East",
+      "whiteId": 2004,
+      "blackId": 2001,
+      "result": "0-1",
+      "white": {
+        "id": 2004,
+        "name": "West Two",
+        "fideId": 982004
+      },
+      "black": {
+        "id": 2001,
+        "name": "East One",
+        "fideId": 982001
+      }
+    }
+  ],
+  "cached": false
+}

@@ -32,7 +32,7 @@ function check(file,bytes,expected){
  if(expected.games!==undefined)assert.equal(games.length,expected.games);
  else {
   if(expected.expected_kind==='player')assert.equal(games.length,expected.expected_games);
-  for(const [name,status] of [['expected_byes','bye'],['expected_forfeits','forfeit']])assert.equal(games.filter(g=>g.status===status).length,expected[name],file);
+  for(const [name,status] of [['expected_byes','bye'],['expected_forfeits','forfeit'],['expected_awarded','awarded']])if(expected[name]!==undefined)assert.equal(games.filter(g=>g.status===status).length,expected[name],file);if(expected.expected_cancelled_canonical!==undefined)assert.equal(games.filter(g=>g.status==='cancelled').length,expected.expected_cancelled_canonical,file);
  }
  assert(v.views.every(x=>x.source.support==='experimental'&&x.source.authority==='derived_provisional'));
  if(expected.expected_partial_quarantined!==null&&expected.expected_partial_quarantined!==undefined){

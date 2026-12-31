@@ -1745,12 +1745,7 @@ pub fn project_experimental_chesscom_room(
                     black.provider_id = Fact::Value(id.to_owned());
                     black.id_namespace = Fact::Value(IdentityNamespace::ChessComPlayerId);
                 }
-                if matches!(white.title, Fact::Missing) {
-                    white.title = fact(&g.white_title);
-                }
-                if matches!(black.title, Fact::Missing) {
-                    black.title = fact(&g.black_title);
-                }
+
                 if matches!(white.rating, Fact::Missing) {
                     white.rating = g
                         .white_elo
@@ -1808,7 +1803,7 @@ pub fn project_experimental_chesscom_room(
                             side(black, Fact::Value(BoardColor::Black), Fact::Missing)
                         },
                         status: if status == PairingStatus::Unplayed {
-                            crate::room::unfinished_status(g.status.as_deref())
+                            crate::room::canonical_unplayed_status(g)
                                 .unwrap_or(GameStatus::Unplayed)
                         } else {
                             status.into()
