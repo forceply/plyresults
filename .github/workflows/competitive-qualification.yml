@@ -186,6 +186,16 @@ jobs:
         run: |
           set -euo pipefail
           cargo run --locked --release --manifest-path qualification/room-patch/Cargo.toml > "$RUNNER_TEMP/candidate-evidence/room-patch.jsonl"
+      - name: 0.3.0 matched room work vs published 0.2.1
+        if: github.ref == 'refs/heads/feat/chesscom-real-events-parser' || github.head_ref == 'feat/chesscom-real-events-parser'
+        run: |
+          set -euo pipefail
+          cargo run --locked --release --manifest-path qualification/room-030/Cargo.toml > "$RUNNER_TEMP/candidate-evidence/room-030-paired.jsonl"
+          npm install --prefix "$RUNNER_TEMP/room-030-baseline" --ignore-scripts --no-audit --no-fund --save-exact plyresults@0.2.1
+          node -e 'const p=require(process.argv[1]).packages["node_modules/plyresults"];if(p.version!=="0.2.1"||p.integrity!=="sha512-Cq8t//0Zg5ZVLKqsMzY3+/rjX5IDUnE42+qRZuHk+YQOn6R6vy8EtKCeq9CB6j62ZZU+guL0CHG+aeoB6YYLDA==")process.exit(1)' "$RUNNER_TEMP/room-030-baseline/package-lock.json"
+          node scripts/benchmark-room-030.mjs "$RUNNER_TEMP/room-030-baseline/node_modules/plyresults/pkg/node.js" > "$RUNNER_TEMP/candidate-evidence/room-030-wasm-paired.jsonl"
+          cp "$RUNNER_TEMP/room-030-baseline/package-lock.json" "$RUNNER_TEMP/candidate-evidence/room-030-npm-baseline.lock.json"
+          python qualification/wasm_candidate_bench.py --baseline-module "$RUNNER_TEMP/room-030-baseline/node_modules/plyresults/pkg/node.js" --calibrate-aa --candidate-module pkg/node.js --node qualification/node/bench.mjs --corpus "$RUNNER_TEMP/synth" --report "$RUNNER_TEMP/candidate-evidence/xlsx-current-021-wasm.json"
       - name: Require both candidate gates
         if: always()
         env:

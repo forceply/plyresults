@@ -197,6 +197,20 @@ const files = [
       ['Wertung1: Buchholz'],
     ]),
   },
+  ...[
+    ['individual-standings-time-control-de.xlsx', 'Bedenkzeit : 90 Minuten + 30 Sekunden'],
+    ['individual-standings-time-control-ambiguous.xlsx', 'Time control : 3+2'],
+  ].map(([name, clock]) => ({
+    name, op: 'standings', expect_ok: true,
+    bytes: buildXlsx([
+      ['Synthetic clock metadata'],
+      [clock],
+      ['Final Ranking after 1 Rounds'],
+      ['Rk.', 'SNo', 'Name', 'FED', 'Rtg', 'Pts'],
+      ['1', '1', 'Synthetic A', 'GER', '2100', '1'],
+      ['2', '2', 'Synthetic B', 'GER', '2000', '0'],
+    ]),
+  })),
   {
     name: 'starting-list-individual.xlsx',
     op: 'starting_list',
@@ -257,6 +271,25 @@ const files = [
       ['1', '1', 'GM', 'Alpha, First', '2710', '0', '1 - 0', '0', 'WGM', 'Beta, Second', '2520', '2'],
       ['2', '3', '', 'Gamma, Unrated', '0', '0', '+ - -', '0', '', 'Delta, Fourth', '2100', '4'],
       ['3', '5', '', 'Epsilon, Fifth', '1950', '0', '1', '', '', 'bye', '', ''],
+    ]),
+  },
+  {
+    name: 'individual-unpaired-art2.xlsx',
+    op: 'individual_pairings',
+    expect_ok: true,
+    bytes: buildXlsx([
+      ['Synthetic Open'],
+      ['Pairings/Results'],
+      ['Round 8 on 2026/12/31 at 12.00 PM'],
+      ['Bo.','','White','Rtg','Pts.','Result ','Pts.','','Black','Rtg'],
+      ['1','','Player A','1500','3½','0','','','not paired',''],
+      ['2','','Player B','1500','3½','0','','','nicht gepaart',''],
+      ['3','','Player C','1500','3½','0','','','без пары',''],
+      ['4','','Player D','1500','3½','','','','',''],
+      ['5','','Player E','1500','3½','1','','','bye',''],
+      ['6','','Player F','1500','3½','','3½','','Player G','1500'],
+      ['7','','Player H','1500','3½','0 - 1','3½','','Player I','1500'],
+      ['8','','Player J','1500','3½','- - +','3½','','Player K','1500'],
     ]),
   },
   {

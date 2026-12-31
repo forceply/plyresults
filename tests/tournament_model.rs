@@ -81,7 +81,7 @@ fn every_sheet_round_trips_exact_legacy_and_lean_view() {
         assert!(lean.omitted_provider_detail);
         assert!(lean.provider_details.is_none());
         assert_eq!(rich.source.authority, Authority::OfficialPublished);
-        assert_eq!(rich.source.support, SupportLevel::Verified);
+        assert_eq!(rich.source.support, SupportLevel::OfficiallySupported);
         assert!(
             matches!(rich.provider_details,Some(ProviderDetails::ChessResults{sheet,..}) if sheet==legacy)
         );
@@ -193,11 +193,11 @@ fn source_context_is_validated_and_unknown_scope_not_invented() {
             .map(|p| p.level)
             .collect::<Vec<_>>(),
         vec![
-            SupportLevel::Verified,
+            SupportLevel::OfficiallySupported,
+            SupportLevel::UnofficiallySupported,
             SupportLevel::Experimental,
-            SupportLevel::Planned,
-            SupportLevel::Planned,
-            SupportLevel::Planned
+            SupportLevel::Experimental,
+            SupportLevel::Experimental
         ]
     );
     assert!(provider_support().iter().all(|p| !p.fetch_supported));
@@ -248,7 +248,7 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
         assert!(!rich.derivation.authoritative);
         assert_eq!(rich.views.len(), 4);
         for (r, l) in rich.views.iter().zip(&lean.views) {
-            assert_eq!(r.source.support, SupportLevel::Experimental);
+            assert_eq!(r.source.support, SupportLevel::UnofficiallySupported);
             assert_eq!(r.source.authority, Authority::DerivedProvisional);
             assert_eq!(r.view, l.view);
             assert!(l.provider_details.is_none());
@@ -261,10 +261,17 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
             panic!()
         };
         assert_eq!(rows.len(), legacy.standings.rows.len());
-        assert!(
-            rows.iter()
-                .all(|r| r.participant.provider_id == Fact::Missing)
-        );
+        if legacy.standings.kind == plyresults::EventKind::Player {
+            assert!(
+                rows.iter()
+                    .all(|r| matches!(r.participant.provider_id, Fact::Value(_)))
+            );
+        } else {
+            assert!(
+                rows.iter()
+                    .all(|r| r.participant.provider_id == Fact::Missing)
+            );
+        }
         assert!(
             rich.observed_games
                 .as_ref()
@@ -412,4 +419,221 @@ fn design_level_future_facts_round_trip_without_provider_admission() {
         serde_json::from_slice::<TournamentView>(&serde_json::to_vec(&view).unwrap()).unwrap(),
         view
     );
+}
+
+#[cfg(feature = "room-json")]
+#[test]
+fn cross_provider_canonical_parity_and_events_api_namespaces() {
+    use plyresults::room::RoomLimits;
+    // 1. Chess-results official XLSX individual standings vs Chess.com Events API Swiss standings
+    let xlsx_bytes =
+        include_bytes!("../fixtures/admitted/individual-standings-multilingual-de.xlsx");
+    let cr_snap = parse_tournament_xlsx(
+        xlsx_bytes,
+        Some(plyresults::TableKind::Standings),
+        &ChessResultsContext::default(),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    let cc_bytes = include_bytes!("../fixtures/room/events-swiss-bye-override.json");
+    let cc_env = parse_experimental_chesscom_room(
+        cc_bytes,
+        &ExperimentalRoomContext {
+            include_observations: true,
+            event_id: Some("synthetic-events-swiss".into()),
+            ..Default::default()
+        },
+        &RoomLimits::default(),
+    )
+    .unwrap();
+    let cc_standings = cc_env
+        .views
+        .iter()
+        .find(|v| matches!(v.view, TournamentView::Standings { .. }))
+        .unwrap();
+
+    // Shared schema version and distinct honest provenance
+    assert_eq!(cr_snap.schema_version, cc_standings.schema_version);
+    assert_eq!(cr_snap.source.provider, TournamentProvider::ChessResults);
+    assert_eq!(cr_snap.source.support, SupportLevel::OfficiallySupported);
+    assert_eq!(cc_standings.source.provider, TournamentProvider::ChessCom);
+    assert_eq!(
+        cc_standings.source.support,
+        SupportLevel::UnofficiallySupported
+    );
+    assert_eq!(
+        cc_standings.source.input_contract,
+        ProviderInputContract::UnofficialProviderEnvelope
+    );
+    assert_eq!(cc_standings.source.authority, Authority::DerivedProvisional);
+
+    let (
+        TournamentView::Standings {
+            participant_kind: cr_kind,
+            ..
+        },
+        TournamentView::Standings {
+            participant_kind: cc_kind,
+            rows: cc_rows,
+            match_points_meaning,
+            ..
+        },
+    ) = (&cr_snap.view, &cc_standings.view)
+    else {
+        panic!("expected standings views");
+    };
+    assert_eq!(*cr_kind, plyresults::EventKind::Player);
+    assert_eq!(*cc_kind, plyresults::EventKind::Player);
+    assert_eq!(*match_points_meaning, Fact::Missing);
+    assert!(cc_rows.iter().all(|r| r.match_points == Fact::Missing));
+
+    // Observed players/games carry ChessComPlayerId namespace (never synthesized usernames)
+    let obs_games = cc_env.observed_games.as_ref().unwrap();
+    assert_eq!(obs_games.len(), 6);
+    let bye_game = obs_games
+        .iter()
+        .find(|g| g.game.provider_id == Fact::Value("5002".into()))
+        .unwrap();
+    assert_eq!(bye_game.game.status, GameStatus::Bye);
+    assert_eq!(bye_game.game.second.participant, Fact::NotApplicable);
+    if let Fact::Value(p) = &bye_game.game.first.participant {
+        assert_eq!(p.provider_id, Fact::Value("203".into()));
+        assert_eq!(
+            p.id_namespace,
+            Fact::Value(IdentityNamespace::ChessComPlayerId)
+        );
+    } else {
+        panic!("expected white participant on bye game");
+    }
+
+    // Round-trip serialization parity
+    assert_eq!(
+        serde_json::from_slice::<TournamentSnapshot>(&serde_json::to_vec(cc_standings).unwrap())
+            .unwrap(),
+        *cc_standings
+    );
+}
+
+#[test]
+fn scoped_room_capability_evidence_does_not_claim_official_or_live_support() {
+    let caps = chesscom_room_capabilities();
+    assert!(
+        caps.iter()
+            .any(|c| c.format == RoomCapabilityFormat::IndividualSwiss
+                && c.capability == RoomCapabilityKind::ObservedTables
+                && c.evidence == RoomCapabilityEvidence::Verified)
+    );
+    assert!(
+        caps.iter()
+            .filter(|c| matches!(
+                c.capability,
+                RoomCapabilityKind::OfficialRanking | RoomCapabilityKind::LiveTransport
+            ))
+            .all(|c| c.evidence == RoomCapabilityEvidence::Unsupported)
+    );
+    assert!(
+        caps.iter()
+            .filter(|c| c.capability == RoomCapabilityKind::ProvisionalRanking)
+            .all(|c| c.evidence != RoomCapabilityEvidence::Verified)
+    );
+    assert!(provider_support().iter().all(|p| !p.fetch_supported));
+    assert_eq!(
+        serde_json::from_slice::<Vec<RoomCapability>>(&serde_json::to_vec(&caps).unwrap()).unwrap(),
+        caps
+    );
+}
+
+#[test]
+fn three_tier_provider_support_is_independent_of_acquisition_and_fact_authority() {
+    use ProviderInputContract::*;
+    use ProviderParserEvidence::*;
+    use SupportLevel::*;
+    use TournamentProvider::*;
+    let support = provider_support();
+    let expected = [
+        (
+            ChessResults,
+            OfficiallySupported,
+            DocumentedProviderExport,
+            QualifiedWithinScope,
+        ),
+        (
+            ChessCom,
+            UnofficiallySupported,
+            UnofficialProviderEnvelope,
+            QualifiedWithinScope,
+        ),
+        (Lichess, Experimental, Unspecified, NotImplemented),
+        (FideTrf, Experimental, Unspecified, NotImplemented),
+        (SwissManager, Experimental, Unspecified, NotImplemented),
+    ];
+    assert_eq!(support.len(), expected.len());
+    for (actual, (provider, level, input_contract, parser_evidence)) in support.iter().zip(expected)
+    {
+        assert_eq!(
+            (
+                actual.provider,
+                actual.level,
+                actual.input_contract,
+                actual.parser_evidence
+            ),
+            (provider, level, input_contract, parser_evidence)
+        );
+        assert!(!actual.fetch_supported);
+        assert!(!actual.scope.is_empty());
+    }
+    let wire = serde_json::to_value(&support).unwrap();
+    assert_eq!(wire[0]["level"], "officially_supported");
+    assert_eq!(wire[0]["input_contract"], "documented_provider_export");
+    assert_eq!(wire[1]["level"], "unofficially_supported");
+    assert_eq!(wire[1]["input_contract"], "unofficial_provider_envelope");
+    assert_eq!(wire[2]["level"], "experimental");
+    assert_eq!(wire[2]["parser_evidence"], "not_implemented");
+    assert_eq!(
+        serde_json::from_value::<Vec<ProviderSupport>>(wire).unwrap(),
+        support
+    );
+
+    // Legacy stored metadata can be read, without inventing an input path,
+    // a qualified parser, or promoting previously experimental snapshots.
+    for (legacy, expected) in [
+        ("verified", OfficiallySupported),
+        ("experimental", Experimental),
+        ("planned", Experimental),
+    ] {
+        let value = serde_json::json!({"provider":if legacy=="verified" {"chess_results"} else {"chess_com"},"level":legacy,"scope":"legacy","fetch_supported":false});
+        let parsed: ProviderSupport = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.level, expected);
+        assert_eq!(parsed.input_contract, Unspecified);
+        assert_eq!(parsed.parser_evidence, Unknown);
+    }
+    let local = parse_tournament_xlsx(
+        FIXTURES[0].0,
+        Some(TableKind::Standings),
+        &ChessResultsContext::default(),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(local.schema_version, 2);
+    assert_eq!(local.source.support, OfficiallySupported);
+    assert_eq!(local.source.input_contract, DocumentedProviderExport);
+    assert_eq!(local.source.authority, Authority::SourceReported);
+    assert_eq!(local.source.coverage, Coverage::Unknown);
+    let mut v1 = serde_json::to_value(local).unwrap();
+    v1["schema_version"] = serde_json::json!(1);
+    v1["source"]["support"] = serde_json::json!("verified");
+    v1["source"]
+        .as_object_mut()
+        .unwrap()
+        .remove("input_contract");
+    let legacy: TournamentSnapshot = serde_json::from_value(v1).unwrap();
+    assert_eq!(legacy.schema_version, 2);
+    let migrated = serde_json::to_value(&legacy).unwrap();
+    assert_eq!(migrated["schema_version"], 2);
+    assert_eq!(migrated["source"]["input_contract"], "unspecified");
+    let mut future = migrated.clone();
+    future["schema_version"] = serde_json::json!(999);
+    assert!(serde_json::from_value::<TournamentSnapshot>(future).is_err());
+    assert_eq!(legacy.source.input_contract, Unspecified);
+    assert_eq!(legacy.source.authority, Authority::SourceReported);
 }

@@ -1,0 +1,21 @@
+{
+  "room": {
+    "id": 8005,
+    "slug": "synthetic-empty-double-elim",
+    "name": "Synthetic Empty Double Elimination",
+    "indexName": "MainIndex",
+    "eventType": "knockout-double-elimination",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "officialUrl": "http://dummy.url",
+    "timeControl": "300+2",
+    "isFideRated": false,
+    "isOfficial": false
+  },
+  "rounds": [],
+  "groups": [],
+  "games": [],
+  "cached": true
+}

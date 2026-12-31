@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initSync as wasmInitSync } from './plyresults_bg.js';
-import { createApi, PlyResultsError, SCHEMA_VERSION } from './core.js';
+import { createApi, PlyResultsError, SCHEMA_VERSION, TOURNAMENT_SCHEMA_VERSION } from './core.js';
 
 let initialized = false;
 
@@ -32,10 +32,12 @@ const api = createApi(() => {
   }
 });
 
-export { PlyResultsError, SCHEMA_VERSION };
+export { PlyResultsError, SCHEMA_VERSION, TOURNAMENT_SCHEMA_VERSION };
 export const {
   factOrMissing,
   providerSupport,
+  normalizeTimeControl,
+  chesscomRoomCapabilities,
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,
   parseExperimentalChessComRoom,

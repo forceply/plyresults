@@ -300,6 +300,25 @@ pub fn provider_support_json() -> Result<String, JsValue> {
     to_js_json(&crate::tournament::provider_support())
 }
 
+/// Normalize a standalone bounded source clock label through the same core.
+#[wasm_bindgen]
+pub fn normalize_time_control_json(raw: Option<String>, provider: &str) -> Result<String, JsValue> {
+    let provider =
+        serde_json::from_value(serde_json::Value::String(provider.to_owned())).map_err(|_| {
+            to_js_err(PlyResultsError::invalid_input(
+                "unknown tournament provider",
+                "invalid_tournament_provider",
+            ))
+        })?;
+    to_js_json(&crate::normalize_time_control(raw.as_deref(), provider))
+}
+
+/// Return verified/experimental scoped room capabilities without network access.
+#[wasm_bindgen]
+pub fn chesscom_room_capabilities_json() -> Result<String, JsValue> {
+    to_js_json(&crate::tournament::chesscom_room_capabilities())
+}
+
 fn parse_snapshot_context(
     context_json: Option<String>,
     limits: &ParseLimits,

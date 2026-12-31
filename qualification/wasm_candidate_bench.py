@@ -4,6 +4,8 @@ import argparse,hashlib,json,os,random,statistics,subprocess
 from pathlib import Path
 p=argparse.ArgumentParser()
 p.add_argument("--candidate-module",type=Path,required=True)
+p.add_argument("--baseline-module",type=Path,help="Exact separately installed current registry package; default historical baseline")
+p.add_argument("--calibrate-aa",action="store_true",help="Independent second baseline process per paired block")
 p.add_argument("--node",type=Path,required=True)
 p.add_argument("--corpus",type=Path,required=True)
 p.add_argument("--report",type=Path,required=True)
@@ -13,6 +15,7 @@ for n in (41,500,5000):
  for op in ("decode","standings"):
   f=a.corpus/f"standings-{n}.xlsx"
   raw={"baseline":[],"candidate":[]}
+  if a.calibrate_aa:raw["baseline_aa"]=[]
   if op=="decode":raw["exceljs"]=[]
   expected=None
   for rnd in range(7):
@@ -20,6 +23,7 @@ for n in (41,500,5000):
    for key in order:
     env=os.environ.copy();env["PLYRESULTS_QUAL_WARMUPS"]="12"
     if key=="candidate":env["PLYRESULTS_QUAL_MODULE"]=a.candidate_module.resolve().as_uri()
+    elif key in ("baseline","baseline_aa") and a.baseline_module:env["PLYRESULTS_QUAL_MODULE"]=a.baseline_module.resolve().as_uri()
     data=json.loads(subprocess.check_output(["node",str(a.node),"exceljs" if key=="exceljs" else op,str(f),"15"],env=env,stderr=subprocess.DEVNULL))
     out=data.pop("value")
     if expected is None:expected=out

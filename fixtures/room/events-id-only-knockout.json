@@ -1,0 +1,111 @@
+{
+  "room": {
+    "id": 2002,
+    "slug": "synthetic-events-id-only-ko",
+    "name": "Synthetic ID-Only Knockout",
+    "indexName": "MainIndex",
+    "eventType": "knockout",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "officialUrl": "http://dummy.url",
+    "timeControl": "600+10",
+    "isOfficial": false
+  },
+  "groups": [
+    {
+      "id": 20,
+      "roomId": 2002,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 2101,
+      "roomId": 2002,
+      "groupId": 20,
+      "slug": "01-01",
+      "startAt": "2026-07-01T17:00:00.000Z"
+    },
+    {
+      "id": 2103,
+      "roomId": 2002,
+      "groupId": 20,
+      "slug": "02-01",
+      "startAt": "2026-07-02T17:00:00.000Z"
+    },
+    {
+      "id": 2102,
+      "roomId": 2002,
+      "groupId": 20,
+      "slug": "01-02",
+      "startAt": "2026-07-01T19:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 6001,
+      "roomId": 2002,
+      "roundId": 2101,
+      "table": 1,
+      "board": 1,
+      "result": "1-0",
+      "whiteId": 301,
+      "blackId": 302,
+      "whiteElo": 2200,
+      "blackElo": 2180,
+      "white": {
+        "id": 301,
+        "name": "Squad One"
+      },
+      "black": {
+        "id": 302,
+        "name": "Squad Two"
+      }
+    },
+    {
+      "id": 6002,
+      "roomId": 2002,
+      "roundId": 2102,
+      "table": 1,
+      "board": 0,
+      "result": "1/2-1/2",
+      "whiteId": 302,
+      "blackId": 301,
+      "whiteElo": 2180,
+      "blackElo": 2200,
+      "white": {
+        "id": 302,
+        "name": "Squad Two"
+      },
+      "black": {
+        "id": 301,
+        "name": "Squad One"
+      }
+    },
+    {
+      "id": 6003,
+      "roomId": 2002,
+      "roundId": 2103,
+      "table": 1,
+      "board": 1,
+      "result": "*",
+      "whiteId": 301,
+      "blackId": 303,
+      "whiteElo": 2200,
+      "blackElo": 2210,
+      "white": {
+        "id": 301,
+        "name": "Squad One"
+      },
+      "black": {
+        "id": 303,
+        "name": "Squad Three"
+      }
+    }
+  ],
+  "cached": true
+}

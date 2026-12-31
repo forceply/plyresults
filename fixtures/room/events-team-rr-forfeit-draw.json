@@ -1,0 +1,126 @@
+{
+  "room": {
+    "id": 9103,
+    "slug": "synthetic-team-rr-forfeit-draw",
+    "name": "Synthetic League Forfeit Draw",
+    "indexName": "MainIndex",
+    "eventType": "team-round-robin",
+    "scoring": "w(1 1/2 0), t(2 1 0)",
+    "tiebreaks": [
+      "gp"
+    ],
+    "expectedBoards": 4
+  },
+  "groups": [
+    {
+      "id": 93,
+      "roomId": 9103,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 9311,
+      "roomId": 9103,
+      "groupId": 93,
+      "slug": "01",
+      "startAt": "2026-12-17T10:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 9321,
+      "roomId": 9103,
+      "roundId": 9311,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "Home FC",
+      "blackTeam": "Away FC",
+      "whiteId": 3001,
+      "blackId": 3005,
+      "result": "1-0",
+      "white": {
+        "id": 3001,
+        "name": "Home B1",
+        "fideId": 983001
+      },
+      "black": {
+        "id": 3005,
+        "name": "Away B1",
+        "fideId": 983005
+      }
+    },
+    {
+      "id": 9322,
+      "roomId": 9103,
+      "roundId": 9311,
+      "table": 2,
+      "board": 2,
+      "whiteTeam": "Away FC",
+      "blackTeam": "Home FC",
+      "whiteId": 3006,
+      "blackId": 3002,
+      "result": "1/2-1/2",
+      "termination": "forfeit",
+      "white": {
+        "id": 3006,
+        "name": "Away B2",
+        "fideId": 983006
+      },
+      "black": {
+        "id": 3002,
+        "name": "Home B2",
+        "fideId": 983002
+      }
+    },
+    {
+      "id": 9323,
+      "roomId": 9103,
+      "roundId": 9311,
+      "table": 3,
+      "board": 3,
+      "whiteTeam": "Home FC",
+      "blackTeam": "Away FC",
+      "whiteId": 3003,
+      "blackId": 3007,
+      "result": "1-0",
+      "termination": "forfeit",
+      "white": {
+        "id": 3003,
+        "name": "Home B3",
+        "fideId": 983003
+      },
+      "black": {
+        "id": 3007,
+        "name": "Away B3",
+        "fideId": 983007
+      }
+    },
+    {
+      "id": 9324,
+      "roomId": 9103,
+      "roundId": 9311,
+      "table": 4,
+      "board": 4,
+      "whiteTeam": "Away FC",
+      "blackTeam": "Home FC",
+      "whiteId": 3008,
+      "blackId": 3004,
+      "result": "0-0",
+      "termination": "double-forfeit",
+      "white": {
+        "id": 3008,
+        "name": "Away B4",
+        "fideId": 983008
+      },
+      "black": {
+        "id": 3004,
+        "name": "Home B4",
+        "fideId": 983004
+      }
+    }
+  ],
+  "cached": false
+}

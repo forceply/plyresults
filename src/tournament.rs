@@ -2,12 +2,12 @@
 //! parsed sheets; it never reinterprets XLSX bytes or guesses identities.
 use crate::{
     BoardColor, ChessResultsRef, EventKind, PairingStatus, ParseLimits, ParseWarning, ParsedSheet,
-    PlyResultsError, SheetMetadata, TableKind,
+    PlyResultsError, SheetMetadata, TableKind, TimeControl, normalize_time_control,
 };
 use serde::{Deserialize, Serialize};
 
 /// Independent version of the canonical snapshot wire contract.
-pub const TOURNAMENT_SCHEMA_VERSION: u32 = 1;
+pub const TOURNAMENT_SCHEMA_VERSION: u32 = 2;
 
 /// Source knowledge, distinct from explicit zero or empty text.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ impl<T> From<Option<T>> for Fact<T> {
 pub enum TournamentProvider {
     /// Official Chess-results XLSX.
     ChessResults,
-    /// Chess.com broadcast room (future independently admitted adapter).
+    /// Chess.com caller-supplied broadcast room envelope.
     ChessCom,
     /// Lichess broadcast (future).
     Lichess,
@@ -97,6 +97,9 @@ pub struct SourceEvidence {
     pub chess_results_reference: Option<ChessResultsRef>,
     /// Provider admission status, separate from snapshot authority.
     pub support: SupportLevel,
+    /// Input contract accepted by the parser, not how this particular input was acquired.
+    #[serde(default)]
+    pub input_contract: ProviderInputContract,
     /// Provider namespace.
     pub provider: TournamentProvider,
     /// Source-scoped event ID; Chess-results tournament ID also scopes the section.
@@ -131,6 +134,8 @@ pub enum IdentityNamespace {
     ChessResultsStartNumber,
     /// Chess.com account username as supplied.
     ChessComUsername,
+    /// Chess.com Events API numeric player identifier as supplied.
+    ChessComPlayerId,
     /// Lichess account identifier (future).
     LichessUser,
     /// TRF local participant seed (future).
@@ -314,8 +319,12 @@ pub enum GameStatus {
     Unplayed,
     /// Explicit live state.
     Live,
-    /// Bye or no opponent.
+    /// Explicit bye.
     Bye,
+    /// Explicitly not paired; no game score.
+    Unpaired,
+    /// Non-played awarded score, not a played outcome.
+    Awarded,
     /// Forfeit; not a played board result.
     Forfeit,
     /// Explicit withdrawn participant.
@@ -333,6 +342,9 @@ impl From<PairingStatus> for GameStatus {
             PairingStatus::Played => Self::Played,
             PairingStatus::Unplayed => Self::Unplayed,
             PairingStatus::Bye => Self::Bye,
+            PairingStatus::Unpaired => Self::Unpaired,
+            PairingStatus::Awarded => Self::Awarded,
+            PairingStatus::Unknown => Self::Unknown,
             PairingStatus::Forfeit => Self::Forfeit,
         }
     }
@@ -550,6 +562,7 @@ pub struct TournamentSnapshot {
     /// Explicit notice when provider-specific supplementary representation is omitted.
     pub omitted_provider_detail: bool,
     /// Canonical schema version, independent of legacy DTO schema version.
+    #[serde(deserialize_with = "read_tournament_schema_version")]
     pub schema_version: u32,
     /// Source identity, coverage, and authority.
     pub source: SourceEvidence,
@@ -558,12 +571,30 @@ pub struct TournamentSnapshot {
     pub title: Fact<String>,
     /// Canonical published metadata and unrecognized metadata labels.
     pub metadata: SheetMetadata,
+    /// Typed duration metadata; original source text remains in metadata.time_control.
+    #[serde(default, skip_serializing_if = "Fact::is_missing")]
+    pub time_control: Fact<TimeControl>,
     /// Provider-neutral facts for this view.
     pub view: TournamentView,
     /// Explicit original source representation; no discarded legacy fields.
     pub provider_details: Option<ProviderDetails>,
     /// Original parser diagnostics.
     pub warnings: Vec<ParseWarning>,
+}
+
+// V1 and V2 share all canonical chess facts. V1 lacks the new provenance
+// metadata, which is restored as unknown/unspecified by serde defaults.
+// Normalize the version on read so reserialization never emits V2 labels
+// while advertising V1's incompatible wire schema.
+fn read_tournament_schema_version<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u32, D::Error> {
+    match u32::deserialize(deserializer)? {
+        1 | TOURNAMENT_SCHEMA_VERSION => Ok(TOURNAMENT_SCHEMA_VERSION),
+        other => Err(serde::de::Error::custom(format_args!(
+            "unsupported canonical tournament schema version {other}"
+        ))),
+    }
 }
 
 fn fact(value: &Option<String>) -> Fact<String> {
@@ -612,7 +643,7 @@ fn side(p: Participant, color: Fact<BoardColor>, points: Fact<ScoreText>) -> Sid
 fn absent_side(status: PairingStatus, color: Fact<BoardColor>) -> Side {
     Side {
         raw_label: Fact::Missing,
-        participant: if status == PairingStatus::Bye {
+        participant: if matches!(status, PairingStatus::Bye | PairingStatus::Unpaired) {
             Fact::NotApplicable
         } else {
             Fact::Missing
@@ -626,10 +657,16 @@ fn outcome(
     result: &Option<String>,
     first_color: Fact<BoardColor>,
 ) -> Fact<GameOutcome> {
-    if status == PairingStatus::Bye || status == PairingStatus::Forfeit {
+    if matches!(
+        status,
+        PairingStatus::Bye
+            | PairingStatus::Unpaired
+            | PairingStatus::Awarded
+            | PairingStatus::Forfeit
+    ) {
         return Fact::NotApplicable;
     }
-    if status == PairingStatus::Unplayed {
+    if matches!(status, PairingStatus::Unplayed | PairingStatus::Unknown) {
         return Fact::Missing;
     }
     let Some(result) = result else {
@@ -922,7 +959,12 @@ fn project_sheet(
                                         raw_label: Fact::Value(m.white_team_raw),
                                         ..side(f, Fact::NotApplicable, score(m.white_pts))
                                     },
-                                    second: if m.status == PairingStatus::Bye {
+                                    second: if matches!(
+                                        m.status,
+                                        PairingStatus::Bye
+                                            | PairingStatus::Unpaired
+                                            | PairingStatus::Unknown
+                                    ) {
                                         Side {
                                             raw_label: Fact::Value(m.black_team_raw),
                                             points: score(m.black_pts),
@@ -942,7 +984,12 @@ fn project_sheet(
                                         .boards
                                         .into_iter()
                                         .map(|b| {
-                                            let absent = b.away_name.is_empty();
+                                            let present = |name: &str| {
+                                                b.white_name.as_deref() == Some(name)
+                                                    || b.black_name.as_deref() == Some(name)
+                                            };
+                                            let absent = !present(&b.away_name);
+                                            let first_absent = !present(&b.home_name);
                                             let mut f = participant(
                                                 EventKind::Player,
                                                 Fact::Value(b.home_name),
@@ -964,9 +1011,19 @@ fn project_sheet(
                                             Game {
                                                 provider_id: Fact::Missing,
                                                 board: owned_optional_text(b.board),
-                                                first: side(f, color(b.home_color), Fact::Missing),
+                                                first: if first_absent {
+                                                    Side {
+                                                        raw_label: f.name,
+                                                        ..absent_side(b.status, Fact::NotApplicable)
+                                                    }
+                                                } else {
+                                                    side(f, color(b.home_color), Fact::Missing)
+                                                },
                                                 second: if absent {
-                                                    absent_side(b.status, color(b.away_color))
+                                                    Side {
+                                                        raw_label: s.name,
+                                                        ..absent_side(b.status, Fact::NotApplicable)
+                                                    }
                                                 } else {
                                                     side(s, color(b.away_color), Fact::Missing)
                                                 },
@@ -974,10 +1031,17 @@ fn project_sheet(
                                                 result: b.result.into(),
                                                 outcome: if matches!(
                                                     b.status,
-                                                    PairingStatus::Bye | PairingStatus::Forfeit
+                                                    PairingStatus::Bye
+                                                        | PairingStatus::Unpaired
+                                                        | PairingStatus::Awarded
+                                                        | PairingStatus::Forfeit
                                                 ) {
                                                     Fact::NotApplicable
-                                                } else if b.status == PairingStatus::Unplayed {
+                                                } else if matches!(
+                                                    b.status,
+                                                    PairingStatus::Unplayed
+                                                        | PairingStatus::Unknown
+                                                ) {
                                                     Fact::Missing
                                                 } else {
                                                     Fact::Unknown
@@ -1036,7 +1100,12 @@ fn project_sheet(
                                     board: owned_optional_text(g.board),
                                     first: side(
                                         f,
-                                        if g.status == PairingStatus::Bye {
+                                        if matches!(
+                                            g.status,
+                                            PairingStatus::Bye
+                                                | PairingStatus::Unpaired
+                                                | PairingStatus::Unknown
+                                        ) {
                                             Fact::Unknown
                                         } else {
                                             Fact::Value(BoardColor::White)
@@ -1044,14 +1113,20 @@ fn project_sheet(
                                         score(g.white_pts),
                                     ),
                                     second: if absent {
-                                        absent_side(
-                                            g.status,
-                                            if g.status == PairingStatus::Bye {
-                                                Fact::NotApplicable
-                                            } else {
-                                                Fact::Unknown
-                                            },
-                                        )
+                                        Side {
+                                            raw_label: g.black_raw_label.into(),
+                                            ..absent_side(
+                                                g.status,
+                                                if matches!(
+                                                    g.status,
+                                                    PairingStatus::Bye | PairingStatus::Unpaired
+                                                ) {
+                                                    Fact::NotApplicable
+                                                } else {
+                                                    Fact::Unknown
+                                                },
+                                            )
+                                        }
                                     } else {
                                         side(s, Fact::Value(BoardColor::Black), score(g.black_pts))
                                     },
@@ -1125,14 +1200,20 @@ fn project_sheet(
                                     Fact::Missing,
                                 ),
                                 second: if absent {
-                                    absent_side(
-                                        h.status,
-                                        if h.status == PairingStatus::Bye {
-                                            Fact::NotApplicable
-                                        } else {
-                                            opponent_color
-                                        },
-                                    )
+                                    Side {
+                                        raw_label: h.opponent_raw_label.into(),
+                                        ..absent_side(
+                                            h.status,
+                                            if matches!(
+                                                h.status,
+                                                PairingStatus::Bye | PairingStatus::Unpaired
+                                            ) {
+                                                Fact::NotApplicable
+                                            } else {
+                                                opponent_color
+                                            },
+                                        )
+                                    }
                                 } else {
                                     side(p, opponent_color, score(h.opponent_pts))
                                 },
@@ -1142,10 +1223,16 @@ fn project_sheet(
                                 // pair scores; retain them verbatim until orientation is proven.
                                 outcome: if matches!(
                                     h.status,
-                                    PairingStatus::Bye | PairingStatus::Forfeit
+                                    PairingStatus::Bye
+                                        | PairingStatus::Unpaired
+                                        | PairingStatus::Awarded
+                                        | PairingStatus::Forfeit
                                 ) {
                                     Fact::NotApplicable
-                                } else if h.status == PairingStatus::Unplayed {
+                                } else if matches!(
+                                    h.status,
+                                    PairingStatus::Unplayed | PairingStatus::Unknown
+                                ) {
                                     Fact::Missing
                                 } else {
                                     Fact::Unknown
@@ -1163,7 +1250,8 @@ fn project_sheet(
         source: SourceEvidence {
             provider: TournamentProvider::ChessResults,
             chess_results_reference: context.reference.clone(),
-            support: SupportLevel::Verified,
+            support: SupportLevel::OfficiallySupported,
+            input_contract: ProviderInputContract::DocumentedProviderExport,
             event_id: context.reference.as_ref().map(|r| r.tnr.clone()).into(),
             section_id: Fact::Missing,
             revision: fact(&context.revision),
@@ -1177,6 +1265,10 @@ fn project_sheet(
             coverage: Coverage::Unknown,
         },
         title: title.into(),
+        time_control: normalize_time_control(
+            metadata.time_control.as_deref(),
+            TournamentProvider::ChessResults,
+        ),
         metadata,
         view,
         warnings,
@@ -1184,16 +1276,48 @@ fn project_sheet(
     })
 }
 
-/// Per-provider admission level is not a statement about every supplied snapshot.
+/// ForcePly parser admission tier, not a statement about provider endorsement,
+/// acquisition authorization, every format, or a particular source fact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SupportLevel {
-    /// Representative real reference fixtures and exact outcomes independently qualified.
-    Verified,
-    /// Opt-in unstable caller-supplied data contract, synthetic verification only.
+    /// Qualified parser for a documented, provider-supplied export contract.
+    #[serde(alias = "verified")]
+    OfficiallySupported,
+    /// Qualified parser within its declared scope, using an unofficial input contract.
+    UnofficiallySupported,
+    /// Limited or unqualified integration; check parser evidence for availability.
+    #[serde(alias = "planned")]
     Experimental,
-    /// Proposed future adapter; no parser available.
-    Planned,
+}
+
+/// Form of input supported by the parser. Does not attest the acquisition path
+/// or rights for any particular payload supplied by the host.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderInputContract {
+    /// Documented provider-supplied export format.
+    DocumentedProviderExport,
+    /// Unofficial/ad-hoc provider envelope supplied by the caller.
+    UnofficialProviderEnvelope,
+    /// No admitted input contract, or older serialized metadata omitted it.
+    #[default]
+    Unspecified,
+}
+
+/// Independent parser evidence/availability, distinct from the provider input contract.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProviderParserEvidence {
+    /// Representative inputs independently qualified within the stated scope.
+    QualifiedWithinScope,
+    /// An implemented parser has limited or incomplete qualification.
+    Limited,
+    /// No parser is shipped; a provider namespace or roadmap item alone is not support.
+    NotImplemented,
+    /// Older serialized metadata did not report this evidence explicitly.
+    #[default]
+    Unknown,
 }
 
 /// Static capabilities and evidence level. No provider endorsement is implied.
@@ -1203,6 +1327,12 @@ pub struct ProviderSupport {
     pub provider: TournamentProvider,
     /// Admission level for this release.
     pub level: SupportLevel,
+    /// Form of input admitted by the parser, independent of fact authority.
+    #[serde(default)]
+    pub input_contract: ProviderInputContract,
+    /// Parser availability and breadth of qualification, independent of transport.
+    #[serde(default)]
+    pub parser_evidence: ProviderParserEvidence,
     /// Human-readable exact scope.
     pub scope: String,
     /// True only if this library implements provider transport (none do).
@@ -1211,15 +1341,107 @@ pub struct ProviderSupport {
 
 /// Query the admission matrix without performing network or parsing work.
 pub fn provider_support() -> Vec<ProviderSupport> {
+    use ProviderInputContract::*;
+    use ProviderParserEvidence::*;
     use SupportLevel::*;
     use TournamentProvider::*;
     [
-        (ChessResults, Verified, "Official XLSX export tables; real reference and synthetic qualification"),
-        (ChessCom, Experimental, "Caller-supplied bounded room JSON only; synthetic qualification, unstable and no verified live source"),
-        (Lichess, Planned, "Documented broadcast snapshots; not implemented"),
-        (FideTrf, Planned, "Local tournament report files; not implemented"),
-        (SwissManager, Planned, "Lawful local tournament files; not implemented"),
-    ].into_iter().map(|(provider,level,scope)| ProviderSupport{provider,level,scope:scope.to_owned(),fetch_supported:false}).collect()
+        (ChessResults, OfficiallySupported, DocumentedProviderExport, QualifiedWithinScope,
+            "Provider-supplied XLSX export tables; real reference and synthetic qualification"),
+        (ChessCom, UnofficiallySupported, UnofficialProviderEnvelope, QualifiedWithinScope,
+            "Caller-supplied bounded Events room JSON; qualified observed facts only within declared capabilities, provisional rankings and no live transport"),
+        (Lichess, Experimental, Unspecified, NotImplemented,
+            "Documented broadcast snapshots; parser not implemented"),
+        (FideTrf, Experimental, Unspecified, NotImplemented,
+            "Local tournament report files; parser not implemented"),
+        (SwissManager, Experimental, Unspecified, NotImplemented,
+            "Lawful local tournament files; parser not implemented"),
+    ].into_iter().map(|(provider,level,input_contract,parser_evidence,scope)| ProviderSupport{
+        provider,level,input_contract,parser_evidence,scope:scope.to_owned(),fetch_supported:false
+    }).collect()
+}
+
+/// Competition families for scoped Chess.com room-parser evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityFormat {
+    /// Supported standard individual Swiss format.
+    IndividualSwiss,
+    /// Individual round-robin variants.
+    IndividualRoundRobin,
+    /// Individual match/knockout observations, without official placement.
+    IndividualMatchKnockout,
+    /// Team match envelope with source-observed boards.
+    TeamMatch,
+    /// Other known team Swiss or round-robin formats.
+    TeamSwissRoundRobin,
+    /// Any room format, including unknown or conflicting format.
+    Any,
+}
+/// Independent capabilities, not a blanket provider endorsement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityKind {
+    /// Stable roster, pairings and schedule facts from caller-supplied data.
+    ObservedTables,
+    /// Observed standard game or board points.
+    ObservedPoints,
+    /// Provisional ordering, not official rank.
+    ProvisionalRanking,
+    /// Derived match points, only when caller attests complete scored boards.
+    AttestedMatchPoints,
+    /// Official published rank/placement.
+    OfficialRanking,
+    /// Fetch/auth/cache/live provider integration.
+    LiveTransport,
+}
+/// Evidence boundary for a narrowly specified room capability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomCapabilityEvidence {
+    /// Actual caller-supplied observations independently checked.
+    Verified,
+    /// Synthetic/adversarial fixtures only or incomplete external oracle.
+    Experimental,
+    /// Not provided by this library.
+    Unsupported,
+}
+/// Scoped caller-supplied room support; does not change source authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoomCapability {
+    /// Admitted competition format.
+    pub format: RoomCapabilityFormat,
+    /// Specific operation.
+    pub capability: RoomCapabilityKind,
+    /// Evidence level, not source authority or transport certification.
+    pub evidence: RoomCapabilityEvidence,
+    /// Precise limitation of the verified/experimental contract.
+    pub scope: String,
+}
+/// Query scoped Chess.com room capabilities without accessing any provider.
+pub fn chesscom_room_capabilities() -> Vec<RoomCapability> {
+    use RoomCapabilityEvidence::*;
+    use RoomCapabilityFormat::*;
+    use RoomCapabilityKind::*;
+    [
+        (IndividualSwiss, ObservedTables, Verified, "Caller-supplied standard Swiss identities, roster, pairings, schedule; six actual rooms, no coverage guarantee"),
+        (IndividualSwiss, ObservedPoints, Verified, "Standard game points including explicit byes; independent actual outcome sums"),
+        (IndividualSwiss, ProvisionalRanking, Experimental, "Derived SB/wins or validated provider override; official overlap is partial, not an official placement guarantee"),
+        (IndividualRoundRobin, ObservedTables, Experimental, "Synthetic/adversarial evidence only"),
+        (IndividualRoundRobin, ObservedPoints, Experimental, "Standard scoring only"),
+        (IndividualRoundRobin, ProvisionalRanking, Experimental, "Provisional only"),
+        (IndividualMatchKnockout, ObservedTables, Verified, "Caller-supplied observations; placements withheld"),
+        (IndividualMatchKnockout, ObservedPoints, Verified, "Observed score totals only, not knockout placements"),
+        (TeamMatch, ObservedTables, Verified, "Actual global-board team groups and identities; not evidence of match completion"),
+        (TeamMatch, ObservedPoints, Verified, "Observed board-point sums on two actual Olympiad inputs"),
+        (TeamMatch, AttestedMatchPoints, Verified, "Independent match-point sums on two actual inputs ONLY with separately attested board count and standard match rules"),
+        (TeamMatch, ProvisionalRanking, Experimental, "Only completed match-point observations; generic ordering differs from official tiebreak placement"),
+        (TeamSwissRoundRobin, ObservedTables, Experimental, "Synthetic/adversarial evidence only"),
+        (TeamSwissRoundRobin, ObservedPoints, Experimental, "Standard game scoring only"),
+        (TeamSwissRoundRobin, AttestedMatchPoints, Experimental, "Requires verified completion; synthetic evidence"),
+        (Any, OfficialRanking, Unsupported, "Use an explicitly linked verified official source; room observations are not official standings"),
+        (Any, LiveTransport, Unsupported, "Fetching, credentials, cache and provider availability belong to the host"),
+    ].into_iter().map(|(format,capability,evidence,scope)|RoomCapability{format,capability,evidence,scope:scope.to_owned()}).collect()
 }
 
 /// Request only the room views an application actually needs. Stable output order
@@ -1280,16 +1502,28 @@ pub struct ObservedGame {
 }
 
 fn observed_player(p: &crate::room::ChessComPlayer) -> Participant {
-    let mut r = participant(
-        EventKind::Player,
-        fact(&p.name),
-        optional_text(&p.username),
-        false,
-    );
-    if matches!(r.provider_id, Fact::Value(_)) {
-        r.id_namespace = Fact::Value(IdentityNamespace::ChessComUsername);
-    }
-    r.title = fact(&p.title);
+    let (pid, ns) = if !p.username.trim().is_empty() {
+        (
+            optional_text(&p.username),
+            Fact::Value(IdentityNamespace::ChessComUsername),
+        )
+    } else if let Some(id) = p.id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        (
+            Fact::Value(id.to_owned()),
+            Fact::Value(IdentityNamespace::ChessComPlayerId),
+        )
+    } else {
+        (Fact::Missing, Fact::Missing)
+    };
+    let mut r = participant(EventKind::Player, fact(&p.name), pid, false);
+    r.id_namespace = ns;
+    r.title = p
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .into();
     r.fide_id = fact(&p.fide_id);
     r.federation = p.federation.clone().or_else(|| p.fed.clone()).into();
     r.rating = crate::room::rating(p).into();
@@ -1353,14 +1587,14 @@ pub fn project_experimental_chesscom_room(
         ));
     }
     let want = |kind| requested.contains(&kind);
-    let (derived, supplementary) = crate::room::derive_parts(
+    let (derived, supplementary, id_map) = crate::room::derive_parts_with_identities(
         &room,
         limits,
         want(StartingList) || want(Schedule),
         want(Pairings),
     )?;
     let mut sheets = Vec::with_capacity(requested.len());
-    if want(Standings) {
+    if want(Standings) && id_map.standings_supported {
         sheets.push(ParsedSheet::Standings(derived.standings));
     }
     let (starting, schedule) = supplementary.map_or((None, None), |(a, b)| (Some(a), Some(b)));
@@ -1385,13 +1619,130 @@ pub fn project_experimental_chesscom_room(
         Some(false) => Coverage::Partial,
         None => Coverage::Unknown,
     };
+    let primary_time = room
+        .time_control
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let alternate_time = room
+        .time_controls
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let room_time_control = match (primary_time, alternate_time) {
+        (Some(a), Some(b)) if a != b => Fact::Unknown,
+        (a, b) => normalize_time_control(a.or(b), TournamentProvider::ChessCom),
+    };
     let mut views = Vec::with_capacity(sheets.len());
     let projection_context = ChessResultsContext {
         retain_provider_details: context.retain_provider_details,
         ..Default::default()
     };
+    let apply_player_identity = |p: &mut Participant, player_ix: Option<usize>| {
+        let Some(ix) = player_ix else {
+            return;
+        };
+        let Some(src) = id_map.players.get(ix) else {
+            return;
+        };
+        let obs = observed_player(src);
+        p.name = obs.name;
+        p.provider_id = obs.provider_id;
+        p.id_namespace = obs.id_namespace;
+        p.fide_id = obs.fide_id;
+        p.title = obs.title;
+        p.rating = obs.rating;
+        p.federation = obs.federation;
+        p.team_name = obs.team_name;
+    };
+    let apply_game_ref = |game: &mut Game, info: &crate::room::GameSideRef| {
+        if let Some(id) = &info.game_id {
+            game.provider_id = Fact::Value(id.clone());
+        }
+        if let Some(st) = info.game_status {
+            game.status = st;
+            game.outcome = if info
+                .result
+                .as_deref()
+                .is_some_and(|r| !r.is_empty() && r != "*")
+            {
+                Fact::Unknown
+            } else {
+                Fact::Missing
+            };
+        }
+        if info.first_bye {
+            game.first = absent_side(PairingStatus::Bye, Fact::NotApplicable);
+        } else if let Fact::Value(ref mut p) = game.first.participant {
+            let had_fallback_name = p.name.clone();
+            apply_player_identity(p, info.first_player);
+            if matches!(p.name, Fact::Missing) && matches!(had_fallback_name, Fact::Value(_)) {
+                game.first.raw_label = had_fallback_name;
+            }
+        }
+        if info.second_bye {
+            game.second = absent_side(PairingStatus::Bye, Fact::NotApplicable);
+        } else if let Fact::Value(ref mut p) = game.second.participant {
+            let had_fallback_name = p.name.clone();
+            apply_player_identity(p, info.second_player);
+            if matches!(p.name, Fact::Missing) && matches!(had_fallback_name, Fact::Value(_)) {
+                game.second.raw_label = had_fallback_name;
+            }
+        }
+        if game.status == GameStatus::Played && matches!(game.outcome, Fact::Unknown) {
+            // Preserve exact chess outcome on team board games where home/away color is known.
+            game.outcome = outcome(
+                PairingStatus::Played,
+                &info.result,
+                Fact::Value(BoardColor::White),
+            );
+        }
+    };
     for sheet in sheets {
         let mut v = project_sheet(sheet, &projection_context)?;
+        match &mut v.view {
+            TournamentView::Standings {
+                participant_kind: EventKind::Player,
+                rows,
+                ..
+            } => {
+                for (row, &pid) in rows.iter_mut().zip(&id_map.standings_players) {
+                    apply_player_identity(&mut row.participant, pid);
+                }
+            }
+            TournamentView::StartingList {
+                participant_kind: EventKind::Player,
+                rows,
+                ..
+            } => {
+                for (row, &pid) in rows.iter_mut().zip(&id_map.starting_list_players) {
+                    apply_player_identity(&mut row.participant, pid);
+                }
+            }
+            TournamentView::Pairings {
+                participant_kind: EventKind::Player,
+                rounds,
+            } => {
+                for (round_view, round_ids) in rounds.iter_mut().zip(&id_map.individual_games) {
+                    for (game, info) in round_view.games.iter_mut().zip(round_ids) {
+                        apply_game_ref(game, info);
+                    }
+                }
+            }
+            TournamentView::Pairings {
+                participant_kind: EventKind::Team,
+                rounds,
+            } => {
+                for (round_view, match_ids) in rounds.iter_mut().zip(&id_map.team_board_games) {
+                    for (m, board_ids) in round_view.matches.iter_mut().zip(match_ids) {
+                        for (game, info) in m.games.iter_mut().zip(board_ids) {
+                            apply_game_ref(game, info);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
         v.provider_details = match v.provider_details {
             Some(ProviderDetails::ChessResults { sheet, .. }) => {
                 Some(ProviderDetails::ChessComDerived { sheet })
@@ -1401,7 +1752,8 @@ pub fn project_experimental_chesscom_room(
         v.source = SourceEvidence {
             provider: TournamentProvider::ChessCom,
             chess_results_reference: None,
-            support: SupportLevel::Experimental,
+            support: SupportLevel::UnofficiallySupported,
+            input_contract: ProviderInputContract::UnofficialProviderEnvelope,
             event_id: fact(&context.event_id),
             section_id: fact(&context.section_id),
             revision: fact(&context.revision),
@@ -1410,6 +1762,7 @@ pub fn project_experimental_chesscom_room(
             authority: Authority::DerivedProvisional,
             coverage,
         };
+        v.time_control = room_time_control.clone();
         v.omitted_provider_detail = !context.retain_provider_details;
         views.push(v);
     }
@@ -1426,7 +1779,13 @@ pub fn project_experimental_chesscom_room(
                     (PairingStatus::Played, Some((4, 0))) => Fact::Value(GameOutcome::WhiteWin),
                     (PairingStatus::Played, Some((0, 4))) => Fact::Value(GameOutcome::BlackWin),
                     (PairingStatus::Played, Some((2, 2))) => Fact::Value(GameOutcome::Draw),
-                    (PairingStatus::Bye | PairingStatus::Forfeit, _) => Fact::NotApplicable,
+                    (
+                        PairingStatus::Bye
+                        | PairingStatus::Unpaired
+                        | PairingStatus::Awarded
+                        | PairingStatus::Forfeit,
+                        _,
+                    ) => Fact::NotApplicable,
                     (PairingStatus::Unplayed, _) => {
                         if g.result.as_ref().is_some_and(|r| !r.is_empty() && r != "*") {
                             Fact::Unknown
@@ -1438,6 +1797,45 @@ pub fn project_experimental_chesscom_room(
                 };
                 let mut white = observed_player(&g.white);
                 let mut black = observed_player(&g.black);
+                if matches!(white.title, Fact::Missing) {
+                    white.title = g
+                        .white_title
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .into();
+                }
+                if matches!(black.title, Fact::Missing) {
+                    black.title = g
+                        .black_title
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .into();
+                }
+                if matches!(white.provider_id, Fact::Missing)
+                    && let Some(id) = g
+                        .white_id
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                {
+                    white.provider_id = Fact::Value(id.to_owned());
+                    white.id_namespace = Fact::Value(IdentityNamespace::ChessComPlayerId);
+                }
+                if matches!(black.provider_id, Fact::Missing)
+                    && let Some(id) = g
+                        .black_id
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                {
+                    black.provider_id = Fact::Value(id.to_owned());
+                    black.id_namespace = Fact::Value(IdentityNamespace::ChessComPlayerId);
+                }
+
                 if matches!(white.rating, Fact::Missing) {
                     white.rating = g
                         .white_elo
@@ -1452,6 +1850,18 @@ pub fn project_experimental_chesscom_room(
                         .map(|n| n.to_string())
                         .into();
                 }
+                let white_bye = crate::room::is_explicit_bye_player(
+                    &g.white,
+                    g.metadata
+                        .as_ref()
+                        .and_then(|m| m.source_white_name.as_deref()),
+                );
+                let black_bye = crate::room::is_explicit_bye_player(
+                    &g.black,
+                    g.metadata
+                        .as_ref()
+                        .and_then(|m| m.source_black_name.as_deref()),
+                );
                 ObservedGame {
                     round_id: fact(&g.round_id),
                     round_slug: fact(&g.round_slug),
@@ -1461,28 +1871,37 @@ pub fn project_experimental_chesscom_room(
                     game: Game {
                         provider_id: fact(&g.id),
                         board: g.board.map(|n| n.to_string()).into(),
-                        first: side(
-                            white,
-                            if status == PairingStatus::Bye {
-                                Fact::Unknown
-                            } else {
-                                Fact::Value(BoardColor::White)
-                            },
-                            Fact::Missing,
-                        ),
+                        first: if status == PairingStatus::Bye
+                            && crate::room::absent_bye_side(
+                                &g.white,
+                                g.white_id.as_deref(),
+                                white_bye,
+                            ) {
+                            absent_side(status, Fact::NotApplicable)
+                        } else {
+                            side(
+                                white,
+                                if status == PairingStatus::Bye {
+                                    Fact::Unknown
+                                } else {
+                                    Fact::Value(BoardColor::White)
+                                },
+                                Fact::Missing,
+                            )
+                        },
                         second: if status == PairingStatus::Bye
-                            && g.black.username.is_empty()
-                            && g.black.name.is_none()
-                        {
+                            && crate::room::absent_bye_side(
+                                &g.black,
+                                g.black_id.as_deref(),
+                                black_bye,
+                            ) {
                             absent_side(status, Fact::NotApplicable)
                         } else {
                             side(black, Fact::Value(BoardColor::Black), Fact::Missing)
                         },
-                        status: if status == PairingStatus::Unplayed
-                            && g.status.as_deref().is_some_and(|s| {
-                                s.eq_ignore_ascii_case("ongoing") || s.eq_ignore_ascii_case("live")
-                            }) {
-                            GameStatus::Live
+                        status: if status == PairingStatus::Unplayed {
+                            crate::room::canonical_unplayed_status(g)
+                                .unwrap_or(GameStatus::Unplayed)
                         } else {
                             status.into()
                         },

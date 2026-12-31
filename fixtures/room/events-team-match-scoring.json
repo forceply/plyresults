@@ -1,0 +1,98 @@
+{
+  "room": {
+    "id": 4004,
+    "slug": "synthetic-events-team-match",
+    "name": "Synthetic Team Match",
+    "indexName": "MainIndex",
+    "eventType": "team-match",
+    "scoring": "1-1/2",
+    "expectedBoards": 2,
+    "tiebreaks": [
+      ""
+    ],
+    "officialUrl": "http://dummy.url",
+    "timeControl": "600",
+    "isFideRated": false
+  },
+  "groups": [
+    {
+      "id": 40,
+      "roomId": 4004,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 4101,
+      "roomId": 4004,
+      "groupId": 40,
+      "slug": "01-01",
+      "startAt": "2026-09-01T12:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 8001,
+      "roomId": 4004,
+      "roundId": 4101,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "TEA",
+      "blackTeam": "TEB",
+      "result": "1-0",
+      "whiteId": 501,
+      "blackId": 502,
+      "whiteElo": 2700,
+      "blackElo": 2690,
+      "white": {
+        "id": 501,
+        "name": "TeamA Board1",
+        "fideId": 920001,
+        "fed": "TEA",
+        "elo": 2700,
+        "title": "GM"
+      },
+      "black": {
+        "id": 502,
+        "name": "TeamB Board1",
+        "fideId": 920002,
+        "fed": "TEB",
+        "elo": 2690,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 8002,
+      "roomId": 4004,
+      "roundId": 4101,
+      "table": 1,
+      "board": 2,
+      "whiteTeam": "TEB",
+      "blackTeam": "TEA",
+      "result": "1/2-1/2",
+      "whiteId": 504,
+      "blackId": 503,
+      "whiteElo": 2650,
+      "blackElo": 2660,
+      "white": {
+        "id": 504,
+        "name": "TeamB Board2",
+        "fideId": 920004,
+        "fed": "TEB",
+        "elo": 2650,
+        "title": "IM"
+      },
+      "black": {
+        "id": 503,
+        "name": "TeamA Board2",
+        "fideId": 920003,
+        "fed": "TEA",
+        "elo": 2660,
+        "title": "IM"
+      }
+    }
+  ],
+  "cached": false
+}

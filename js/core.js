@@ -1,6 +1,7 @@
 import * as wasm from './plyresults_bg.js';
 
 export const SCHEMA_VERSION = 1;
+export const TOURNAMENT_SCHEMA_VERSION = 2;
 const missingFact=Object.freeze({state:"missing"});
 export function factOrMissing(fact) {return fact===undefined?missingFact:fact;}
 
@@ -89,11 +90,27 @@ export function createApi(ensureReady) {
 
   return {
     SCHEMA_VERSION,
+    TOURNAMENT_SCHEMA_VERSION,
     factOrMissing,
     PlyResultsError,
 
     providerSupport() {
       return callJson(wasm.provider_support_json);
+    },
+    normalizeTimeControl(raw, provider) {
+      if (raw !== undefined && raw !== null && typeof raw !== 'string') {
+        throw new PlyResultsError('invalid_input','expected source clock label string','invalid_time_control_input');
+      }
+      if (typeof provider !== 'string' || provider.length > 32) {
+        throw new PlyResultsError('invalid_input','unknown tournament provider','invalid_tournament_provider');
+      }
+      // UTF-16 length > 256 implies UTF-8 length > 256. Avoid copying a huge
+      // caller string to WASM; Rust still owns the byte-bound and grammar.
+      const bounded = raw != null && raw.length > 256 ? 'x'.repeat(257) : raw ?? undefined;
+      return callJson(wasm.normalize_time_control_json, bounded, provider);
+    },
+    chesscomRoomCapabilities() {
+      return callJson(wasm.chesscom_room_capabilities_json);
     },
     parseTournamentXlsx(bytes, kind, context, limits) {
       return callJson(wasm.parse_tournament_xlsx_json, toUint8Array(bytes), kind ?? undefined,

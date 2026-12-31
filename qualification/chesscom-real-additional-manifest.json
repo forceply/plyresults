@@ -1,0 +1,678 @@
+{
+  "schema_version": 1,
+  "provenance": "Aggregate-only additional 35 privately supplied room responses. Existing observations may overlap prior captures; no provider data redistributed, no live transport certification.",
+  "captures": [
+    {
+      "sha256": "e6ca30df26a524830c41497176a2d35227bce74c791991ca5519179e500adb0b",
+      "bytes": 82709,
+      "expected": {
+        "kind": "player",
+        "rows": 10,
+        "rounds": 9,
+        "observations": 45,
+        "matches": 0,
+        "statuses": {
+          "played": 45
+        },
+        "ranked_rows": 10,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "8eae8c24cc25c6515c45fc6aeaf0052e4a9853c71163de87fcfbd9937e872d11",
+      "bytes": 15899,
+      "expected": {
+        "kind": "player",
+        "rows": 8,
+        "rounds": 7,
+        "observations": 15,
+        "matches": 0,
+        "statuses": {
+          "played": 15
+        },
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "f1d7ec076b92a0388c35026f0beb58036a4cd215030becb96db62f1d259c7666",
+      "bytes": 12899,
+      "expected": {
+        "kind": "team",
+        "rows": 2,
+        "rounds": 3,
+        "observations": 8,
+        "matches": 3,
+        "statuses": {
+          "played": 8
+        },
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "e7a6093c0f2ebad0b3c74c839578c1bb93f4388083d04e8792783eea65d4b8f4",
+      "bytes": 139435,
+      "expected": {
+        "kind": "player",
+        "rows": 14,
+        "rounds": 13,
+        "observations": 91,
+        "matches": 0,
+        "statuses": {
+          "played": 91
+        },
+        "ranked_rows": 14,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "acc287bf63e2617a81f1cf35cc48d3d8f9aa1b3fb559f5d00f21e0a0e67f3dbe",
+      "bytes": 196657,
+      "expected": {
+        "kind": "player",
+        "rows": 34,
+        "rounds": 7,
+        "observations": 120,
+        "matches": 0,
+        "statuses": {
+          "bye": 8,
+          "forfeit": 1,
+          "played": 105,
+          "unplayed": 6
+        },
+        "ranked_rows": 34,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "40755770705f8da456f2ac66e081516fce842569e61f936f4ed1bb690109363b",
+      "bytes": 746176,
+      "expected": {
+        "kind": "player",
+        "rows": 142,
+        "rounds": 7,
+        "observations": 484,
+        "matches": 0,
+        "statuses": {
+          "bye": 3,
+          "forfeit": 4,
+          "played": 415,
+          "unplayed": 62
+        },
+        "ranked_rows": 142,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "c9e1507b4590060a512a6a63fac33cbfc4683ece1bcc5ffb90bc07be2a72013c",
+      "bytes": 767588,
+      "expected": {
+        "kind": "player",
+        "rows": 148,
+        "rounds": 7,
+        "observations": 489,
+        "matches": 0,
+        "statuses": {
+          "awarded": 1,
+          "bye": 1,
+          "forfeit": 8,
+          "played": 458,
+          "unplayed": 21
+        },
+        "ranked_rows": 148,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "becb1600a563f14a64369335597466b756b68296172c25f9483c72a318285890",
+      "bytes": 1043440,
+      "expected": {
+        "kind": "player",
+        "rows": 174,
+        "rounds": 9,
+        "observations": 718,
+        "matches": 0,
+        "statuses": {
+          "bye": 3,
+          "forfeit": 15,
+          "played": 700
+        },
+        "ranked_rows": 174,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "b18694b9205ab610958646c5cb891f20693cbb35b77ec1368e0d9d6d551c24e9",
+      "bytes": 505101,
+      "expected": {
+        "kind": "player",
+        "rows": 82,
+        "rounds": 9,
+        "observations": 332,
+        "matches": 0,
+        "statuses": {
+          "bye": 8,
+          "played": 293,
+          "unplayed": 31
+        },
+        "ranked_rows": 82,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "5262f0d8db1f771315950c681e458c8e594b22bd8619c259f68afec934a5cdc6",
+      "bytes": 1298087,
+      "expected": {
+        "kind": "player",
+        "rows": 208,
+        "rounds": 9,
+        "observations": 905,
+        "matches": 0,
+        "statuses": {
+          "bye": 4,
+          "played": 811,
+          "unplayed": 90
+        },
+        "ranked_rows": 208,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "b0c221743e245010cc0cb93ca620f6bc6c24ec273eaf2330d0a2aeb7ad17f91a",
+      "bytes": 141013,
+      "expected": {
+        "kind": "player",
+        "rows": 62,
+        "rounds": 7,
+        "observations": 84,
+        "matches": 0,
+        "statuses": {
+          "played": 75,
+          "unplayed": 9
+        },
+        "ranked_rows": 62,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "65cde48abde8b427e5a4e8b3a37e6c69048af688b81e13f23877c39200787ace",
+      "bytes": 19966,
+      "expected": {
+        "kind": "player",
+        "rows": 4,
+        "rounds": 9,
+        "observations": 11,
+        "matches": 0,
+        "statuses": {
+          "played": 11
+        },
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "fbc9f0861f5cbb108b9f82b45e791f4152b7c1b47e7c1c4a44e22558ed7ad432",
+      "bytes": 3649125,
+      "expected": {
+        "kind": "player",
+        "rows": 233,
+        "rounds": 19,
+        "observations": 2190,
+        "matches": 0,
+        "statuses": {
+          "bye": 4,
+          "played": 2186
+        },
+        "ranked_rows": 233,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "d4eac115202e68130032ad4bb36044c6caef7d36ece377936e89e4200617ecf6",
+      "bytes": 2457931,
+      "expected": {
+        "kind": "player",
+        "rows": 228,
+        "rounds": 13,
+        "observations": 1470,
+        "matches": 0,
+        "statuses": {
+          "bye": 6,
+          "played": 1464
+        },
+        "ranked_rows": 228,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "f5da3ad8161099ad3647ff8884e2137f3131288932812659043082894afe7927",
+      "bytes": 80111,
+      "expected": {
+        "kind": "player",
+        "rows": 10,
+        "rounds": 9,
+        "observations": 45,
+        "matches": 0,
+        "statuses": {
+          "played": 45
+        },
+        "ranked_rows": 10,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "f736f806b7b3e7648e1463a1c07f1e252e4ad124ed8c21e3e5c184d0e1635288",
+      "bytes": 628704,
+      "expected": {
+        "kind": "player",
+        "rows": 107,
+        "rounds": 8,
+        "observations": 423,
+        "matches": 0,
+        "statuses": {
+          "awarded": 1,
+          "bye": 2,
+          "forfeit": 3,
+          "played": 367,
+          "unplayed": 50
+        },
+        "ranked_rows": 107,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "9a36819b8d639ad3a4f7c8652b9fc64038cdd7a146924ca2d648186c680fa0a7",
+      "bytes": 604474,
+      "expected": {
+        "kind": "player",
+        "rows": 131,
+        "rounds": 7,
+        "observations": 449,
+        "matches": 0,
+        "statuses": {
+          "bye": 2,
+          "played": 392,
+          "unplayed": 55
+        },
+        "ranked_rows": 131,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "04a1fa9d5e8ebe15bd8664b7151127cc1bfbfc8e8ae9a0c33d3cc236a1b5c6b8",
+      "bytes": 152704,
+      "expected": {
+        "kind": "player",
+        "rows": 14,
+        "rounds": 13,
+        "observations": 91,
+        "matches": 0,
+        "statuses": {
+          "played": 91
+        },
+        "ranked_rows": 14,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "8b1d74f69e7045f8393b3e444706f64157326ead0b6ed3be50c5e277a0885912",
+      "bytes": 155742,
+      "expected": {
+        "kind": "player",
+        "rows": 14,
+        "rounds": 13,
+        "observations": 91,
+        "matches": 0,
+        "statuses": {
+          "played": 91
+        },
+        "ranked_rows": 14,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "b9b68172281b907fc1816ff87c886265dac6bc7afa113864cec977c6cb269012",
+      "bytes": 67002,
+      "expected": {
+        "kind": "player",
+        "rows": 8,
+        "rounds": 30,
+        "observations": 49,
+        "matches": 0,
+        "statuses": {
+          "played": 49
+        },
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "229c628277c8410e7501edace4c29f462c2a220d71d88920b886c1bc4d4ded02",
+      "bytes": 1190,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 9,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "c7670addbdafb2b8bb6cf9ece5f0ec361e6de664c9327a35fd102c26580d0f18",
+      "bytes": 644,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 0,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "5a851be2bd49b729201a54c692ed668b61aeed57c57b4f63a83b3864143095e4",
+      "bytes": 620,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 0,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "ada78479ca02ade1868025f4785b8d590c52c0559c4232d17ff0070ed1ad56b4",
+      "bytes": 1066,
+      "expected": {
+        "kind": "team",
+        "rows": 0,
+        "rounds": 7,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "53e248ab7e6cd5cb8b0de22ac01ddb6b958eb70601d166661ceb4b47eeeb6efb",
+      "bytes": 869166,
+      "expected": {
+        "kind": "player",
+        "rows": 150,
+        "rounds": 9,
+        "observations": 646,
+        "matches": 0,
+        "statuses": {
+          "played": 27,
+          "unplayed": 619
+        },
+        "ranked_rows": 150,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "288b78bc5c7cca64e048c71e815b016a8f58a480c8769e672b1a15c42484121e",
+      "bytes": 1175,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 7,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "0c5c24464e421e52bab5ef31e6b426b17e8499bfea6cf02e91cb5c582b537ed5",
+      "bytes": 2048,
+      "expected": {
+        "kind": "player",
+        "rows": 2,
+        "rounds": 1,
+        "observations": 1,
+        "matches": 0,
+        "statuses": {
+          "played": 1
+        },
+        "ranked_rows": 2,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "51dd9e84a75e8952265f1e4115a5c9859d4f2aa5ffa11794733dcdcc7629e7ae",
+      "bytes": 6953,
+      "expected": {
+        "kind": "player",
+        "rows": 7,
+        "rounds": 5,
+        "observations": 4,
+        "matches": 0,
+        "statuses": {
+          "played": 4
+        },
+        "ranked_rows": 7,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "7ed86a05026a3f45c2b8e911aba5e88839406c16e8b427b794c2f63da6679a3b",
+      "bytes": 1149,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 9,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "9d1cec1e38be93503088c04c5b03697782b209fec5892f570c942b29fb036061",
+      "bytes": 1326,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 12,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "862c3cd278735515687e84524dded5e1534bfeccef3fbd9e5bf464c6ec1b947a",
+      "bytes": 1322,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 12,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "778fac6207726810690ea145840812eda5c422807b691d0f4215a3fb43f74006",
+      "bytes": 674,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 1,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "1d57f218ecd39317aa55bb85206d1a48b41b69bbbf5f82023d3d7b09fb00a5da",
+      "bytes": 600,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 0,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "e37e98116e29913193d3040daecfc4779fac14a0f5f30bb95ac3f988f43a436e",
+      "bytes": 1334,
+      "expected": {
+        "kind": "player",
+        "rows": 0,
+        "rounds": 9,
+        "observations": 0,
+        "matches": 0,
+        "statuses": {},
+        "ranked_rows": 0,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    },
+    {
+      "sha256": "cffd443d815729e6ee42ca5b9c6b8357d45153e96da49528dad1c093df6b5567",
+      "bytes": 402889,
+      "expected": {
+        "kind": "player",
+        "rows": 92,
+        "rounds": 6,
+        "observations": 268,
+        "matches": 0,
+        "statuses": {
+          "bye": 9,
+          "forfeit": 1,
+          "played": 256,
+          "unplayed": 2
+        },
+        "ranked_rows": 92,
+        "scored_match_rows": 0,
+        "independent_points_match": true,
+        "identity_or_group_conservation": true,
+        "quarantined": 0
+      }
+    }
+  ]
+}

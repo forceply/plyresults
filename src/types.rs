@@ -23,8 +23,14 @@ pub enum PairingStatus {
     Played,
     /// Pairing exists, but no result has been published yet.
     Unplayed,
-    /// Pairing-allocated or requested bye / not-paired entry.
+    /// Explicit pairing-allocated or requested bye.
     Bye,
+    /// Explicitly not paired; no game score or opponent is implied.
+    Unpaired,
+    /// Non-played awarded score (e.g. confirmed administrative draw).
+    Awarded,
+    /// Opponent not published and no explicit bye or unpaired label.
+    Unknown,
     /// Explicit forfeit result (for example `+ - -`, `- - +`, `1F - 0F`).
     Forfeit,
 }
@@ -258,7 +264,7 @@ pub struct TeamPairingRow {
     pub black_pts: Option<String>,
     /// Match score string (for example `"2 : 2"`), or `None` when unplayed.
     pub result: Option<String>,
-    /// Explicit pairing status (`played`, `unplayed`, `bye`, `forfeit`).
+    /// Explicit pairing status (includes `unpaired` and `unknown`).
     pub status: PairingStatus,
     /// Individual board pairings when merged from `art=3` or parsed directly.
     pub boards: Vec<BoardPairingRow>,
@@ -315,8 +321,11 @@ pub struct IndividualPairingRow {
     pub black_start_no: Option<String>,
     /// Black player's title when published.
     pub black_title: Option<String>,
-    /// Black player's name (`None` for a bye / not paired row).
+    /// Black player's name (`None` for a bye, unpaired or missing opponent).
     pub black_name: Option<String>,
+    /// Original explicit unpaired opponent label (not a participant).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub black_raw_label: Option<String>,
     /// Black player's federation when published.
     pub black_federation: Option<String>,
     /// Black player's rating when published.
@@ -325,7 +334,7 @@ pub struct IndividualPairingRow {
     pub black_pts: Option<String>,
     /// Published result (for example `"1 - 0"`, `"½ - ½"`), or `None` when unplayed.
     pub result: Option<String>,
-    /// Explicit status (`played`, `unplayed`, `bye`, `forfeit`).
+    /// Explicit status (includes `unpaired` and `unknown`).
     pub status: PairingStatus,
 }
 
@@ -400,6 +409,9 @@ pub struct PlayerHistoryRow {
     pub opponent_title: Option<String>,
     /// Opponent name (`None` for a bye / not paired round).
     pub opponent_name: Option<String>,
+    /// Original explicit unpaired opponent label (not a participant).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opponent_raw_label: Option<String>,
     /// Opponent rating when published.
     pub opponent_rating: Option<String>,
     /// Opponent federation when published.
@@ -410,7 +422,7 @@ pub struct PlayerHistoryRow {
     pub color: BoardColor,
     /// Published result cell, or `None` when unplayed.
     pub result: Option<String>,
-    /// Explicit status (`played`, `unplayed`, `bye`, `forfeit`).
+    /// Explicit status (includes `unpaired` and `unknown`).
     pub status: PairingStatus,
 }
 
@@ -456,7 +468,7 @@ pub struct ScheduleEntry {
     pub team: Option<String>,
     /// Published result string, or `None` when unplayed.
     pub result: Option<String>,
-    /// Explicit status (`played`, `unplayed`, `bye`, `forfeit`).
+    /// Explicit status (includes `unpaired` and `unknown`).
     pub status: PairingStatus,
 }
 

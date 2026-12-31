@@ -198,8 +198,32 @@ console.log(`PASS: ${checked} native == Node WASM == Web WASM parity checks succ
 let canonicalChecks=0;
 const capture = (fn) => { try { return {ok:true,value:fn()}; } catch(e) { return {ok:false,error:e.toJSON()}; } };
 const supports=runNative(['provider_support']);
-for(const api of [nodeApi,webApi]) assert.deepStrictEqual(api.providerSupport(),supports.value);
-canonicalChecks++;
+for(const api of [nodeApi,webApi]) {
+  const support=api.providerSupport();
+  assert.deepStrictEqual(support,supports.value);
+  assert.deepStrictEqual(support.map(({provider,level,input_contract,parser_evidence,fetch_supported})=>[provider,level,input_contract,parser_evidence,fetch_supported]),[
+    ['chess_results','officially_supported','documented_provider_export','qualified_within_scope',false],
+    ['chess_com','unofficially_supported','unofficial_provider_envelope','qualified_within_scope',false],
+    ['lichess','experimental','unspecified','not_implemented',false],
+    ['fide_trf','experimental','unspecified','not_implemented',false],
+    ['swiss_manager','experimental','unspecified','not_implemented',false],
+  ]);
+  const cr=api.parseTournamentXlsx(readFileSync(path.join(fixturesDir,'team-standings-annotated.xlsx')));
+  assert.equal(cr.schema_version,2);
+  assert.equal(cr.source.support,'officially_supported');
+  assert.equal(cr.source.input_contract,'documented_provider_export');
+  assert.equal(cr.source.authority,'source_reported');
+  const cc=api.parseExperimentalChessComRoom(readFileSync(path.join(rootDir,'fixtures','room','individual.json')));
+  for(const snapshot of cc.views){
+    assert.equal(snapshot.schema_version,2);
+    assert.equal(snapshot.source.support,'unofficially_supported');
+    assert.equal(snapshot.source.input_contract,'unofficial_provider_envelope');
+    assert.equal(snapshot.source.authority,'derived_provisional');
+  }
+}
+const scoped=runNative(['room_capabilities']);
+for(const api of [nodeApi,webApi]) assert.deepStrictEqual(api.chesscomRoomCapabilities(),scoped.value);
+canonicalChecks+=2;
 for(const entry of manifest.fixtures){
   if(entry.op==='read_sheet') continue;
   const f=path.join(fixturesDir,entry.name);const bytes=readFileSync(f);
@@ -214,8 +238,8 @@ for(const entry of manifest.fixtures){
     canonicalChecks++;
   }
 }
-for(const name of ['individual','team','ambiguous']) {
-  const filename=path.join(rootDir,'fixtures','room',name+'.json');const bytes=readFileSync(filename);
+for(const {name:filenameName} of JSON.parse(readFileSync(path.join(rootDir,'fixtures','room','manifest.json'))).fixtures) {
+  const name=filenameName;const filename=path.join(rootDir,'fixtures','room',name);const bytes=readFileSync(filename);
   for(const retain of [false,true]){
     const ctx={retain_provider_details:retain,include_observations:true};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
     for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseExperimentalChessComRoom(bytes,ctx)),expected,`Room parity ${name} ${retain}`);
@@ -247,3 +271,59 @@ console.log(`PASS: ${canonicalChecks} canonical native == Node WASM == Web WASM 
  }
  console.log('PASS: cross-realm binary buffers/views and forged brands');
 }
+
+for (const api of [nodeApi,webApi]) {
+  const input=readFileSync(path.join(fixturesDir,'individual-unpaired-art2.xlsx'));
+  const games=api.parseTournamentXlsx(input,'individual_pairings').view.rounds[0].games;
+  assert.deepStrictEqual(games.map(g=>g.status),['unpaired','unpaired','unpaired','unknown','bye','unplayed','played','forfeit']);
+  for(const g of games.slice(0,3)){
+    assert.equal(g.second.participant.state,'not_applicable');
+    assert.equal(g.second.raw_label.state,'value');
+    assert.equal(g.result.value,'0');
+    assert.equal(g.outcome.state,'not_applicable');
+  }
+  const legacy=api.parseChessResultsUrl('https://s1.chess-results.com/tnrWZ.aspx?lan=10&tno=123456');
+  assert.equal(legacy.tnr,'123456');
+}
+console.log('PASS: explicit unpaired vs bye and legacy source URL semantics');
+
+{
+ const data=new TextEncoder().encode(JSON.stringify({room:{name:'Synthetic',eventType:'swiss',scoring:'1-1/2'},rounds:[{id:1,slug:'1'}],games:[{id:1,roundId:1,white:{id:1,name:'A',title:' '},black:{id:2,name:'B',title:''},termination:'Unplayed',result:'0-1'},{id:2,roundId:1,white:{id:3,name:'C'},black:{id:4,name:'D'},termination:'Unplayed',result:'1/2-1/2'}]}));
+ for(const api of [nodeApi,webApi]){
+   const res=api.parseExperimentalChessComRoom(data,{include_observations:true});
+   assert.deepStrictEqual(res.observed_games.map(g=>g.game.status),['forfeit','awarded']);
+   assert(res.observed_games.every(g=>g.game.outcome.state==='not_applicable'));
+ }
+}
+
+const clockCases=[
+ ['chess_com','180'],['chess_com','180+2'],['chess_com','95+0'],['chess_com','40/5400:1800+30'],
+ ['chess_com','5400:40+30;1800+30'],['chess_com','4294967296'],['chess_com','180+4294967296'],
+ ['chess_com','0'],['chess_com','?'],['chess_com','*180'],['chess_com','180:300'],['chess_com',' '.repeat(257)],
+ ['chess_com',''],['chess_com',null],['chess_com','é'.repeat(129)],
+ ['chess_results','90 min + 30 sec'],['chess_results','90 Minuten + 30 Sekunden'],['chess_results','90 minutos + 30 segundos'],
+ ['chess_results','90 мин + 30 сек'],['chess_results','90 דקות + 30 שניות'],['chess_results','90 minutes + 30 secondes'],
+ ['chess_results','90min+30sec'],['chess_results','90 min + 0 sec'],['chess_results','1 h'],
+ ['chess_results','3+2'],['chess_results','4294967295 min'],['chess_results','90 min + 30 sec/move'],
+ ['lichess','180'],['fide_trf','180'],['swiss_manager','180']
+];
+for (const [provider,raw] of clockCases) {
+ const expected=runNative(['normalize_time_control',provider,JSON.stringify(raw)]).value;
+ for (const api of [nodeApi,webApi]) assert.deepStrictEqual(api.normalizeTimeControl(raw,provider),expected);
+}
+for (const api of [nodeApi,webApi]) {
+ assert.equal(api.SCHEMA_VERSION,1);assert.equal(api.TOURNAMENT_SCHEMA_VERSION,2);
+ assert.deepStrictEqual(api.normalizeTimeControl('180','chess_com'),{state:'value',value:{stages:[{initial_seconds:180,increment_seconds:0,moves:null}],compact:'3+0'}});
+ assert.equal(api.normalizeTimeControl('180+2','chess_com').value.compact,'3+2');
+ assert.equal(api.normalizeTimeControl('900+10','chess_com').value.compact,'15+10');
+ assert.equal(api.normalizeTimeControl('150+2','chess_com').value.compact,'2m 30s+2s');
+ assert.deepStrictEqual(api.normalizeTimeControl('3+2','chess_results'),{state:'unknown'});
+ for(const raw of [1,{},[]]) assert.throws(()=>api.normalizeTimeControl(raw,'chess_com'),e=>e.detail==='invalid_time_control_input');
+ assert.throws(()=>api.normalizeTimeControl('180','unknown'),e=>e.detail==='invalid_tournament_provider');
+ for(const [name,raw,state] of [['individual-standings-time-control-de.xlsx','90 Minuten + 30 Sekunden','value'],['individual-standings-time-control-ambiguous.xlsx','3+2','unknown']]){
+  const v=api.parseTournamentXlsx(readFileSync(path.join(fixturesDir,name)));
+  assert.equal(v.metadata.time_control,raw);
+  assert.equal(v.time_control.state,state);
+ }
+}
+console.log('PASS: '+clockCases.length+' direct clock normalization cases, raw retention and structured errors across native/Node/Web');

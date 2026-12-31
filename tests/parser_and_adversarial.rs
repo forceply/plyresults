@@ -1208,3 +1208,126 @@ fn regression_bilingual_team_and_shifted_board_pairings_and_inline_color() {
     assert_eq!(table.rows[1].color, BoardColor::Black);
     assert_eq!(table.rows[1].result.as_deref(), Some("½"));
 }
+
+#[test]
+fn official_unpaired_is_not_a_bye_or_a_game_score() {
+    use plyresults::TableKind;
+    use plyresults::tournament::*;
+    let xlsx = build_xlsx_from_rows(&[
+        vec!["Pairings/Results"],
+        vec!["Round 8 on 2026/12/31 at 12.00 PM"],
+        vec![
+            "Bo.", "", "White", "Rtg", "Pts.", "Result ", "Pts.", "", "Black", "Rtg",
+        ],
+        vec![
+            "1",
+            "",
+            "Player A",
+            "1500",
+            "3½",
+            "0",
+            "",
+            "",
+            "not paired",
+            "",
+        ],
+        vec![
+            "2",
+            "",
+            "Player B",
+            "1500",
+            "3½",
+            "0",
+            "",
+            "",
+            "nicht gepaart",
+            "",
+        ],
+        vec![
+            "3",
+            "",
+            "Player C",
+            "1500",
+            "3½",
+            "0",
+            "",
+            "",
+            "без пары",
+            "",
+        ],
+        vec!["4", "", "Player D", "1500", "3½", "", "", "", "", ""],
+        vec!["5", "", "Player E", "1500", "3½", "1", "", "", "bye", ""],
+        vec![
+            "6", "", "Player F", "1500", "3½", "", "3½", "", "Player G", "1500",
+        ],
+        vec![
+            "7", "", "Player H", "1500", "3½", "0 - 1", "3½", "", "Player I", "1500",
+        ],
+        vec![
+            "8", "", "Player J", "1500", "3½", "- - +", "3½", "", "Player K", "1500",
+        ],
+    ]);
+    let t = parse_xlsx_individual_pairings(&xlsx).unwrap();
+    let rows = &t.rounds[0].rows;
+    assert_eq!(rows.len(), 8);
+    for row in &rows[..3] {
+        assert_eq!(row.status, PairingStatus::Unpaired);
+        assert_eq!(row.black_name, None);
+        assert!(row.black_raw_label.is_some());
+        assert_eq!(row.result.as_deref(), Some("0")); // source lexeme only
+    }
+    assert_eq!(rows[3].status, PairingStatus::Unknown);
+    assert_eq!(rows[4].status, PairingStatus::Bye);
+    assert_eq!(rows[5].status, PairingStatus::Unplayed);
+    assert_eq!(rows[6].status, PairingStatus::Played);
+    assert_eq!(rows[7].status, PairingStatus::Forfeit);
+    let snapshot = parse_tournament_xlsx(
+        &xlsx,
+        Some(TableKind::IndividualPairings),
+        &ChessResultsContext::default(),
+        &ParseLimits::default(),
+    )
+    .unwrap();
+    let TournamentView::Pairings { rounds, .. } = snapshot.view else {
+        panic!()
+    };
+    let games = &rounds[0].games;
+    for g in &games[..3] {
+        assert_eq!(g.status, GameStatus::Unpaired);
+        assert_eq!(g.second.participant, Fact::NotApplicable);
+        assert_eq!(g.second.color, Fact::NotApplicable);
+        assert!(matches!(g.second.raw_label, Fact::Value(_)));
+        assert_eq!(g.result, Fact::Value("0".into()));
+        assert_eq!(g.outcome, Fact::NotApplicable);
+    }
+    assert_eq!(games[3].status, GameStatus::Unknown);
+    assert_eq!(games[3].second.participant, Fact::Missing);
+    assert_eq!(games[3].outcome, Fact::Missing);
+    assert_eq!(games[4].status, GameStatus::Bye);
+    assert_eq!(games[5].status, GameStatus::Unplayed);
+    assert_eq!(games[6].outcome, Fact::Value(GameOutcome::BlackWin));
+    assert_eq!(games[7].status, GameStatus::Forfeit);
+}
+
+#[test]
+fn legacy_provider_tno_is_canonicalized_only_on_exact_allowed_path() {
+    let url = "https://s1.chess-results.com/tnrWZ.aspx?lan=10&turdet=ALL&SNode=S0&tno=123456";
+    let r = parse_chess_results_url(url).unwrap();
+    assert_eq!(r.tnr, "123456");
+    assert_eq!(r.language, 10);
+    let export = build_chess_results_export_url(&r).unwrap();
+    assert!(export.starts_with("https://chess-results.com/tnr123456.aspx?"));
+    assert!(!export.contains("tno="));
+    for bad in [
+        "https://evil.test/tnrWZ.aspx?tno=123",
+        "https://chess-results.com/tnrWZ.aspx",
+        "https://chess-results.com/tnrWZ.aspx?tno=0",
+        "https://chess-results.com/tnrWZ.aspx?tno=12&tno=12",
+        "https://chess-results.com/tnrWZ.aspx?tno=12&TNO=34",
+        "https://chess-results.com/tnrWZ.aspx?tno=12%33",
+        "https://chess-results.com/tnrWZ.aspx/other?tno=12",
+        "https://chess-results.com/tnr123.aspx?tno=456",
+    ] {
+        assert!(parse_chess_results_url(bad).is_err(), "{bad}");
+    }
+}

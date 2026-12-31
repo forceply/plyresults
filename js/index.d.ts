@@ -1,4 +1,5 @@
 export const SCHEMA_VERSION: 1;
+export const TOURNAMENT_SCHEMA_VERSION: 2;
 
 export type ErrorCode =
   | 'not_published'
@@ -24,7 +25,7 @@ export declare class PlyResultsError extends Error {
 }
 
 export type EventKind = 'team' | 'player';
-export type PairingStatus = 'played' | 'unplayed' | 'bye' | 'forfeit';
+export type PairingStatus = 'played' | 'unplayed' | 'bye' | 'unpaired' | 'awarded' | 'unknown' | 'forfeit';
 export type BoardColor = 'white' | 'black' | 'unknown';
 export type TableKind =
   | 'standings'
@@ -193,6 +194,7 @@ export interface IndividualPairingRow {
   black_start_no: string | null;
   black_title: string | null;
   black_name: string | null;
+  black_raw_label?: string;
   black_federation: string | null;
   black_rating: string | null;
   black_pts: string | null;
@@ -237,6 +239,7 @@ export interface PlayerHistoryRow {
   opponent_start_no: string | null;
   opponent_title: string | null;
   opponent_name: string | null;
+  opponent_raw_label?: string;
   opponent_rating: string | null;
   opponent_federation: string | null;
   opponent_pts: string | null;
@@ -380,21 +383,25 @@ export type Fact<T> =
 /** Omitted scalar facts mean missing; explicit unknown/not-applicable and values are never omitted. */
 export function factOrMissing<T>(fact?: Fact<T>): Fact<T>;
 export type TournamentProvider = 'chess_results' | 'chess_com' | 'lichess' | 'fide_trf' | 'swiss_manager';
-export type SupportLevel = 'verified' | 'experimental' | 'planned';
+/** ForcePly parser admission tier, neither endorsement nor source fact authority. */
+export type SupportLevel = 'officially_supported' | 'unofficially_supported' | 'experimental';
+/** Parser input format, not the acquisition path or permission of a particular payload. */
+export type ProviderInputContract = 'documented_provider_export' | 'unofficial_provider_envelope' | 'unspecified';
+export type ProviderParserEvidence = 'qualified_within_scope' | 'limited' | 'not_implemented' | 'unknown';
 export type Authority = 'official_published' | 'source_reported' | 'derived_provisional';
 export type Coverage = 'unknown' | 'partial' | 'complete';
 export interface ProviderSupport {
-  provider: TournamentProvider; level: SupportLevel; scope: string; fetch_supported: false;
+  provider: TournamentProvider; level: SupportLevel; input_contract: ProviderInputContract; parser_evidence: ProviderParserEvidence; scope: string; fetch_supported: false;
 }
 export interface ChessResultsContext {
   retain_provider_details?: boolean; reference?: ChessResultsRef | null; revision?: string | null; observed_at?: string | null;
 }
 export interface SourceEvidence {
-  chess_results_reference: ChessResultsRef | null; support: SupportLevel; provider: TournamentProvider; event_id?: Fact<string>; section_id?: Fact<string>;
+  chess_results_reference: ChessResultsRef | null; support: SupportLevel; input_contract: ProviderInputContract; provider: TournamentProvider; event_id?: Fact<string>; section_id?: Fact<string>;
   revision?: Fact<string>; observed_at?: Fact<string>; published_update?: Fact<string>;
   authority: Authority; coverage: Coverage;
 }
-export type IdentityNamespace = 'chess_results_start_number' | 'chess_com_username' | 'lichess_user' | 'fide_trf_seed' | 'swiss_manager_start_number';
+export type IdentityNamespace = 'chess_results_start_number' | 'chess_com_username' | 'chess_com_player_id' | 'lichess_user' | 'fide_trf_seed' | 'swiss_manager_start_number';
 export interface Participant {
   team_name?: Fact<string>;
   kind: EventKind; name?: Fact<string>; provider_id?: Fact<string>; id_namespace?: Fact<IdentityNamespace>;
@@ -411,7 +418,7 @@ export interface Round {
 export type GameOutcome = 'white_win' | 'black_win' | 'draw';
 export interface ExactDecimal { coefficient: string; scale: number }
 export interface ScoreText { raw: string; decimal?: Fact<ExactDecimal> }
-export type GameStatus = PairingStatus | 'live' | 'withdrawn' | 'cancelled' | 'postponed' | 'unknown';
+export type GameStatus = PairingStatus | 'live' | 'withdrawn' | 'cancelled' | 'postponed';
 export interface Side { raw_label?: Fact<string>; participant?: Fact<Participant>; color?: Fact<BoardColor>; points?: Fact<ScoreText> }
 export interface Game {
   provider_id?: Fact<string>;
@@ -441,11 +448,31 @@ export type TournamentView =
 export type ProviderDetails =
   | { provider: 'chess_results'; sheet: ParsedSheet; reference: ChessResultsRef | null }
   | { provider: 'chess_com_derived'; sheet: ParsedSheet };
+export interface TimeControlStage {
+  initial_seconds: number; increment_seconds: number | null; moves: number | null;
+}
+export interface TimeControl { stages: TimeControlStage[]; compact: string; }
 export interface TournamentSnapshot {
-  schema_version: 1; omitted_provider_detail: boolean; source: SourceEvidence; title?: Fact<string>; metadata: SheetMetadata;
-  view: TournamentView; provider_details: ProviderDetails | null; warnings: ParseWarning[];
+  schema_version: 2; omitted_provider_detail: boolean; source: SourceEvidence; title?: Fact<string>; metadata: SheetMetadata;
+  time_control?: Fact<TimeControl>; view: TournamentView; provider_details: ProviderDetails | null; warnings: ParseWarning[];
 }
 export function providerSupport(): ProviderSupport[];
+/** Normalize a standalone source clock label without downloading or parsing a tournament.
+ * Unknown input formats are unknown, and absent input is missing.
+ * Keep the original raw label as the fallback display. */
+export function normalizeTimeControl(raw: string | null | undefined, provider: TournamentProvider): Fact<TimeControl>;
+export type RoomCapabilityFormat = 'individual_swiss' | 'individual_round_robin' | 'individual_match_knockout' | 'team_match' | 'team_swiss_round_robin' | 'any';
+export type RoomCapabilityKind = 'observed_tables' | 'observed_points' | 'provisional_ranking' | 'attested_match_points' | 'official_ranking' | 'live_transport';
+export type RoomCapabilityEvidence = 'verified' | 'experimental' | 'unsupported';
+export interface RoomCapability {
+  format: RoomCapabilityFormat;
+  capability: RoomCapabilityKind;
+  evidence: RoomCapabilityEvidence;
+  scope: string;
+}
+/** Scope-specific parser evidence, never a provider transport/official-ranking guarantee. */
+export function chesscomRoomCapabilities(): RoomCapability[];
+
 export function parseTournamentXlsx(bytes: BinaryInput, kind?: TableKind | null,
   context?: ChessResultsContext, limits?: ParseLimitsInput): TournamentSnapshot;
 
@@ -467,26 +494,35 @@ export interface RoomDerivationInfo {
   format: string | null; website: string | null; fide_rated: boolean | null;
   start_ms: number | null; end_ms: number | null;
 }
+export interface ChessComGameMetadata {
+  sourceWhiteName?: string | null; sourceBlackName?: string | null;
+}
 export interface ChessComPlayer {
+  id?: string | null;
   username: string; name: string | null; fideId: string | null; rating: number | null;
   elo: number | null; eloClassical: number | null; fideRating: number | null;
   title: string | null; federation: string | null; fed: string | null; team: string | null;
 }
 export interface ChessComRoomGame {
-  id: string | null; roundId: string | null; roundSlug: string | null; board: number | null;
-  table: number | null; white: ChessComPlayer; black: ChessComPlayer; whiteElo: number | null;
-  blackElo: number | null; whiteTeam: string | null; blackTeam: string | null;
-  result: string | null; status: string | null;
+  id: string | null; roomId?: string | null; roundId: string | null; roundSlug: string | null; slug?: string | null;
+  board: number | null; table: number | null; whiteId?: string | null; blackId?: string | null;
+  white: ChessComPlayer; black: ChessComPlayer; whiteElo: number | null; blackElo: number | null;
+  whiteTitle?: string | null; blackTitle?: string | null;
+  whiteTeam: string | null; blackTeam: string | null;
+  result: string | null; status: string | null; termination?: string | null; metadata?: ChessComGameMetadata | null;
 }
 export interface ChessComRound {
-  id: string | null; slug: string | null; name: string | null; startAt: string | null;
+  id: string | null; roomId?: string | null; slug: string | null; name: string | null; startAt: string | null;
   endAt: string | null; roundNumber: number | null; finished: boolean | null;
 }
 export interface ChessComRoom {
-  name: string; eventName: string | null; eventType: string | null; format: string | null;
-  status: string | null; scoring: string | null; expectedBoards: number | null; complete: boolean | null;
+  id?: string | null; slug?: string | null;
+  name: string; eventName: string | null; indexName?: string | null; eventType: string | null; format: string | null;
+  status: string | null; scoring: string | null; tiebreaks?: string[]; tiebreaksOverride?: string | null;
+  expectedBoards: number | null; complete: boolean | null;
   timeControl: string | null; timeControls: string | null; venue: string | null; location: string | null;
-  website: string | null; fideRated: boolean | null; startTime: number | null; startDate: number | null;
+  website: string | null; officialUrl?: string | null; chessResultsUrls?: string[];
+  fideRated: boolean | null; startTime: number | null; startDate: number | null;
   endTime: number | null; endDate: number | null; startAt: string | null; endAt: string | null;
   players: ChessComPlayer[]; rounds: ChessComRound[]; games: ChessComRoomGame[];
 }
@@ -504,7 +540,7 @@ export function parseExperimentalChessComRoom(bytes: BinaryInput, context?: Expe
   limits?: Partial<RoomLimits>): ExperimentalRoomSnapshot;
 
 /** Opt-in experimental partial observations; raw source remains complete. */
-export type RoomConflict = "conflicting_duplicate_game" | "ambiguous_round_reference" | "self_pairing" | "same_team_game" | "conflicting_team_affiliation";
+export type RoomConflict = "conflicting_duplicate_game" | "ambiguous_round_reference" | "self_pairing" | "same_team_game" | "conflicting_team_affiliation" | "conflicting_player_identity";
 export type RoomGameIdentityScope = "room" | "resolved_round";
 export interface QuarantinedRoomGame { occurrence_index: number; reason: RoomConflict; }
 export interface PartialRoomObservation {

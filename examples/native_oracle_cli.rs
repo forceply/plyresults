@@ -54,6 +54,16 @@ fn main() {
     let op = args.get(1).map(String::as_str).unwrap_or("");
     match op {
         "provider_support" => emit(Ok(plyresults::tournament::provider_support())),
+        "normalize_time_control" => {
+            let provider =
+                serde_json::from_value(serde_json::Value::String(args[2].clone())).unwrap();
+            let raw: Option<String> = serde_json::from_str(&args[3]).unwrap();
+            emit(Ok(plyresults::normalize_time_control(
+                raw.as_deref(),
+                provider,
+            )));
+        }
+        "room_capabilities" => emit(Ok(plyresults::tournament::chesscom_room_capabilities())),
         "canonical" => {
             let bytes = fs::read(&args[2]).unwrap();
             let kind: Option<TableKind> = if args[3] == "auto" {
@@ -79,6 +89,14 @@ fn main() {
                     &ParseLimits::default(),
                 ),
             );
+        }
+        #[cfg(feature = "room-json")]
+        "room_tables" => {
+            let bytes = fs::read(&args[2]).unwrap();
+            emit(plyresults::room::derive_chesscom_room_json(
+                &bytes,
+                &plyresults::room::RoomLimits::default(),
+            ));
         }
         #[cfg(feature = "room-json")]
         "canonical_room" => {

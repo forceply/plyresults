@@ -25,7 +25,7 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 - **Shared ranks:** Forward-fills blank rank cells in tied groups and marks every tied member with `rank_shared: true`.
 - **Distinct missing vs zero vs unplayed vs bye vs forfeit:**
   - Absent/unavailable cells serialize as `None` / `null`, distinct from explicit `"0"`.
-  - Pairings carry explicit `PairingStatus` (`played`, `unplayed`, `bye`, `forfeit`) and set `result: None` when unplayed.
+  - Pairings carry explicit `PairingStatus` (`played`, `unplayed`, `bye`, `unpaired`, `unknown`, `forfeit`, `awarded`) and preserve the source lexical result. Unpaired/unknown rows do not imply a game score; non-played awarded scores are never played wins.
 - **Unknown columns:** Preserved in `columns` (`extra{index}`) with original header labels and aligned row values.
 - **Workbook decoding:** Resolves `xl/workbook.xml` + `xl/_rels/workbook.xml.rels` first worksheet and optional `sharedStrings.xml`; supports shared strings, inline strings (`t="inlineStr"`), rich-text `<t>` runs (ignoring `<rPh>` phonetic runs), sparse/reordered cell references, cached formula values (`<v>` without evaluating `<f>`), and never decompresses embedded images/media/drawings/macros.
 
@@ -57,8 +57,19 @@ PlyResults is a focused, pure tournament-results parser — **not** a general-pu
 
 ## Canonical model (0.2.0)
 
-`parse_tournament_xlsx` / `parseTournamentXlsx` expose all seven existing shape kinds via identical canonical primitives; `parse_tournament_team_pairings_with_boards` uses the same ambiguity-safe merge. Optional `retain_provider_details` preserves original parsed DTOs. `provider_support` / `providerSupport` reports Verified (Chess-results XLSX), Experimental (caller-supplied Chess.com room projection only), and Planned (Lichess broadcasts, FIDE TRF, Swiss-Manager). Experimental room views are always provisional; no live feed, endpoint scraping or authorization is provided. See ADR-005 and the exact candidate qualification receipt.
+`parse_tournament_xlsx` / `parseTournamentXlsx` expose all seven existing shape kinds via identical canonical primitives; `parse_tournament_team_pairings_with_boards` uses the same ambiguity-safe merge. Optional `retain_provider_details` preserves original parsed DTOs. `provider_support` / `providerSupport` reports Officially supported (Chess-results XLSX), Unofficially supported (caller-supplied Chess.com room projection within declared capabilities), and Experimental / not implemented (Lichess broadcasts, FIDE TRF, Swiss-Manager). Parser evidence and input contract are separate fields. Derived room views are always provisional; no live feed, endpoint scraping or authorization is provided. See ADR-005 and the exact candidate qualification receipt.
 
 0.2.1 candidate adds experimental partial room observations with explicit
 occurrence accounting and typed quarantine; strict existing projections and
 verified spreadsheet support remain unchanged. No partial live provider claim.
+
+## 0.3.0 release candidate: scoped caller-supplied room evidence
+
+The public 0.2.1 release remains unchanged. The unpublished candidate exposes
+`chesscom_room_capabilities()` / `chesscomRoomCapabilities()` to distinguish
+verified actual-input observation parsing from synthetic-only formats and
+unsupported official rankings or transport. The provider-wide Chess.com
+support matrix remains experimental; scoped parser evidence is not a claim
+about source availability, complete coverage or official ranking. See
+[0.3.0 candidate scope](qualification/plyresults-030/RELEASE-SCOPE.md) and
+[room provenance](CHESSCOM_ROOM_PROVENANCE.md).

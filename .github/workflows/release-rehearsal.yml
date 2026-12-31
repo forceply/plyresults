@@ -1,11 +1,11 @@
 name: Non-publishing package rehearsal
 on:
   push:
-    branches: [feat/qualify-plyresults-020-xlsx-release, feat/canonical-tournament-model-020]
+    branches: [feat/chesscom-real-events-parser]
   workflow_dispatch:
     inputs:
       release_ready:
-        description: 'Rehearse publishable metadata for owner-approved 0.2.1; this workflow cannot publish'
+        description: 'Rehearse publishable metadata for owner-approved 0.3.0; this workflow cannot publish'
         type: boolean
         default: false
 permissions:
@@ -27,8 +27,8 @@ jobs:
         env:
           RELEASE_READY: ${{ inputs.release_ready }}
         run: |
-          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.2.1"||(process.env.RELEASE_READY==="true" ? JSON.stringify(p.publish)!==JSON.stringify(["crates-io"]) : p.publish?.length!==0))process.exit(1)'
-          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.2.1"||p.private!==(process.env.RELEASE_READY!=="true"))process.exit(1)'
+          cargo metadata --locked --no-deps --format-version 1 | node -e 'const x=JSON.parse(require("fs").readFileSync(0,"utf8"));const p=x.packages[0];if(p.name!=="plyresults"||p.version!=="0.3.0"||(process.env.RELEASE_READY==="true" ? JSON.stringify(p.publish)!==JSON.stringify(["crates-io"]) : p.publish?.length!==0))process.exit(1)'
+          node -e 'const p=require("./package.json");if(p.name!=="plyresults"||p.version!=="0.3.0"||p.private!==(process.env.RELEASE_READY!=="true"))process.exit(1)'
       - name: Install pinned wasm-bindgen-cli 0.2.131 (SHA-256 verified)
         run: |
           set -euo pipefail
@@ -57,8 +57,8 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/rehearsal-rust/app/src
           tar -xzf rehearsal-out/plyresults-*.crate -C /tmp/rehearsal-rust
-          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.2.1", features = ["room-json"] }' > /tmp/rehearsal-rust/app/Cargo.toml
-          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind, ParseLimits, tournament::{parse_tournament_xlsx, ChessResultsContext, TournamentView, parse_experimental_chesscom_room, ExperimentalRoomContext, RoomViewKind}};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    let canonical = parse_tournament_xlsx(&bytes, None, &ChessResultsContext::default(), &ParseLimits::default()).unwrap();' '    assert!(matches!(canonical.view, TournamentView::Standings { .. }));' '    let room = std::fs::read("fixtures/room/individual.json").unwrap();' '    let projected = parse_experimental_chesscom_room(&room, &ExperimentalRoomContext {requested_views:Some(vec![RoomViewKind::Standings]),..Default::default()}, &Default::default()).unwrap();' '    assert_eq!(projected.views.len(),1); assert!(!projected.derivation.authoritative);' '    let partial=plyresults::room::derive_partial_chesscom_room_json(&room,&Default::default()).unwrap(); assert_eq!(partial.accepted_occurrences+partial.quarantined.len(),partial.observed.games.len()); println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
+          printf '%s\n' '[package]' 'name = "rehearsal-rust-consumer"' 'version = "0.1.0"' 'edition = "2024"' '[dependencies]' 'plyresults = { path = "../plyresults-0.3.0", features = ["room-json"] }' > /tmp/rehearsal-rust/app/Cargo.toml
+          printf '%s\n' 'use plyresults::{parse_xlsx_standings, EventKind, ParseLimits, tournament::{parse_tournament_xlsx, ChessResultsContext, TournamentView, parse_experimental_chesscom_room, ExperimentalRoomContext, RoomViewKind}};' 'fn main() {' '    let bytes = std::fs::read("fixtures/admitted/team-standings-annotated.xlsx").unwrap();' '    let t = parse_xlsx_standings(&bytes).unwrap();' '    assert_eq!(t.kind, EventKind::Team);' '    assert_eq!(t.rows.len(), 4);' '    let canonical = parse_tournament_xlsx(&bytes, None, &ChessResultsContext::default(), &ParseLimits::default()).unwrap();' '    assert!(matches!(canonical.view, TournamentView::Standings { .. }));' '    let room = std::fs::read("fixtures/room/individual.json").unwrap();' '    let projected = parse_experimental_chesscom_room(&room, &ExperimentalRoomContext {requested_views:Some(vec![RoomViewKind::Standings]),..Default::default()}, &Default::default()).unwrap();' '    assert_eq!(projected.views.len(),1); assert!(!projected.derivation.authoritative); assert!(matches!(plyresults::normalize_time_control(Some("180+2"), plyresults::tournament::TournamentProvider::ChessCom), plyresults::tournament::Fact::Value(ref clock) if clock.stages[0].initial_seconds==180 && clock.stages[0].increment_seconds==Some(2)));' '    let capabilities=plyresults::tournament::chesscom_room_capabilities(); assert!(capabilities.iter().any(|c|c.evidence==plyresults::tournament::RoomCapabilityEvidence::Verified));' '    let ko=std::fs::read("fixtures/room/events-id-only-knockout.json").unwrap(); let unavailable=parse_experimental_chesscom_room(&ko,&ExperimentalRoomContext { requested_views:Some(vec![RoomViewKind::Standings]),..Default::default()},&Default::default()).unwrap(); assert!(unavailable.views.is_empty());' '    let partial=plyresults::room::derive_partial_chesscom_room_json(&room,&Default::default()).unwrap(); assert_eq!(partial.accepted_occurrences+partial.quarantined.len(),partial.observed.games.len()); println!("Rehearsal Rust consumer OK");' '}' > /tmp/rehearsal-rust/app/src/main.rs
           cargo run --manifest-path /tmp/rehearsal-rust/app/Cargo.toml --release
       - name: Verify clean external npm + TypeScript consumer from unpacked .tgz
         run: |
@@ -73,12 +73,21 @@ jobs:
           printf '%s\n' '{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["check.ts"]}' > tsconfig.json
           cat > check.ts << 'TS'
           import { readFileSync } from "node:fs";
-          import { parseXlsxStandings, parseTournamentXlsx, parseExperimentalChessComRoom, parsePartialChessComRoom, type PartialRoomObservation, factOrMissing, providerSupport, PlyResultsError, type StandingsTable, type TournamentSnapshot } from "plyresults";
+          import { TOURNAMENT_SCHEMA_VERSION, normalizeTimeControl, parseXlsxStandings, parseTournamentXlsx, parseExperimentalChessComRoom, parsePartialChessComRoom, type PartialRoomObservation, factOrMissing, providerSupport, chesscomRoomCapabilities, type RoomCapability, PlyResultsError, type StandingsTable, type TournamentSnapshot } from "plyresults";
           const st: StandingsTable = parseXlsxStandings(readFileSync(process.env.FIX_PATH!));
           if (st.kind !== "team" || st.rows.length !== 4) throw new Error("unexpected table");
           const snapshot: TournamentSnapshot = parseTournamentXlsx(readFileSync(process.env.FIX_PATH!));
           if (snapshot.view.kind !== "standings" || snapshot.view.rows.length !== 4 || snapshot.provider_details !== null) throw new Error("unexpected canonical view");
-          if (providerSupport().find(p => p.provider === "chess_com")?.level !== "experimental") throw new Error("unexpected provider level");
+          if (TOURNAMENT_SCHEMA_VERSION !== 2 || snapshot.schema_version !== TOURNAMENT_SCHEMA_VERSION) throw new Error("wrong canonical schema version");
+          const clock = normalizeTimeControl("180+2", "chess_com");
+          if (clock.state !== "value" || clock.value.stages[0].initial_seconds !== 180 || clock.value.stages[0].increment_seconds !== 2 || clock.value.compact !== "3+2" || normalizeTimeControl("3+2", "chess_results").state !== "unknown") throw new Error("wrong clock metadata");
+          const support = providerSupport();
+          const official = support.find(p => p.provider === "chess_results");
+          const unofficial = support.find(p => p.provider === "chess_com");
+          if (official?.level !== "officially_supported" || official.input_contract !== "documented_provider_export" || official.parser_evidence !== "qualified_within_scope" || unofficial?.level !== "unofficially_supported" || unofficial.input_contract !== "unofficial_provider_envelope" || unofficial.parser_evidence !== "qualified_within_scope" || support.some(p => p.fetch_supported)) throw new Error("unexpected provider support metadata");
+          if (support.filter(p => p.level === "experimental").length !== 3 || support.filter(p => p.level === "experimental").some(p => p.parser_evidence !== "not_implemented")) throw new Error("unimplemented provider exposed as available");
+          const capabilities: RoomCapability[] = chesscomRoomCapabilities();
+          if (!capabilities.some(c => c.evidence === "verified" && c.format === "individual_swiss" && c.capability === "observed_tables") || capabilities.some(c => c.capability === "live_transport" && c.evidence !== "unsupported")) throw new Error("incorrect scope");
           const room = parseExperimentalChessComRoom(readFileSync(process.env.ROOM_PATH!), { requested_views: ["standings"] });
           if (room.views.length !== 1 || room.derivation.authoritative || room.observed_games !== null || factOrMissing(room.views[0].source.event_id).state !== "missing") throw new Error("unexpected room projection");
           const partial: PartialRoomObservation = parsePartialChessComRoom(readFileSync(process.env.ROOM_PATH!));
@@ -91,7 +100,7 @@ jobs:
           FIX_PATH="$FIX" ROOM_PATH="$ROOM" node --experimental-strip-types check.ts
       - uses: actions/upload-artifact@v4
         with:
-          name: plyresults-0.2.1-rehearsal-evidence
+          name: plyresults-0.3.0-rehearsal-evidence
           path: |
             rehearsal-out/plyresults-*.crate
             rehearsal-out/plyresults-*.tgz

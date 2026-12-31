@@ -70,13 +70,18 @@ pub fn read_xlsx_sheet_with_limits(
     }
 
     let mut total_decompressed = 0usize;
+    // A per-workbook inflater is allocated only if a compressed member is
+    // actually read. Each independent member gets a full reset (including
+    // the history dictionary), never reusing state across workbook calls.
+    let mut inflater = None;
 
     let (sheet_path, shared_strings_path) =
-        resolve_workbook_targets(&archive, limits, &mut total_decompressed)?;
+        resolve_workbook_targets(&archive, limits, &mut total_decompressed, &mut inflater)?;
 
     let shared_strings = if let Some(ss_path) = shared_strings_path {
         if archive.contains(&ss_path) {
-            let ss_bytes = archive.read_entry(&ss_path, limits, &mut total_decompressed)?;
+            let ss_bytes =
+                archive.read_entry(&ss_path, limits, &mut total_decompressed, &mut inflater)?;
             let ss_xml = decode_utf8_xml(&ss_bytes, &ss_path)?;
             parse_shared_strings_xml(ss_xml, limits)?
         } else {
@@ -93,7 +98,8 @@ pub fn read_xlsx_sheet_with_limits(
         ));
     }
 
-    let sheet_bytes = archive.read_entry(&sheet_path, limits, &mut total_decompressed)?;
+    let sheet_bytes =
+        archive.read_entry(&sheet_path, limits, &mut total_decompressed, &mut inflater)?;
     let sheet_xml = decode_utf8_xml(&sheet_bytes, &sheet_path)?;
     parse_worksheet_xml(sheet_xml, &shared_strings, limits)
 }
@@ -342,6 +348,7 @@ impl<'a> BoundedZipArchive<'a> {
         name: &str,
         limits: &ParseLimits,
         total_decompressed: &mut usize,
+        inflater: &mut Option<Box<InflateState>>,
     ) -> Result<Vec<u8>, PlyResultsError> {
         let meta = self.entries.get(name).ok_or_else(|| {
             PlyResultsError::invalid_archive(
@@ -519,7 +526,16 @@ impl<'a> BoundedZipArchive<'a> {
         }
 
         // Streaming raw DEFLATE decompression with progressive bounds.
-        let mut state = InflateState::new_boxed(DataFormat::Raw);
+        // The library's full reset clears the dictionary and decompressor
+        // state, giving independent ZIP members the same starting semantics
+        // as a freshly allocated inflater.
+        let state = match inflater {
+            Some(state) => {
+                state.reset(DataFormat::Raw);
+                state
+            }
+            slot @ None => slot.insert(InflateState::new_boxed(DataFormat::Raw)),
+        };
         let mut out = Vec::with_capacity(declared_uncompressed.min(64 * 1024));
         let mut scratch = [0u8; INFLATE_CHUNK_SIZE];
         let mut in_pos = 0usize;
@@ -531,7 +547,7 @@ impl<'a> BoundedZipArchive<'a> {
             } else {
                 MZFlush::None
             };
-            let res = inflate(&mut state, &payload[in_pos..], &mut scratch, flush);
+            let res = inflate(state, &payload[in_pos..], &mut scratch, flush);
             in_pos += res.bytes_consumed;
 
             if res.bytes_written > 0 {
@@ -753,6 +769,7 @@ fn resolve_workbook_targets(
     archive: &BoundedZipArchive<'_>,
     limits: &ParseLimits,
     total_decompressed: &mut usize,
+    inflater: &mut Option<Box<InflateState>>,
 ) -> Result<(String, Option<String>), PlyResultsError> {
     if !archive.contains("xl/workbook.xml") {
         if archive.contains("xl/worksheets/sheet1.xml") {
@@ -767,7 +784,7 @@ fn resolve_workbook_targets(
         ));
     }
 
-    let wb_bytes = archive.read_entry("xl/workbook.xml", limits, total_decompressed)?;
+    let wb_bytes = archive.read_entry("xl/workbook.xml", limits, total_decompressed, inflater)?;
     let wb_xml = decode_utf8_xml(&wb_bytes, "xl/workbook.xml")?;
     let first_sheet_rid = parse_first_sheet_rid(wb_xml, limits)?;
 
@@ -778,8 +795,12 @@ fn resolve_workbook_targets(
         return Ok(("xl/worksheets/sheet1.xml".to_string(), ss));
     }
 
-    let rels_bytes =
-        archive.read_entry("xl/_rels/workbook.xml.rels", limits, total_decompressed)?;
+    let rels_bytes = archive.read_entry(
+        "xl/_rels/workbook.xml.rels",
+        limits,
+        total_decompressed,
+        inflater,
+    )?;
     let rels_xml = decode_utf8_xml(&rels_bytes, "xl/_rels/workbook.xml.rels")?;
     let rels = parse_workbook_rels(rels_xml, limits)?;
 
@@ -1914,6 +1935,110 @@ fn place_cell(
 #[cfg(test)]
 mod optimized_path_tests {
     use super::*;
+
+    #[test]
+    fn reused_inflater_matches_fresh_members_including_errors() {
+        let limits = ParseLimits::default();
+        // Self-contained package test: independent valid, corrupt and stored
+        // entries interleaved across repeated full resets. No fixture files
+        // need to ship in the published crate for this check.
+        let mut bytes = Vec::new();
+        let mut entries = HashMap::new();
+        for (name, raw, method, corrupt) in [
+            (
+                "large",
+                (0..50_000).map(|i| (i * 31) as u8).collect::<Vec<u8>>(),
+                8u16,
+                false,
+            ),
+            ("tiny", b"independent tiny payload".to_vec(), 8, false),
+            ("bad", b"corrupt compressed payload".to_vec(), 8, true),
+            ("stored", b"stored bytes".to_vec(), 0, false),
+        ] {
+            let mut compressed = if method == 8 {
+                miniz_oxide::deflate::compress_to_vec(&raw, 6)
+            } else {
+                raw.clone()
+            };
+            if corrupt {
+                // Truncation is deliberately included in the declared member
+                // so decoding, not an out-of-bounds ZIP offset, detects it.
+                compressed.truncate(compressed.len() / 2);
+            }
+            let local_offset = bytes.len() as u32;
+            let crc = crc32_ieee(&raw);
+            bytes.extend_from_slice(&LFH_SIG.to_le_bytes());
+            bytes.extend_from_slice(&20u16.to_le_bytes()); // version needed
+            bytes.extend_from_slice(&0u16.to_le_bytes()); // flags
+            bytes.extend_from_slice(&method.to_le_bytes());
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // time/date
+            bytes.extend_from_slice(&crc.to_le_bytes());
+            bytes.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            bytes.extend_from_slice(&0u16.to_le_bytes()); // extra
+            bytes.extend_from_slice(name.as_bytes());
+            bytes.extend_from_slice(&compressed);
+            entries.insert(
+                name.into(),
+                ZipEntryMeta {
+                    name: name.into(),
+                    flags: 0,
+                    method,
+                    crc32: crc,
+                    compressed_size: compressed.len() as u32,
+                    uncompressed_size: raw.len() as u32,
+                    local_header_offset: local_offset,
+                },
+            );
+        }
+        let archive = BoundedZipArchive {
+            bytes: &bytes,
+            entries,
+        };
+        let mut reused = None;
+        for entry in ["large", "tiny", "bad", "stored", "large", "bad", "tiny"] {
+            let mut fresh = None;
+            let mut total_fresh = 0;
+            let mut total_reused = 0;
+            let expected = archive.read_entry(entry, &limits, &mut total_fresh, &mut fresh);
+            let actual = archive.read_entry(entry, &limits, &mut total_reused, &mut reused);
+            assert_eq!(expected.is_err(), entry == "bad", "{entry}");
+            assert_eq!(actual, expected, "{entry}");
+            assert_eq!(total_reused, total_fresh);
+        }
+        // Repository fixture sweep complements the self-contained package test.
+        // Published crate intentionally omits the synthetic fixture corpus.
+        let Ok(raw_manifest) = std::fs::read_to_string("fixtures/admitted/manifest.json") else {
+            return;
+        };
+        let manifest: serde_json::Value = serde_json::from_str(&raw_manifest).unwrap();
+        let mut checked = 0;
+        for item in manifest["fixtures"].as_array().unwrap() {
+            let name = item["name"].as_str().unwrap();
+            let bytes = std::fs::read(format!("fixtures/admitted/{name}")).unwrap();
+            let Ok(archive) = BoundedZipArchive::parse(&bytes, &limits) else {
+                continue;
+            };
+            let mut reused = None;
+            for entry in archive
+                .entries
+                .keys()
+                .cycle()
+                .take(archive.entries.len() * 2)
+            {
+                let mut fresh = None;
+                let mut total_fresh = 0;
+                let mut total_reused = 0;
+                let expected = archive.read_entry(entry, &limits, &mut total_fresh, &mut fresh);
+                let actual = archive.read_entry(entry, &limits, &mut total_reused, &mut reused);
+                assert_eq!(actual, expected, "{name}, {entry}");
+                assert_eq!(total_reused, total_fresh);
+                checked += 1;
+            }
+        }
+        assert!(checked > 100);
+    }
 
     #[test]
     fn crc_matches_bitwise_reference_at_every_length_and_chunk_split() {
