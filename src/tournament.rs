@@ -1361,14 +1361,14 @@ pub fn project_experimental_chesscom_room(
         ));
     }
     let want = |kind| requested.contains(&kind);
-    let (derived, supplementary) = crate::room::derive_parts(
+    let (derived, supplementary, id_map) = crate::room::derive_parts_with_identities(
         &room,
         limits,
         want(StartingList) || want(Schedule),
         want(Pairings),
     )?;
     let mut sheets = Vec::with_capacity(requested.len());
-    if want(Standings) {
+    if want(Standings) && id_map.standings_supported {
         sheets.push(ParsedSheet::Standings(derived.standings));
     }
     let (starting, schedule) = supplementary.map_or((None, None), |(a, b)| (Some(a), Some(b)));
@@ -1398,8 +1398,111 @@ pub fn project_experimental_chesscom_room(
         retain_provider_details: context.retain_provider_details,
         ..Default::default()
     };
+    let apply_player_identity = |p: &mut Participant, player_ix: Option<usize>| {
+        let Some(ix) = player_ix else {
+            return;
+        };
+        let Some(src) = id_map.players.get(ix) else {
+            return;
+        };
+        let obs = observed_player(src);
+        p.name = obs.name;
+        p.provider_id = obs.provider_id;
+        p.id_namespace = obs.id_namespace;
+        p.fide_id = obs.fide_id;
+        p.title = obs.title;
+        p.rating = obs.rating;
+        p.federation = obs.federation;
+        p.team_name = obs.team_name;
+    };
+    let apply_game_ref = |game: &mut Game, info: &crate::room::GameSideRef| {
+        if let Some(id) = &info.game_id {
+            game.provider_id = Fact::Value(id.clone());
+        }
+        if let Some(st) = info.game_status {
+            game.status = st;
+            game.outcome = if info
+                .result
+                .as_deref()
+                .is_some_and(|r| !r.is_empty() && r != "*")
+            {
+                Fact::Unknown
+            } else {
+                Fact::Missing
+            };
+        }
+        if info.first_bye {
+            game.first = absent_side(PairingStatus::Bye, Fact::NotApplicable);
+        } else if let Fact::Value(ref mut p) = game.first.participant {
+            let had_fallback_name = p.name.clone();
+            apply_player_identity(p, info.first_player);
+            if matches!(p.name, Fact::Missing) && matches!(had_fallback_name, Fact::Value(_)) {
+                game.first.raw_label = had_fallback_name;
+            }
+        }
+        if info.second_bye {
+            game.second = absent_side(PairingStatus::Bye, Fact::NotApplicable);
+        } else if let Fact::Value(ref mut p) = game.second.participant {
+            let had_fallback_name = p.name.clone();
+            apply_player_identity(p, info.second_player);
+            if matches!(p.name, Fact::Missing) && matches!(had_fallback_name, Fact::Value(_)) {
+                game.second.raw_label = had_fallback_name;
+            }
+        }
+        if game.status == GameStatus::Played && matches!(game.outcome, Fact::Unknown) {
+            // Preserve exact chess outcome on team board games where home/away color is known.
+            game.outcome = outcome(
+                PairingStatus::Played,
+                &info.result,
+                Fact::Value(BoardColor::White),
+            );
+        }
+    };
     for sheet in sheets {
         let mut v = project_sheet(sheet, &projection_context)?;
+        match &mut v.view {
+            TournamentView::Standings {
+                participant_kind: EventKind::Player,
+                rows,
+                ..
+            } => {
+                for (row, &pid) in rows.iter_mut().zip(&id_map.standings_players) {
+                    apply_player_identity(&mut row.participant, pid);
+                }
+            }
+            TournamentView::StartingList {
+                participant_kind: EventKind::Player,
+                rows,
+                ..
+            } => {
+                for (row, &pid) in rows.iter_mut().zip(&id_map.starting_list_players) {
+                    apply_player_identity(&mut row.participant, pid);
+                }
+            }
+            TournamentView::Pairings {
+                participant_kind: EventKind::Player,
+                rounds,
+            } => {
+                for (round_view, round_ids) in rounds.iter_mut().zip(&id_map.individual_games) {
+                    for (game, info) in round_view.games.iter_mut().zip(round_ids) {
+                        apply_game_ref(game, info);
+                    }
+                }
+            }
+            TournamentView::Pairings {
+                participant_kind: EventKind::Team,
+                rounds,
+            } => {
+                for (round_view, match_ids) in rounds.iter_mut().zip(&id_map.team_board_games) {
+                    for (m, board_ids) in round_view.matches.iter_mut().zip(match_ids) {
+                        for (game, info) in m.games.iter_mut().zip(board_ids) {
+                            apply_game_ref(game, info);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
         v.provider_details = match v.provider_details {
             Some(ProviderDetails::ChessResults { sheet, .. }) => {
                 Some(ProviderDetails::ChessComDerived { sheet })
@@ -1528,11 +1631,9 @@ pub fn project_experimental_chesscom_room(
                         } else {
                             side(black, Fact::Value(BoardColor::Black), Fact::Missing)
                         },
-                        status: if status == PairingStatus::Unplayed
-                            && g.status.as_deref().is_some_and(|s| {
-                                s.eq_ignore_ascii_case("ongoing") || s.eq_ignore_ascii_case("live")
-                            }) {
-                            GameStatus::Live
+                        status: if status == PairingStatus::Unplayed {
+                            crate::room::unfinished_status(g.status.as_deref())
+                                .unwrap_or(GameStatus::Unplayed)
                         } else {
                             status.into()
                         },

@@ -1,0 +1,168 @@
+{
+  "room": {
+    "id": 8004,
+    "slug": "synthetic-womens-world-match",
+    "name": "Synthetic Women's World Match",
+    "indexName": "MainIndex",
+    "eventType": "match",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "sb"
+    ],
+    "timeControl": "40/5400:1800+30"
+  },
+  "groups": [
+    {
+      "id": 84,
+      "roomId": 8004,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 8401,
+      "roomId": 8004,
+      "groupId": 84,
+      "slug": "01",
+      "startAt": "2026-07-01T07:00:00.000Z"
+    },
+    {
+      "id": 8402,
+      "roomId": 8004,
+      "groupId": 84,
+      "slug": "02",
+      "startAt": "2026-07-02T07:00:00.000Z"
+    },
+    {
+      "id": 8403,
+      "roomId": 8004,
+      "groupId": 84,
+      "slug": "03",
+      "startAt": "2026-07-03T07:00:00.000Z"
+    },
+    {
+      "id": 8404,
+      "roomId": 8004,
+      "groupId": 84,
+      "slug": "04",
+      "startAt": "2026-07-04T07:00:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 9401,
+      "roomId": 8004,
+      "roundId": 8401,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "AAA",
+      "result": "1/2-1/2",
+      "whiteId": 801,
+      "blackId": 802,
+      "white": {
+        "id": 801,
+        "name": "Champion A",
+        "fideId": 970001,
+        "fed": "AAA",
+        "elo": 2564,
+        "title": "GM"
+      },
+      "black": {
+        "id": 802,
+        "name": "Challenger B",
+        "fideId": 970002,
+        "fed": "AAA",
+        "elo": 2535,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 9402,
+      "roomId": 8004,
+      "roundId": 8402,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "AAA",
+      "result": "1-0",
+      "whiteId": 802,
+      "blackId": 801,
+      "white": {
+        "id": 802,
+        "name": "Challenger B",
+        "fideId": 970002,
+        "fed": "AAA",
+        "elo": 2535,
+        "title": "GM"
+      },
+      "black": {
+        "id": 801,
+        "name": "Champion A",
+        "fideId": 970001,
+        "fed": "AAA",
+        "elo": 2564,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 9403,
+      "roomId": 8004,
+      "roundId": 8403,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "AAA",
+      "result": "1-0",
+      "whiteId": 801,
+      "blackId": 802,
+      "white": {
+        "id": 801,
+        "name": "Champion A",
+        "fideId": 970001,
+        "fed": "AAA",
+        "elo": 2564,
+        "title": "GM"
+      },
+      "black": {
+        "id": 802,
+        "name": "Challenger B",
+        "fideId": 970002,
+        "fed": "AAA",
+        "elo": 2535,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 9404,
+      "roomId": 8004,
+      "roundId": 8404,
+      "table": 1,
+      "board": 1,
+      "whiteTeam": "AAA",
+      "blackTeam": "AAA",
+      "result": "1-0",
+      "whiteId": 801,
+      "blackId": 802,
+      "white": {
+        "id": 801,
+        "name": "Champion A",
+        "fideId": 970001,
+        "fed": "AAA",
+        "elo": 2564,
+        "title": "GM"
+      },
+      "black": {
+        "id": 802,
+        "name": "Challenger B",
+        "fideId": 970002,
+        "fed": "AAA",
+        "elo": 2535,
+        "title": "GM"
+      }
+    }
+  ],
+  "cached": false
+}

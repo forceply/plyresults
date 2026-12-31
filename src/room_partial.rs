@@ -16,6 +16,8 @@ pub enum RoomConflict {
     SameTeamGame,
     /// The occurrence or independently linked roster has conflicting team claims.
     ConflictingTeamAffiliation,
+    /// Scalar/nested player IDs or cross-observation identity bindings conflict.
+    ConflictingPlayerIdentity,
 }
 
 /// Original zero-based occurrence index, not a new provider game identifier.
@@ -67,8 +69,15 @@ pub fn derive_partial_chesscom_room_with_scope(
     limits: &RoomLimits,
     game_identity_scope: RoomGameIdentityScope,
 ) -> Result<PartialRoomObservation, PlyResultsError> {
-    validate(&room, limits)?;
+    validate_with_mode(&room, limits, false)?;
     validate_js_numeric(&room)?;
+    // An internally inconsistent declared roster cannot be safely repaired by
+    // quarantining games; fail loudly instead of choosing an arbitrary anchor.
+    let roster_only = ChessComRoom {
+        players: room.players.clone(),
+        ..Default::default()
+    };
+    IdentityIndex::create(&roster_only, limits.max_players)?;
     let mut conflicts = vec![None; room.games.len()];
     let lookup = RoundLookup::new(&room.rounds);
     // A scoped ID is disambiguated only with an explicitly asserted round
@@ -135,11 +144,267 @@ pub fn derive_partial_chesscom_room_with_scope(
         }
         if round_keys[i].is_err() {
             conflicts[i] = Some(RoomConflict::AmbiguousRoundReference);
+            continue;
+        }
+        let side_conflict = |scalar: Option<&str>, nested: Option<&str>| matches!((trimmed(scalar), trimmed(nested)), (Some(a), Some(b)) if a != b);
+        if side_conflict(game.white_id.as_deref(), game.white.id.as_deref())
+            || side_conflict(game.black_id.as_deref(), game.black.id.as_deref())
+        {
+            conflicts[i] = Some(RoomConflict::ConflictingPlayerIdentity);
         }
     }
     drop(duplicate_ids);
     drop(raw_groups);
     drop(lookup);
+
+    // Order-independent identity-graph conflict quarantine anchored on roster.
+    // Any game asserting an edge that contradicts the declared roster OR participates
+    // in a contradictory/transitive multi-identity component across games is
+    // quarantined without first-wins or silent merging.
+    let quarantine_identity_conflicts =
+        |room_ref: &ChessComRoom, conflicts: &mut [Option<RoomConflict>]| {
+            #[derive(Clone, Hash, PartialEq, Eq)]
+            enum IdNode {
+                User(String),
+                Pid(String),
+                Fide(String),
+            }
+            fn extract_nodes(
+                p: &ChessComPlayer,
+                source_label: Option<&str>,
+                scalar_id: Option<&str>,
+            ) -> Vec<IdNode> {
+                if is_explicit_bye_player(p, source_label) {
+                    return Vec::new();
+                }
+                let mut nodes = Vec::with_capacity(3);
+                if let Some(u) = trimmed(Some(&p.username)) {
+                    nodes.push(IdNode::User(folded(u).into_owned()));
+                }
+                if let Some(pid) = trimmed(p.id.as_deref()).or_else(|| trimmed(scalar_id)) {
+                    nodes.push(IdNode::Pid(pid.to_owned()));
+                }
+                if let Some(fide) = valid_fide(p.fide_id.as_deref()) {
+                    nodes.push(IdNode::Fide(fide.to_owned()));
+                }
+                nodes
+            }
+            struct Dsu {
+                parent: Vec<usize>,
+            }
+            impl Dsu {
+                fn new(n: usize) -> Self {
+                    Self {
+                        parent: (0..n).collect(),
+                    }
+                }
+                fn find(&mut self, mut x: usize) -> usize {
+                    while self.parent[x] != x {
+                        let p = self.parent[x];
+                        self.parent[x] = self.parent[p];
+                        x = p;
+                    }
+                    x
+                }
+                fn union(&mut self, a: usize, b: usize) {
+                    let ra = self.find(a);
+                    let rb = self.find(b);
+                    if ra != rb {
+                        self.parent[rb] = ra;
+                    }
+                }
+            }
+            fn check_graph(
+                roster: &[ChessComPlayer],
+                games: &[ChessComRoomGame],
+                conflicts: &[Option<RoomConflict>],
+            ) -> Vec<usize> {
+                let mut node_id: HashMap<IdNode, usize> = HashMap::new();
+                let mut node_kind: Vec<u8> = Vec::new();
+                let mut roster_groups: Vec<Vec<usize>> = Vec::new();
+                let intern =
+                    |n: IdNode, map: &mut HashMap<IdNode, usize>, kinds: &mut Vec<u8>| -> usize {
+                        if let Some(&id) = map.get(&n) {
+                            id
+                        } else {
+                            let id = kinds.len();
+                            let k = match n {
+                                IdNode::User(_) => 0,
+                                IdNode::Pid(_) => 1,
+                                IdNode::Fide(_) => 2,
+                            };
+                            kinds.push(k);
+                            map.insert(n, id);
+                            id
+                        }
+                    };
+                for p in roster {
+                    let nodes = extract_nodes(p, None, None);
+                    if nodes.len() > 1 {
+                        roster_groups.push(
+                            nodes
+                                .into_iter()
+                                .map(|n| intern(n, &mut node_id, &mut node_kind))
+                                .collect(),
+                        );
+                    } else if let Some(n) = nodes.into_iter().next() {
+                        intern(n, &mut node_id, &mut node_kind);
+                    }
+                }
+                let mut obs_groups: Vec<(usize, Vec<usize>)> = Vec::new();
+                for (gi, g) in games.iter().enumerate() {
+                    if conflicts[gi].is_some() {
+                        continue;
+                    }
+                    let meta = g.metadata.as_ref();
+                    for (p, lbl, sid) in [
+                        (
+                            &g.white,
+                            meta.and_then(|m| m.source_white_name.as_deref()),
+                            g.white_id.as_deref(),
+                        ),
+                        (
+                            &g.black,
+                            meta.and_then(|m| m.source_black_name.as_deref()),
+                            g.black_id.as_deref(),
+                        ),
+                    ] {
+                        let nodes = extract_nodes(p, lbl, sid);
+                        if !nodes.is_empty() {
+                            obs_groups.push((
+                                gi,
+                                nodes
+                                    .into_iter()
+                                    .map(|n| intern(n, &mut node_id, &mut node_kind))
+                                    .collect(),
+                            ));
+                        }
+                    }
+                }
+                // First: detect any game observation that directly conflicts with the roster anchor alone.
+                let mut bad_games = BTreeSet::new();
+                let mut roster_dsu = Dsu::new(node_kind.len());
+                for grp in &roster_groups {
+                    for &x in &grp[1..] {
+                        roster_dsu.union(grp[0], x);
+                    }
+                }
+                let mut roster_comp_masks: HashMap<usize, [Option<usize>; 3]> = HashMap::new();
+                for grp in &roster_groups {
+                    for &id in grp {
+                        let root = roster_dsu.find(id);
+                        let entry = roster_comp_masks.entry(root).or_insert([None, None, None]);
+                        entry[node_kind[id] as usize] = Some(id);
+                    }
+                }
+                let mut roster_singleton_nodes = BTreeSet::new();
+                for p in roster {
+                    for n in extract_nodes(p, None, None) {
+                        if let Some(&id) = node_id.get(&n) {
+                            roster_singleton_nodes.insert(id);
+                        }
+                    }
+                }
+                for (gi, grp) in &obs_groups {
+                    let mut seen_kinds: [Option<usize>; 3] = [None, None, None];
+                    let mut clash = false;
+                    for &id in grp {
+                        let root = roster_dsu.find(id);
+                        let k = node_kind[id] as usize;
+                        if let Some(prev) = seen_kinds[k]
+                            && prev != id
+                        {
+                            clash = true;
+                            break;
+                        }
+                        seen_kinds[k] = Some(id);
+                        if roster_singleton_nodes.contains(&id)
+                            && let Some(anchor) = roster_comp_masks.get(&root)
+                        {
+                            for &other in grp {
+                                let ok = node_kind[other] as usize;
+                                if let Some(expected) = anchor[ok]
+                                    && expected != other
+                                {
+                                    clash = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if clash {
+                            break;
+                        }
+                    }
+                    if clash {
+                        bad_games.insert(*gi);
+                        continue;
+                    }
+                    // Check two distinct roster-anchored components linked by the same game observation
+                    let mut roots = BTreeSet::new();
+                    for &id in grp {
+                        if roster_singleton_nodes.contains(&id) {
+                            roots.insert(roster_dsu.find(id));
+                        }
+                    }
+                    if roots.len() > 1 {
+                        bad_games.insert(*gi);
+                    }
+                }
+                if !bad_games.is_empty() {
+                    return bad_games.into_iter().collect();
+                }
+                // Second: union all surviving observations + roster; poison EVERY game touching a conflicted component.
+                let mut dsu = Dsu::new(node_kind.len());
+                for grp in &roster_groups {
+                    for &x in &grp[1..] {
+                        dsu.union(grp[0], x);
+                    }
+                }
+                for (_, grp) in &obs_groups {
+                    for &x in &grp[1..] {
+                        dsu.union(grp[0], x);
+                    }
+                }
+                let mut comp_kinds: HashMap<usize, [Option<usize>; 3]> = HashMap::new();
+                let mut bad_comps = BTreeSet::new();
+                for grp in roster_groups
+                    .iter()
+                    .chain(obs_groups.iter().map(|(_, g)| g))
+                {
+                    for &id in grp {
+                        let root = dsu.find(id);
+                        let k = node_kind[id] as usize;
+                        let entry = comp_kinds.entry(root).or_insert([None, None, None]);
+                        if let Some(existing) = entry[k] {
+                            if existing != id {
+                                bad_comps.insert(root);
+                            }
+                        } else {
+                            entry[k] = Some(id);
+                        }
+                    }
+                }
+                if bad_comps.is_empty() {
+                    return Vec::new();
+                }
+                for (gi, grp) in &obs_groups {
+                    if grp.iter().any(|&id| bad_comps.contains(&dsu.find(id))) {
+                        bad_games.insert(*gi);
+                    }
+                }
+                bad_games.into_iter().collect()
+            }
+            loop {
+                let newly_bad = check_graph(&room_ref.players, &room_ref.games, conflicts);
+                if newly_bad.is_empty() {
+                    break;
+                }
+                for gi in newly_bad {
+                    conflicts[gi] = Some(RoomConflict::ConflictingPlayerIdentity);
+                }
+            }
+        };
+    quarantine_identity_conflicts(&room, &mut conflicts);
 
     // Partition without copying game payloads, keeping source ordinals.
     let n = room.games.len();
@@ -271,7 +536,7 @@ pub fn derive_partial_chesscom_room_with_scope(
     } else {
         None
     };
-    let (mut tables, _) = derive_parts_with_options(
+    let (mut tables, _, _) = derive_parts_with_options(
         &room,
         limits,
         DeriveOptions {
@@ -303,6 +568,16 @@ pub fn derive_partial_chesscom_room_with_scope(
         for row in &mut tables.standings.rows {
             row.rank = None;
             row.rank_shared = false;
+        }
+        if excluded
+            .iter()
+            .any(|(_, _, reason)| *reason == RoomConflict::ConflictingPlayerIdentity)
+        {
+            warn(
+                &mut tables.warnings,
+                "conflicting_player_identity",
+                "Conflicting player identity observations were quarantined without merging or fabricating identities.",
+            );
         }
         warn(
             &mut tables.warnings,

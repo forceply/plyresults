@@ -36,7 +36,7 @@
   "sideEffects": false,
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
-    "test": "node scripts/test-wasm-parity.mjs && node scripts/test-room-canonical-subsets.mjs && node scripts/test-partial-room-observation.mjs"
+    "test": "node scripts/test-wasm-parity.mjs && node scripts/test-room-canonical-subsets.mjs && node scripts/test-partial-room-observation.mjs && node scripts/test-room-manifest.mjs"
   },
   "engines": {
     "node": ">=22"

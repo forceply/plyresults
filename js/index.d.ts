@@ -482,7 +482,7 @@ export interface ChessComRoomGame {
   white: ChessComPlayer; black: ChessComPlayer; whiteElo: number | null; blackElo: number | null;
   whiteTitle?: string | null; blackTitle?: string | null;
   whiteTeam: string | null; blackTeam: string | null;
-  result: string | null; status: string | null; metadata?: ChessComGameMetadata | null;
+  result: string | null; status: string | null; termination?: string | null; metadata?: ChessComGameMetadata | null;
 }
 export interface ChessComRound {
   id: string | null; roomId?: string | null; slug: string | null; name: string | null; startAt: string | null;
@@ -513,7 +513,7 @@ export function parseExperimentalChessComRoom(bytes: BinaryInput, context?: Expe
   limits?: Partial<RoomLimits>): ExperimentalRoomSnapshot;
 
 /** Opt-in experimental partial observations; raw source remains complete. */
-export type RoomConflict = "conflicting_duplicate_game" | "ambiguous_round_reference" | "self_pairing" | "same_team_game" | "conflicting_team_affiliation";
+export type RoomConflict = "conflicting_duplicate_game" | "ambiguous_round_reference" | "self_pairing" | "same_team_game" | "conflicting_team_affiliation" | "conflicting_player_identity";
 export type RoomGameIdentityScope = "room" | "resolved_round";
 export interface QuarantinedRoomGame { occurrence_index: number; reason: RoomConflict; }
 export interface PartialRoomObservation {

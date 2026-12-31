@@ -1,0 +1,150 @@
+{
+  "room": {
+    "id": 8003,
+    "slug": "synthetic-womens-world-blitz",
+    "name": "Synthetic Women's World Blitz",
+    "indexName": "MainIndex",
+    "eventType": "swiss",
+    "scoring": "1-1/2",
+    "tiebreaks": [
+      "bhc1",
+      "bh",
+      "aroc1",
+      "de"
+    ],
+    "timeControl": "180+2",
+    "isFideRated": true
+  },
+  "groups": [
+    {
+      "id": 83,
+      "roomId": 8003,
+      "name": "Overall",
+      "aggregationMethod": "none",
+      "aggregationOrder": 1
+    }
+  ],
+  "rounds": [
+    {
+      "id": 8301,
+      "roomId": 8003,
+      "groupId": 83,
+      "slug": "01",
+      "startAt": "2026-12-29T10:00:00.000Z"
+    },
+    {
+      "id": 8302,
+      "roomId": 8003,
+      "groupId": 83,
+      "slug": "02",
+      "startAt": "2026-12-29T10:30:00.000Z"
+    }
+  ],
+  "games": [
+    {
+      "id": 9301,
+      "roomId": 8003,
+      "roundId": 8301,
+      "table": 1,
+      "board": 1,
+      "result": "1-0",
+      "whiteId": 701,
+      "blackId": 702,
+      "white": {
+        "id": 701,
+        "name": "Player W1",
+        "fideId": 960001,
+        "fed": "AAA",
+        "elo": 2500,
+        "title": "GM"
+      },
+      "black": {
+        "id": 702,
+        "name": "Player W2",
+        "fideId": 960002,
+        "fed": "BBB",
+        "elo": 2480,
+        "title": "WGM"
+      }
+    },
+    {
+      "id": 9302,
+      "roomId": 8003,
+      "roundId": 8301,
+      "table": 2,
+      "board": 2,
+      "result": "1/2-1/2",
+      "whiteId": 703,
+      "blackId": 704,
+      "white": {
+        "id": 703,
+        "name": "Player W3",
+        "fideId": 960003,
+        "fed": "CCC",
+        "elo": 2450,
+        "title": "IM"
+      },
+      "black": {
+        "id": 704,
+        "name": "Player W4",
+        "fideId": 960004,
+        "fed": "DDD",
+        "elo": 2440,
+        "title": "WGM"
+      }
+    },
+    {
+      "id": 9303,
+      "roomId": 8003,
+      "roundId": 8302,
+      "table": 1,
+      "board": 1,
+      "result": "*",
+      "whiteId": 703,
+      "blackId": 701,
+      "white": {
+        "id": 703,
+        "name": "Player W3",
+        "fideId": 960003,
+        "fed": "CCC",
+        "elo": 2450,
+        "title": "IM"
+      },
+      "black": {
+        "id": 701,
+        "name": "Player W1",
+        "fideId": 960001,
+        "fed": "AAA",
+        "elo": 2500,
+        "title": "GM"
+      }
+    },
+    {
+      "id": 9304,
+      "roomId": 8003,
+      "roundId": 8302,
+      "table": 2,
+      "board": 2,
+      "result": "0-1",
+      "whiteId": 702,
+      "blackId": 704,
+      "white": {
+        "id": 702,
+        "name": "Player W2",
+        "fideId": 960002,
+        "fed": "BBB",
+        "elo": 2480,
+        "title": "WGM"
+      },
+      "black": {
+        "id": 704,
+        "name": "Player W4",
+        "fideId": 960004,
+        "fed": "DDD",
+        "elo": 2440,
+        "title": "WGM"
+      }
+    }
+  ],
+  "cached": false
+}

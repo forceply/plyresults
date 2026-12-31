@@ -214,8 +214,8 @@ for(const entry of manifest.fixtures){
     canonicalChecks++;
   }
 }
-for(const name of ['individual','team','ambiguous','events-swiss-bye-override','events-id-only-knockout','events-match-federations','events-team-match-scoring']) {
-  const filename=path.join(rootDir,'fixtures','room',name+'.json');const bytes=readFileSync(filename);
+for(const {name:filenameName} of JSON.parse(readFileSync(path.join(rootDir,'fixtures','room','manifest.json'))).fixtures) {
+  const name=filenameName;const filename=path.join(rootDir,'fixtures','room',name);const bytes=readFileSync(filename);
   for(const retain of [false,true]){
     const ctx={retain_provider_details:retain,include_observations:true};const expected=runNative(['canonical_room',filename,JSON.stringify(ctx)]);
     for(const api of [nodeApi,webApi]) assert.deepStrictEqual(capture(()=>api.parseExperimentalChessComRoom(bytes,ctx)),expected,`Room parity ${name} ${retain}`);

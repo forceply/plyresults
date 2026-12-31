@@ -81,6 +81,14 @@ fn main() {
             );
         }
         #[cfg(feature = "room-json")]
+        "room_tables" => {
+            let bytes = fs::read(&args[2]).unwrap();
+            emit(plyresults::room::derive_chesscom_room_json(
+                &bytes,
+                &plyresults::room::RoomLimits::default(),
+            ));
+        }
+        #[cfg(feature = "room-json")]
         "canonical_room" => {
             let bytes = fs::read(&args[2]).unwrap();
             let context = serde_json::from_str(&args[3]).unwrap();

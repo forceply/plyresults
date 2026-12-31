@@ -261,10 +261,17 @@ fn experimental_rooms_same_primitives_never_official_or_name_joined() {
             panic!()
         };
         assert_eq!(rows.len(), legacy.standings.rows.len());
-        assert!(
-            rows.iter()
-                .all(|r| r.participant.provider_id == Fact::Missing)
-        );
+        if legacy.standings.kind == plyresults::EventKind::Player {
+            assert!(
+                rows.iter()
+                    .all(|r| matches!(r.participant.provider_id, Fact::Value(_)))
+            );
+        } else {
+            assert!(
+                rows.iter()
+                    .all(|r| r.participant.provider_id == Fact::Missing)
+            );
+        }
         assert!(
             rich.observed_games
                 .as_ref()
