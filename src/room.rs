@@ -1039,14 +1039,14 @@ impl IdentityIndex {
         let mut pid_to_fide: HashMap<&str, &str> = HashMap::new();
         let mut fide_to_pid: HashMap<&str, &str> = HashMap::new();
         let has_other_namespace = |p: &ChessComPlayer| p.id.is_some() || p.fide_id.is_some();
-        if r.players.iter().any(has_other_namespace)
+        let has_other_namespace = r.players.iter().any(has_other_namespace)
             || r.games.iter().any(|g| {
                 g.white_id.is_some()
                     || g.black_id.is_some()
                     || has_other_namespace(&g.white)
                     || has_other_namespace(&g.black)
-            })
-        {
+            });
+        if has_other_namespace {
             for (p, source_label, scalar_id, _) in observations.clone() {
                 if is_explicit_bye_player(p, source_label) {
                     continue;
@@ -1085,8 +1085,8 @@ impl IdentityIndex {
         let expected = r.players.len().min(max_players);
         let mut this = Self {
             users: HashMap::with_capacity(expected),
-            fides: HashMap::with_capacity(expected),
-            provider_ids: HashMap::with_capacity(expected),
+            fides: HashMap::with_capacity(if has_other_namespace { expected } else { 0 }),
+            provider_ids: HashMap::with_capacity(if has_other_namespace { expected } else { 0 }),
             players: Vec::with_capacity(expected),
         };
         for (p, source_label, scalar_id, game_title) in observations {
@@ -1094,12 +1094,20 @@ impl IdentityIndex {
                 continue;
             }
             let user = trimmed(Some(&p.username)).map(folded);
-            let pid = trimmed(p.id.as_deref())
-                .or_else(|| trimmed(scalar_id))
-                .or_else(|| user.as_ref().and_then(|u| user_to_pid.get(u).copied()));
-            let fide = valid_fide(p.fide_id.as_deref())
-                .or_else(|| user.as_ref().and_then(|u| user_to_fide.get(u).copied()))
-                .or_else(|| pid.and_then(|id| pid_to_fide.get(id).copied()));
+            // A complete, prior scan has established whether any current
+            // observation can carry a non-username identity. In username-only
+            // rooms there are no linked claims to construct or validate.
+            let (pid, fide) = if has_other_namespace {
+                let pid = trimmed(p.id.as_deref())
+                    .or_else(|| trimmed(scalar_id))
+                    .or_else(|| user.as_ref().and_then(|u| user_to_pid.get(u).copied()));
+                let fide = valid_fide(p.fide_id.as_deref())
+                    .or_else(|| user.as_ref().and_then(|u| user_to_fide.get(u).copied()))
+                    .or_else(|| pid.and_then(|id| pid_to_fide.get(id).copied()));
+                (pid, fide)
+            } else {
+                (None, None)
+            };
             if user.is_none() && fide.is_none() && pid.is_none() {
                 continue;
             }
@@ -1108,21 +1116,27 @@ impl IdentityIndex {
                 .and_then(|u| this.users.get(u.as_ref()).copied());
             let f_id = fide.and_then(|f| this.fides.get(f).copied());
             let p_id = pid.and_then(|id| this.provider_ids.get(id).copied());
-            let mut resolved = None;
-            for candidate in [u_id, f_id, p_id].into_iter().flatten() {
-                if resolved.is_some_and(|old| old != candidate) {
-                    return Err(invalid("conflicting_player_identity"));
+            let resolved = if has_other_namespace {
+                let mut resolved = None;
+                for candidate in [u_id, f_id, p_id].into_iter().flatten() {
+                    if resolved.is_some_and(|old| old != candidate) {
+                        return Err(invalid("conflicting_player_identity"));
+                    }
+                    resolved = Some(candidate);
                 }
-                resolved = Some(candidate);
-            }
+                resolved
+            } else {
+                u_id
+            };
             let id = if let Some(id) = resolved {
                 let existing = &mut this.players[id];
-                if (p_id.is_none()
-                    && matches!((trimmed(existing.id.as_deref()), pid), (Some(a), Some(b)) if a != b))
-                    || (f_id.is_none()
-                        && matches!((valid_fide(existing.fide_id.as_deref()), fide), (Some(a), Some(b)) if a != b))
-                    || (u_id.is_none()
-                        && matches!((trimmed(Some(&existing.username)), user.as_ref()), (Some(a), Some(b)) if folded(a).as_ref() != b.as_ref()))
+                if has_other_namespace
+                    && ((p_id.is_none()
+                        && matches!((trimmed(existing.id.as_deref()), pid), (Some(a), Some(b)) if a != b))
+                        || (f_id.is_none()
+                            && matches!((valid_fide(existing.fide_id.as_deref()), fide), (Some(a), Some(b)) if a != b))
+                        || (u_id.is_none()
+                            && matches!((trimmed(Some(&existing.username)), user.as_ref()), (Some(a), Some(b)) if folded(a).as_ref() != b.as_ref())))
                 {
                     return Err(invalid("conflicting_player_identity"));
                 }

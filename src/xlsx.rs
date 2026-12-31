@@ -1938,9 +1938,81 @@ mod optimized_path_tests {
 
     #[test]
     fn reused_inflater_matches_fresh_members_including_errors() {
-        let manifest: serde_json::Value =
-            serde_json::from_str(include_str!("../fixtures/admitted/manifest.json")).unwrap();
         let limits = ParseLimits::default();
+        // Self-contained package test: independent valid, corrupt and stored
+        // entries interleaved across repeated full resets. No fixture files
+        // need to ship in the published crate for this check.
+        let mut bytes = Vec::new();
+        let mut entries = HashMap::new();
+        for (name, raw, method, corrupt) in [
+            (
+                "large",
+                (0..50_000).map(|i| (i * 31) as u8).collect::<Vec<u8>>(),
+                8u16,
+                false,
+            ),
+            ("tiny", b"independent tiny payload".to_vec(), 8, false),
+            ("bad", b"corrupt compressed payload".to_vec(), 8, true),
+            ("stored", b"stored bytes".to_vec(), 0, false),
+        ] {
+            let mut compressed = if method == 8 {
+                miniz_oxide::deflate::compress_to_vec(&raw, 6)
+            } else {
+                raw.clone()
+            };
+            if corrupt {
+                // Truncation is deliberately included in the declared member
+                // so decoding, not an out-of-bounds ZIP offset, detects it.
+                compressed.truncate(compressed.len() / 2);
+            }
+            let local_offset = bytes.len() as u32;
+            let crc = crc32_ieee(&raw);
+            bytes.extend_from_slice(&LFH_SIG.to_le_bytes());
+            bytes.extend_from_slice(&20u16.to_le_bytes()); // version needed
+            bytes.extend_from_slice(&0u16.to_le_bytes()); // flags
+            bytes.extend_from_slice(&method.to_le_bytes());
+            bytes.extend_from_slice(&0u32.to_le_bytes()); // time/date
+            bytes.extend_from_slice(&crc.to_le_bytes());
+            bytes.extend_from_slice(&(compressed.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+            bytes.extend_from_slice(&(name.len() as u16).to_le_bytes());
+            bytes.extend_from_slice(&0u16.to_le_bytes()); // extra
+            bytes.extend_from_slice(name.as_bytes());
+            bytes.extend_from_slice(&compressed);
+            entries.insert(
+                name.into(),
+                ZipEntryMeta {
+                    name: name.into(),
+                    flags: 0,
+                    method,
+                    crc32: crc,
+                    compressed_size: compressed.len() as u32,
+                    uncompressed_size: raw.len() as u32,
+                    local_header_offset: local_offset,
+                },
+            );
+        }
+        let archive = BoundedZipArchive {
+            bytes: &bytes,
+            entries,
+        };
+        let mut reused = None;
+        for entry in ["large", "tiny", "bad", "stored", "large", "bad", "tiny"] {
+            let mut fresh = None;
+            let mut total_fresh = 0;
+            let mut total_reused = 0;
+            let expected = archive.read_entry(entry, &limits, &mut total_fresh, &mut fresh);
+            let actual = archive.read_entry(entry, &limits, &mut total_reused, &mut reused);
+            assert_eq!(expected.is_err(), entry == "bad", "{entry}");
+            assert_eq!(actual, expected, "{entry}");
+            assert_eq!(total_reused, total_fresh);
+        }
+        // Repository fixture sweep complements the self-contained package test.
+        // Published crate intentionally omits the synthetic fixture corpus.
+        let Ok(raw_manifest) = std::fs::read_to_string("fixtures/admitted/manifest.json") else {
+            return;
+        };
+        let manifest: serde_json::Value = serde_json::from_str(&raw_manifest).unwrap();
         let mut checked = 0;
         for item in manifest["fixtures"].as_array().unwrap() {
             let name = item["name"].as_str().unwrap();

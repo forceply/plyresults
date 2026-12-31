@@ -501,3 +501,31 @@ fn scoring_formats_forfeits_null_bye_and_validation_edges() {
         Some("conflicting_player_identity")
     );
 }
+
+#[test]
+fn username_only_admission_merges_case_and_preserves_distinct_namespaces() {
+    let room = br#"{"players":[{"username":"Alpha","name":"Same"},{"username":"beta","name":"Same"}],"games":[{"id":1,"white":{"username":"ALPHA"},"black":{"username":"BETA"},"result":"1-0"}]}"#;
+    let t = derive(room);
+    assert_eq!(t.starting_list.rows.len(), 2);
+    assert_eq!(t.standings.rows.len(), 2);
+    assert!(
+        t.standings
+            .rows
+            .iter()
+            .any(|r| r.game_points.as_deref() == Some("1"))
+    );
+    assert!(
+        t.standings
+            .rows
+            .iter()
+            .any(|r| r.game_points.as_deref() == Some("0"))
+    );
+    let conflicting = br#"{"players":[{"username":"Alpha","id":1}],"games":[{"id":1,"white":{"username":"ALPHA","id":2},"black":{"username":"BETA"},"result":"1-0"}]}"#;
+    assert_eq!(
+        derive_chesscom_room_json(conflicting, &RoomLimits::default())
+            .unwrap_err()
+            .detail
+            .as_deref(),
+        Some("conflicting_player_identity")
+    );
+}

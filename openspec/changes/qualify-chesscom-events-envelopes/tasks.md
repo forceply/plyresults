@@ -30,3 +30,8 @@
 ## 6. Provider clock metadata
 - [x] 6.1 Add a conservative bounded native normalization helper, generated Node/Web API and canonical schema-2 field preserving legacy raw label.
 - [ ] 6.2 Verify multilingual/overflow/ambiguity/unknown and exact native/Node/Web/browser catalogue and canonical projection parity.
+
+## 7. Bounded allocation remediation
+- [x] 7.1 Preserve exact borrowed/owned standings semantics while reusing owned cells and header roles.
+- [x] 7.2 Reuse a fully reset workbook-local inflater; test independent valid/corrupt member equivalence and existing adversarial fixtures.
+- [ ] 7.3 Qualify local exact native/WASM/real-capture correctness, package rehearsal and the unchanged hosted competitive screen.

@@ -18,7 +18,7 @@ pub mod error;
 pub mod limits;
 pub mod parser;
 pub mod provider;
-/// Experimental caller-supplied room inputs; not verified provider integration.
+/// Unofficially supported caller-supplied room inputs within declared scope; no provider transport.
 pub mod room;
 pub mod time_control;
 pub mod tournament;

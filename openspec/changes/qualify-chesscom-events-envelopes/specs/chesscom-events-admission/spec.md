@@ -110,3 +110,18 @@ Canonical views SHALL retain the original raw clock label and include optional t
 #### Scenario: Native and browser catalogue use
 - **WHEN** the standalone helper or projected canonical view receives the same provider clock label
 - **THEN** native Rust and Node/Web WASM report equivalent typed facts, while legacy table DTOs and parser admission, authority and capability evidence are unchanged.
+
+### Requirement: Preserve bounds while avoiding redundant XLSX allocations
+An owned decoded standings grid SHALL permit transfer of retained values without weakening the borrowed-grid contract, duplicate columns, metadata, ordering or errors. The ZIP decoder SHALL fully reset any reused decompressor between independent archive members and SHALL preserve all progressive byte, ratio, checksum and structural checks.
+
+#### Scenario: Exact borrowed and owned projections
+- **WHEN** the same decoded workbook grid is projected through the public borrowed path or owned XLSX fast path
+- **THEN** typed rows, duplicate fields, ranking, metadata and errors are identical.
+
+#### Scenario: Independent ZIP member reset
+- **WHEN** compressed, stored, corrupt and subsequent valid members are decoded in a workbook
+- **THEN** a fully reset reused inflater produces exactly the same values and errors as fresh member-local state; no prior workbook or member can influence output.
+
+#### Scenario: Comparable performance qualification
+- **WHEN** allocation and timing evidence is collected for the amended candidate
+- **THEN** equal output and identical workload constraints are verified, native/WASM baselines are independently named, and the existing hosted timing screen remains unchanged.
