@@ -223,7 +223,7 @@ Use the same core as canonical snapshots, with an explicit provider and original
 ```ts
 import { normalizeTimeControl } from 'plyresults';
 const time = normalizeTimeControl('180+2', 'chess_com');
-if (time.state === 'value') console.log(time.value.compact); // 3 min + 2 sec
+if (time.state === 'value') console.log(time.value.compact); // 3+2
 ```
 
 Rust: `normalize_time_control(Some("180+2"), TournamentProvider::ChessCom)`. A canonical snapshot carries the optional normalized fact and its existing raw metadata label. Unknown/ambiguous inputs remain unknown; preserve the raw label for display fallback. No unitless Chess-results numbers are guessed.

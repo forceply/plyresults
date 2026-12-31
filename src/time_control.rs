@@ -23,7 +23,7 @@ pub struct TimeControlStage {
 pub struct TimeControl {
     /// Declared stages, in source order.
     pub stages: Vec<TimeControlStage>,
-    /// Compact human-readable display with explicit minute/second units.
+    /// Compact chess notation (whole minutes + increment seconds), explicit units for fractional minutes or unspecified increments.
     pub compact: String,
 }
 
@@ -86,10 +86,18 @@ fn parse_export_stage(s: &str) -> Option<TimeControlStage> {
     })
 }
 fn write_duration(out: &mut String, seconds: u32) {
-    if seconds.is_multiple_of(60) {
-        let _ = write!(out, "{} min", seconds / 60);
-    } else {
-        let _ = write!(out, "{seconds} sec");
+    let minutes = seconds / 60;
+    let rest = seconds % 60;
+    match (minutes, rest) {
+        (0, _) => {
+            let _ = write!(out, "{rest}s");
+        }
+        (_, 0) => {
+            let _ = write!(out, "{minutes}m");
+        }
+        _ => {
+            let _ = write!(out, "{minutes}m {rest}s");
+        }
     }
 }
 fn compact(stages: &[TimeControlStage]) -> String {
@@ -101,9 +109,17 @@ fn compact(stages: &[TimeControlStage]) -> String {
         if let Some(moves) = s.moves {
             let _ = write!(text, "{moves} moves / ");
         }
-        write_duration(&mut text, s.initial_seconds);
-        if let Some(inc) = s.increment_seconds.filter(|n| *n != 0) {
-            let _ = write!(text, " + {inc} sec");
+        // Standard chess shorthand is minutes+increment seconds when both
+        // units are known. Preserve explicit zero rather than hiding it.
+        if let Some(inc) = s.increment_seconds
+            && s.initial_seconds.is_multiple_of(60)
+        {
+            let _ = write!(text, "{}+{inc}", s.initial_seconds / 60);
+        } else {
+            write_duration(&mut text, s.initial_seconds);
+            if let Some(inc) = s.increment_seconds {
+                let _ = write!(text, "+{inc}s");
+            }
         }
     }
     text

@@ -26,19 +26,24 @@ fn pgntime_control_is_checked_and_exact() {
         clock("180", ChessCom),
         TimeControl {
             stages: vec![stage(180, Some(0), None)],
-            compact: "3 min".into()
+            compact: "3+0".into()
         }
     );
     assert_eq!(
         clock("180+2", ChessCom).stages,
         vec![stage(180, Some(2), None)]
     );
-    assert_eq!(clock("95+0", ChessCom).compact, "95 sec");
+    assert_eq!(clock("95+0", ChessCom).compact, "1m 35s+0s");
+    assert_eq!(clock("180+2", ChessCom).compact, "3+2");
+    assert_eq!(clock("900+10", ChessCom).compact, "15+10");
+    assert_eq!(clock("150+2", ChessCom).compact, "2m 30s+2s");
+    assert_eq!(clock("90 min", ChessResults).compact, "90m");
+    assert_eq!(clock("90 min + 0 sec", ChessResults).compact, "90+0");
     assert_eq!(
         clock("40/5400:1800+30", ChessCom),
         TimeControl {
             stages: vec![stage(5400, None, Some(40)), stage(1800, Some(30), None)],
-            compact: "40 moves / 90 min; 30 min + 30 sec".into(),
+            compact: "40 moves / 90m; 30+30".into(),
         }
     );
     for invalid in [
@@ -90,7 +95,7 @@ fn xlsx_explicit_units_only_and_multilingual() {
     ] {
         let c = clock(raw, ChessResults);
         assert_eq!(c.stages, vec![stage(5400, Some(30), None)], "{raw}");
-        assert_eq!(c.compact, "90 min + 30 sec");
+        assert_eq!(c.compact, "90+30");
     }
     assert_eq!(
         clock("1 h", ChessResults).stages,

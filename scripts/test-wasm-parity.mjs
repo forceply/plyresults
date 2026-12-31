@@ -313,7 +313,10 @@ for (const [provider,raw] of clockCases) {
 }
 for (const api of [nodeApi,webApi]) {
  assert.equal(api.SCHEMA_VERSION,1);assert.equal(api.TOURNAMENT_SCHEMA_VERSION,2);
- assert.deepStrictEqual(api.normalizeTimeControl('180','chess_com'),{state:'value',value:{stages:[{initial_seconds:180,increment_seconds:0,moves:null}],compact:'3 min'}});
+ assert.deepStrictEqual(api.normalizeTimeControl('180','chess_com'),{state:'value',value:{stages:[{initial_seconds:180,increment_seconds:0,moves:null}],compact:'3+0'}});
+ assert.equal(api.normalizeTimeControl('180+2','chess_com').value.compact,'3+2');
+ assert.equal(api.normalizeTimeControl('900+10','chess_com').value.compact,'15+10');
+ assert.equal(api.normalizeTimeControl('150+2','chess_com').value.compact,'2m 30s+2s');
  assert.deepStrictEqual(api.normalizeTimeControl('3+2','chess_results'),{state:'unknown'});
  for(const raw of [1,{},[]]) assert.throws(()=>api.normalizeTimeControl(raw,'chess_com'),e=>e.detail==='invalid_time_control_input');
  assert.throws(()=>api.normalizeTimeControl('180','unknown'),e=>e.detail==='invalid_tournament_provider');

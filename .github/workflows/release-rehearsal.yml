@@ -80,7 +80,7 @@ jobs:
           if (snapshot.view.kind !== "standings" || snapshot.view.rows.length !== 4 || snapshot.provider_details !== null) throw new Error("unexpected canonical view");
           if (TOURNAMENT_SCHEMA_VERSION !== 2 || snapshot.schema_version !== TOURNAMENT_SCHEMA_VERSION) throw new Error("wrong canonical schema version");
           const clock = normalizeTimeControl("180+2", "chess_com");
-          if (clock.state !== "value" || clock.value.stages[0].initial_seconds !== 180 || clock.value.stages[0].increment_seconds !== 2 || normalizeTimeControl("3+2", "chess_results").state !== "unknown") throw new Error("wrong clock metadata");
+          if (clock.state !== "value" || clock.value.stages[0].initial_seconds !== 180 || clock.value.stages[0].increment_seconds !== 2 || clock.value.compact !== "3+2" || normalizeTimeControl("3+2", "chess_results").state !== "unknown") throw new Error("wrong clock metadata");
           const support = providerSupport();
           const official = support.find(p => p.provider === "chess_results");
           const unofficial = support.find(p => p.provider === "chess_com");
