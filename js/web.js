@@ -55,6 +55,7 @@ export const {
   chesscomRoomCapabilities,
   parseTournamentXlsx,
   parseTournamentTeamPairingsWithBoards,
+  classifyChessComCatalogue,
   parseExperimentalChessComRoom,
   parsePartialChessComRoom,
   defaultParseLimits,

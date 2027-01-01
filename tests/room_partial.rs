@@ -455,6 +455,7 @@ fn round_local_identity_requires_explicit_scope_and_unique_declared_links() {
     assert_eq!(scoped.accepted_occurrences, 0);
 }
 
+#[cfg(feature = "room-json")]
 #[test]
 fn partial_events_id_only_and_conflict_clears_tiebreaks_override() {
     let raw = br#"{

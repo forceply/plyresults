@@ -559,3 +559,27 @@ export interface PartialRoomObservation {
 }
 /** Caller-provided bounded room snapshot only; no transport. */
 export function parsePartialChessComRoom(bytes: BinaryInput, limits?: Partial<RoomLimits>, identityScope?: RoomGameIdentityScope): PartialRoomObservation;
+
+/** Bounded metadata-only catalogue classification, not a transport or ranking certificate. */
+export interface CatalogueLimits {
+  max_json_bytes: number;
+  max_children: number;
+  max_field_bytes: number;
+}
+export type CatalogueKind = "index" | "room" | "unknown";
+export type CatalogueScope = "detail" | "summary" | "unspecified";
+export type CompetitionKind = "team" | "individual" | "unknown" | "conflicting";
+export interface CatalogueIdentity {
+  id: string | null; slug: string; name: string;
+  start_date: number | null; start_time: number | null; start_at: string | null;
+  end_date: number | null; end_time: number | null; end_at: string | null;
+  status: string | null; source_type: string | null; event_type: string | null; format: string | null;
+  expected_boards: number | null; competition: CompetitionKind;
+}
+export interface CatalogueObservation {
+  provider: "chess_com"; kind: CatalogueKind; scope: CatalogueScope; identity: CatalogueIdentity | null;
+  children: CatalogueIdentity[] | null;
+  advertised_room_ids: string[] | null;
+}
+/** A child room is not a playable round. Missing metadata remains unknown. */
+export function classifyChessComCatalogue(bytes: BinaryInput, limits?: Partial<CatalogueLimits>): CatalogueObservation;

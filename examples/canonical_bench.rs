@@ -117,8 +117,112 @@ mod bench {
         retained_bytes: usize,
         json_bytes: usize,
     }
+    fn catalogue_bench(iters: usize) {
+        use plyresults::catalogue::{
+            CatalogueKind, CatalogueLimits, classify_chesscom_catalogue_json,
+        };
+        use serde_json::json;
+        assert!((21..=1001).contains(&iters));
+        let room = json!({"slug":"synthetic-room","name":"Synthetic room","eventType":"team-match","status":"scheduled","startTime":1750000000000i64});
+        let large_games=(0..25_000).map(|i|json!({"id":i+1,"roundId":i/100+1,"white":{"id":i%5000+1,"name":"Synthetic player"},"black":{"id":(i+1)%5000+1,"name":"Synthetic player"},"opaque":"ignored payload"})).collect::<Vec<_>>();
+        let large_players = (0..5000)
+            .map(|i| json!({"id":i+1,"name":"Synthetic player","opaque":"ignored payload"}))
+            .collect::<Vec<_>>();
+        let index = |n: usize| json!({"index":{"slug":"synthetic-index","name":"Synthetic index"},"rooms":(0..n).map(|i|json!({"id":i+100,"slug":format!("child-{i:03}"),"name":format!("Child {i}"),"eventType":if i%2==0{"swiss"}else{"team-match"},"startTime":1750000000000i64+i as i64*86400000})).collect::<Vec<_>>()});
+        let inputs = [
+            (
+                "room_metadata",
+                serde_json::to_vec(&json!({"room":room,"games":[],"players":[],"rounds":[]}))
+                    .unwrap(),
+            ),
+            (
+                "room_ignored_25k_games_5k_players",
+                serde_json::to_vec(
+                    &json!({"room":room,"games":large_games,"players":large_players,"rounds":[]}),
+                )
+                .unwrap(),
+            ),
+            ("index_13", serde_json::to_vec(&index(13)).unwrap()),
+            ("index_256", serde_json::to_vec(&index(256)).unwrap()),
+            ("flat_room_ignored_25k_games_5k_players",serde_json::to_vec(&json!({"type":"room","slug":"synthetic-room","name":"Synthetic room","eventType":"team-match","status":"scheduled","startTime":1750000000000i64,"games":large_games,"players":large_players,"rounds":[]})).unwrap()),
+        ];
+        let limits = CatalogueLimits::default();
+        let classify = |bytes: &[u8]| {
+            classify_chesscom_catalogue_json(bytes, &limits).expect("valid synthetic catalogue")
+        };
+        let expected = inputs.iter().map(|(_, b)| classify(b)).collect::<Vec<_>>();
+        assert_eq!(expected[0], expected[1]);
+        assert_eq!(expected[0].kind, CatalogueKind::Room);
+        assert_eq!(expected[4].kind, CatalogueKind::Room);
+        assert_eq!(
+            expected[4].scope,
+            plyresults::catalogue::CatalogueScope::Unspecified
+        );
+        let mut flat_identity = expected[4].identity.clone().unwrap();
+        assert_eq!(flat_identity.source_type.as_deref(), Some("room"));
+        flat_identity.source_type = None;
+        assert_eq!(Some(&flat_identity), expected[0].identity.as_ref());
+        for (lane, count) in [(2, 13), (3, 256)] {
+            assert_eq!(expected[lane].kind, CatalogueKind::Index);
+            let children = expected[lane].children.as_ref().unwrap();
+            assert_eq!(children.len(), count);
+            for (i, child) in children.iter().enumerate() {
+                assert_eq!(child.id.as_deref(), Some((i + 100).to_string().as_str()));
+                assert_eq!(child.slug, format!("child-{i:03}"));
+                assert_eq!(
+                    child.start_time,
+                    Some(1750000000000i64 + i as i64 * 86400000)
+                );
+            }
+        }
+        let mut samples = vec![Vec::with_capacity(iters); inputs.len()];
+        for i in 0..(iters + 3) {
+            for j in 0..inputs.len() {
+                let lane = (i + j) % inputs.len();
+                let start = Instant::now();
+                let out = classify(black_box(&inputs[lane].1));
+                black_box(&out);
+                let elapsed = start.elapsed().as_secs_f64() * 1000.;
+                assert_eq!(out, expected[lane]);
+                if i >= 3 {
+                    samples[lane].push(elapsed)
+                }
+            }
+        }
+        let mut reports = vec![];
+        for (lane, (label, bytes)) in inputs.iter().enumerate() {
+            CALLS.store(0, Relaxed);
+            REQUEST.store(0, Relaxed);
+            LIVE.store(0, Relaxed);
+            PEAK.store(0, Relaxed);
+            TRACK.store(true, Relaxed);
+            let out = classify(bytes);
+            black_box(&out);
+            TRACK.store(false, Relaxed);
+            assert_eq!(out, expected[lane]);
+            let mut sorted = samples[lane].clone();
+            sorted.sort_by(f64::total_cmp);
+            reports.push(serde_json::json!({
+                "lane":label,"input_bytes":bytes.len(),"raw_ms":samples[lane],
+                "p50_ms":sorted[(iters-1)/2],"p95_ms":sorted[((iters as f64*0.95).ceil() as usize)-1],
+                "alloc_realloc":CALLS.load(Relaxed),"requested_bytes":REQUEST.load(Relaxed),
+                "peak_live_bytes":PEAK.load(Relaxed),"retained_bytes":LIVE.load(Relaxed),
+                "output_bytes":serde_json::to_vec(&out).unwrap().len()
+            }));
+        }
+        println!(
+            "{}",
+            serde_json::json!({"synthetic":true,"iterations":iters,
+            "timed":"classification + owned output; input generation, verification and serialization excluded; rotating order; allocation tracked in separate pass; not OS RSS",
+            "room_outputs_exact":true,"flat_room_identity_matches_except_explicit_type_and_scope":true,"index_identity_order_dates":true,"lanes":reports})
+        );
+    }
     pub fn run() {
         let args: Vec<_> = std::env::args().collect();
+        if args.get(1).is_some_and(|s| s == "catalogue") {
+            catalogue_bench(args.get(2).map_or(101, |n| n.parse().unwrap()));
+            return;
+        }
         let room = args[1] == "room";
         let bytes = std::fs::read(&args[2]).unwrap();
         let iters: usize = args.get(3).map_or(21, |n| n.parse().unwrap());

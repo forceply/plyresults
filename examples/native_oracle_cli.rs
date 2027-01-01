@@ -91,6 +91,18 @@ fn main() {
             );
         }
         #[cfg(feature = "room-json")]
+        "catalogue" => {
+            let mut bytes = Vec::new();
+            io::stdin().read_to_end(&mut bytes).unwrap();
+            let limits = args
+                .get(2)
+                .map(|s| serde_json::from_str(s).unwrap())
+                .unwrap_or_default();
+            emit(plyresults::catalogue::classify_chesscom_catalogue_json(
+                &bytes, &limits,
+            ));
+        }
+        #[cfg(feature = "room-json")]
         "room_tables" => {
             let bytes = fs::read(&args[2]).unwrap();
             emit(plyresults::room::derive_chesscom_room_json(

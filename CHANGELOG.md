@@ -2,6 +2,12 @@
 
 All notable changes to PlyResults are documented in this file.
 
+## [0.4.0] — unreleased candidate
+
+- Add a bounded, pure metadata classifier for explicit Chess.com catalogue index/room and unknown shapes, preserving source identity, raw dates and child-room references without creating playable rounds or inferring complete membership.
+- Classify explicit team, individual, unknown and conflicting competition evidence independently of ranking support; preserve pre-start structure without games, and keep existing room projections and provider support labels unchanged.
+- Add generated Node/Web and TypeScript entrypoints, synthetic native/WASM/browser qualification cases and a bounded structural performance harness. This candidate has no live transport or raw actual index certification; see [scope](docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md).
+
 ## [0.3.0] - 2026-12-31
 
 - Admit bounded Chess.com Events room envelopes with genuine numeric/FIDE/user identities, stable IDs in canonical roster and pairings, scored byes, explicit unfinished-state precedence, and forfeits.
