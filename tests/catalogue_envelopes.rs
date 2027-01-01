@@ -263,3 +263,54 @@ fn explicit_wrapper_tolerates_non_authoritative_outer_metadata_and_empty_rooms()
     let row = run(json!({"status":"ok","startDate":1000,"room":{"slug":"actual","name":"Actual"}}));
     assert_eq!(row.identity.unwrap().start_date, None);
 }
+
+#[test]
+fn borrowed_outer_transport_metadata_and_numeric_singleton_are_safe() {
+    let nested = run(
+        json!({"id":"007","slug":"actual","status":200,"startDate":"transport-time","name":{"request":"label"},"format":["transport"],"roomIds":7,
+       "room":{"id":7,"slug":"actual","name":"Actual","status":"scheduled","roomIds":"007","eventType":"team"}}),
+    );
+    assert_eq!(nested.kind, Kind::Room);
+    assert_eq!(nested.children, None);
+    assert_eq!(nested.advertised_room_ids.unwrap(), ["007"]);
+    let identity = nested.identity.unwrap();
+    assert_eq!(identity.id.as_deref(), Some("7"));
+    assert_eq!(identity.status.as_deref(), Some("scheduled"));
+    assert_eq!(identity.start_date, None);
+    assert_eq!(identity.competition, Competition::Team);
+    let summary = run(json!({"event":{"slug":"x","name":"X","roomIds":123u64}}));
+    assert_eq!(summary.kind, Kind::Unknown);
+    assert_eq!(summary.advertised_room_ids.unwrap(), ["123"]);
+    let flat = run(
+        json!({"slug":"x","name":"X","type":"room","eventType":"team-match","roomIds":123u64,"startTime":1750000000000i64,"status":"scheduled","games":[]}),
+    );
+    assert_eq!(flat.kind, Kind::Room);
+    assert_eq!(flat.scope, Scope::Unspecified);
+    assert_eq!(flat.identity.unwrap().start_time, Some(1750000000000));
+    for input in [
+        json!({"event":{"slug":"x","name":"X","roomIds":0}}),
+        json!({"event":{"slug":"x","name":"X","roomIds":-1}}),
+        json!({"event":{"slug":"x","name":"X","roomIds":"18446744073709551616"}}),
+        json!({"type":"room","slug":"x","name":"X","status":200}),
+    ] {
+        assert_eq!(bad(input).code, ErrorCode::InvalidInput);
+    }
+    for bytes in [
+        br#"{"room":{"slug":"x","name":"X"},"status":200,"status":201}"#.as_slice(),
+        br#"{"event":{"slug":"x","name":"X","roomIds":18446744073709551616}}"#,
+        br#"{"event":{"slug":"x","name":"X","roomIds":1,"roomIds":"1"}}"#,
+    ] {
+        assert_eq!(
+            classify(bytes, &Limits::default()).unwrap_err().code,
+            ErrorCode::InvalidInput
+        );
+    }
+    assert_eq!(
+        bad(json!({"room":{"slug":"x","name":"X","roomIds":"7"},"roomIds":8})).code,
+        ErrorCode::ShapeChanged
+    );
+    let row = run(
+        json!({"index":{"slug":"x","name":"X","rooms":[{"id":"007","slug":"a","name":"A"}]},"rooms":[{"id":7,"slug":"a","name":"A"}]}),
+    );
+    assert_eq!(row.children.unwrap()[0].id.as_deref(), Some("007"));
+}

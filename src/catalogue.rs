@@ -184,6 +184,7 @@ struct RawNode {
     event_type: Option<String>,
     format: Option<String>,
     expected_boards: Option<u32>,
+    #[serde(deserialize_with = "source_id")]
     room_ids: Option<String>,
     #[serde(deserialize_with = "child_rows")]
     rooms: Option<Vec<RawIdentity>>,
@@ -194,6 +195,83 @@ struct RawNode {
     #[serde(deserialize_with = "object_opt")]
     event: Option<Box<RawNode>>,
 }
+// Outer response status/name/date may not describe the enclosed entity.
+// Borrow these JSON values. Decode only flat authoritative metadata, never
+// rescan the whole games/players payload or allocate ignored transport fields.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct RawEnvelope<'a> {
+    #[serde(deserialize_with = "source_id")]
+    id: Option<String>,
+    slug: Option<String>,
+    #[serde(borrow)]
+    name: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    start_date: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    start_time: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    start_at: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    end_date: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    end_time: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    end_at: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    status: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    format: Option<&'a serde_json::value::RawValue>,
+    #[serde(borrow)]
+    expected_boards: Option<&'a serde_json::value::RawValue>,
+    #[serde(rename = "type")]
+    kind_token: Option<String>,
+    event_type: Option<String>,
+    #[serde(deserialize_with = "source_id")]
+    room_ids: Option<String>,
+    #[serde(deserialize_with = "child_rows")]
+    rooms: Option<Vec<RawIdentity>>,
+    #[serde(deserialize_with = "object_opt")]
+    index: Option<Box<RawNode>>,
+    #[serde(deserialize_with = "object_opt")]
+    room: Option<Box<RawNode>>,
+    #[serde(deserialize_with = "object_opt")]
+    event: Option<Box<RawNode>>,
+}
+impl RawEnvelope<'_> {
+    fn into_flat(self) -> Result<RawNode, PlyResultsError> {
+        fn field<T: de::DeserializeOwned>(
+            raw: Option<&serde_json::value::RawValue>,
+        ) -> Result<Option<T>, PlyResultsError> {
+            raw.map(|v| {
+                serde_json::from_str(v.get()).map_err(|_| invalid("invalid_catalogue_metadata"))
+            })
+            .transpose()
+        }
+        Ok(RawNode {
+            id: self.id,
+            slug: self.slug,
+            name: field(self.name)?,
+            start_date: field(self.start_date)?,
+            start_time: field(self.start_time)?,
+            start_at: field(self.start_at)?,
+            end_date: field(self.end_date)?,
+            end_time: field(self.end_time)?,
+            end_at: field(self.end_at)?,
+            status: field(self.status)?,
+            format: field(self.format)?,
+            expected_boards: field(self.expected_boards)?,
+            kind_token: self.kind_token,
+            event_type: self.event_type,
+            room_ids: self.room_ids,
+            rooms: self.rooms,
+            index: self.index,
+            room: self.room,
+            event: self.event,
+        })
+    }
+}
+
 impl RawNode {
     fn identity(
         self,
@@ -427,7 +505,7 @@ fn positive_id(s: &str) -> Option<u64> {
     s.parse().ok().filter(|n| *n > 0)
 }
 fn advertised_ids(
-    raw: Option<String>,
+    raw: Option<&str>,
     limits: &CatalogueLimits,
 ) -> Result<Option<Vec<String>>, PlyResultsError> {
     let Some(raw) = raw else { return Ok(None) };
@@ -450,13 +528,44 @@ fn advertised_ids(
     Ok(Some(ids))
 }
 
+fn equivalent_id(a: &str, b: &str) -> bool {
+    a == b
+        || positive_id(a)
+            .zip(positive_id(b))
+            .is_some_and(|(a, b)| a == b)
+}
+fn equivalent_child(a: &RawIdentity, b: &RawIdentity) -> bool {
+    (a.id == b.id
+        || a.id
+            .as_deref()
+            .zip(b.id.as_deref())
+            .is_some_and(|(a, b)| equivalent_id(a, b)))
+        && a.slug == b.slug
+        && a.name == b.name
+        && a.start_date == b.start_date
+        && a.start_time == b.start_time
+        && a.start_at == b.start_at
+        && a.end_date == b.end_date
+        && a.end_time == b.end_time
+        && a.end_at == b.end_at
+        && a.status == b.status
+        && a.kind_token == b.kind_token
+        && a.event_type == b.event_type
+        && a.format == b.format
+        && a.expected_boards == b.expected_boards
+}
+
 fn merge_rooms(
     a: Option<Vec<RawIdentity>>,
     b: Option<Vec<RawIdentity>>,
 ) -> Result<Option<Vec<RawIdentity>>, PlyResultsError> {
     // Corroborating repetition is harmless; never choose between distinct lists.
     match (a, b) {
-        (Some(a), Some(b)) if a == b => Ok(Some(a)),
+        (Some(a), Some(b))
+            if a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| equivalent_child(x, y)) =>
+        {
+            Ok(Some(b))
+        }
         (Some(_), Some(_)) => Err(conflict("conflicting_catalogue_membership")),
         (Some(a), None) => Ok(Some(a)),
         (None, b) => Ok(b),
@@ -475,7 +584,7 @@ pub fn classify_chesscom_catalogue_json(
     if bytes.len() > limits.max_json_bytes {
         return Err(exceeded());
     }
-    let Object(mut root): Object<RawNode> = serde_json::from_slice(bytes).map_err(|e| {
+    let Object(mut root): Object<RawEnvelope<'_>> = serde_json::from_slice(bytes).map_err(|e| {
         if e.to_string().starts_with("catalogue_child_limit") {
             exceeded()
         } else {
@@ -501,7 +610,7 @@ pub fn classify_chesscom_catalogue_json(
         (*node, CatalogueScope::Summary, CatalogueKind::Unknown)
     } else {
         (
-            std::mem::take(&mut root),
+            std::mem::take(&mut root).into_flat()?,
             CatalogueScope::Unspecified,
             CatalogueKind::Unknown,
         )
@@ -523,7 +632,7 @@ pub fn classify_chesscom_catalogue_json(
                 .id
                 .as_ref()
                 .zip(entry.id.as_ref())
-                .is_some_and(|(a, b)| a != b)
+                .is_some_and(|(a, b)| !equivalent_id(a, b))
         {
             return Err(conflict("conflicting_catalogue_identity"));
         }
@@ -543,8 +652,16 @@ pub fn classify_chesscom_catalogue_json(
         }
         entry.rooms = merge_rooms(root.rooms.take(), entry.rooms.take())?;
         entry.room_ids = match (root.room_ids.take(), entry.room_ids.take()) {
-            (Some(a), Some(b)) if a == b => Some(a),
-            (Some(_), Some(_)) => return Err(conflict("conflicting_catalogue_room_ids")),
+            (Some(a), Some(b)) => {
+                let left = advertised_ids(Some(&a), limits)?.unwrap_or_default();
+                let right = advertised_ids(Some(&b), limits)?.unwrap_or_default();
+                if left.len() != right.len()
+                    || !left.iter().zip(&right).all(|(a, b)| equivalent_id(a, b))
+                {
+                    return Err(conflict("conflicting_catalogue_room_ids"));
+                }
+                Some(b)
+            }
             (Some(a), None) => Some(a),
             (None, b) => b,
         };
@@ -563,7 +680,7 @@ pub fn classify_chesscom_catalogue_json(
             kind = observed;
         }
     }
-    let advertised = advertised_ids(entry.room_ids.take(), limits)?;
+    let advertised = advertised_ids(entry.room_ids.as_deref(), limits)?;
     let has_multiple = advertised.as_ref().is_some_and(|ids| ids.len() > 1);
     let has_children = entry.rooms.as_ref().is_some_and(|rooms| !rooms.is_empty());
     if kind == CatalogueKind::Room && (has_children || has_multiple) {

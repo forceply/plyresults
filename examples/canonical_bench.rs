@@ -144,6 +144,7 @@ mod bench {
             ),
             ("index_13", serde_json::to_vec(&index(13)).unwrap()),
             ("index_256", serde_json::to_vec(&index(256)).unwrap()),
+            ("flat_room_ignored_25k_games_5k_players",serde_json::to_vec(&json!({"type":"room","slug":"synthetic-room","name":"Synthetic room","eventType":"team-match","status":"scheduled","startTime":1750000000000i64,"games":large_games,"players":large_players,"rounds":[]})).unwrap()),
         ];
         let limits = CatalogueLimits::default();
         let classify = |bytes: &[u8]| {
@@ -152,6 +153,15 @@ mod bench {
         let expected = inputs.iter().map(|(_, b)| classify(b)).collect::<Vec<_>>();
         assert_eq!(expected[0], expected[1]);
         assert_eq!(expected[0].kind, CatalogueKind::Room);
+        assert_eq!(expected[4].kind, CatalogueKind::Room);
+        assert_eq!(
+            expected[4].scope,
+            plyresults::catalogue::CatalogueScope::Unspecified
+        );
+        let mut flat_identity = expected[4].identity.clone().unwrap();
+        assert_eq!(flat_identity.source_type.as_deref(), Some("room"));
+        flat_identity.source_type = None;
+        assert_eq!(Some(&flat_identity), expected[0].identity.as_ref());
         for (lane, count) in [(2, 13), (3, 256)] {
             assert_eq!(expected[lane].kind, CatalogueKind::Index);
             let children = expected[lane].children.as_ref().unwrap();
@@ -204,7 +214,7 @@ mod bench {
             "{}",
             serde_json::json!({"synthetic":true,"iterations":iters,
             "timed":"classification + owned output; input generation, verification and serialization excluded; rotating order; allocation tracked in separate pass; not OS RSS",
-            "room_outputs_exact":true,"index_identity_order_dates":true,"lanes":reports})
+            "room_outputs_exact":true,"flat_room_identity_matches_except_explicit_type_and_scope":true,"index_identity_order_dates":true,"lanes":reports})
         );
     }
     pub fn run() {

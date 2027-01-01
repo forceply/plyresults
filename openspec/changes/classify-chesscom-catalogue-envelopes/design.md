@@ -10,6 +10,8 @@ The result has a kind, observation scope, optional metadata and optional child r
 
 ## Bounds and bindings
 
+Outer potentially transport-level metadata is parsed into borrowed JSON slices; a single raw-envelope traversal is enough even for flat large payloads, and only flat authoritative scalar fields are deserialized. Numeric singleton roomIds is an explicit reference, never sufficient to infer a room. Equivalent numeric/text repeated IDs are accepted while nested lexical values are retained.
+
 The default byte and field caps match the existing room API scale (8 MiB, 4096 bytes); a hard 1024-child/ID cap prevents pathological allocation independent of caller limits, default 256. Caller can tighten. Strict JSON and bounded deserialization skip unknown fields. Integer date values must fit exactly in JS safe integer range; raw date strings are preserved. Use existing structured errors and optional room-json/wasm features. New TypeScript declaration and exported functions delegate only to Rust. No production cross-language duplicate parser.
 
 ## Adopter boundary
