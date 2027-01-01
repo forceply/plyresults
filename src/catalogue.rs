@@ -132,7 +132,7 @@ fn exceeded() -> PlyResultsError {
     )
 }
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct RawIdentity {
     #[serde(deserialize_with = "source_id")]
@@ -454,9 +454,10 @@ fn merge_rooms(
     a: Option<Vec<RawIdentity>>,
     b: Option<Vec<RawIdentity>>,
 ) -> Result<Option<Vec<RawIdentity>>, PlyResultsError> {
-    // Do not silently prefer one independently supplied membership list.
+    // Corroborating repetition is harmless; never choose between distinct lists.
     match (a, b) {
-        (Some(_), Some(_)) => Err(conflict("duplicate_catalogue_membership")),
+        (Some(a), Some(b)) if a == b => Ok(Some(a)),
+        (Some(_), Some(_)) => Err(conflict("conflicting_catalogue_membership")),
         (Some(a), None) => Ok(Some(a)),
         (None, b) => Ok(b),
     }
@@ -505,31 +506,48 @@ pub fn classify_chesscom_catalogue_json(
             CatalogueKind::Unknown,
         )
     };
-    // Wrapped detail owns identity; outer typed membership is supported, but
-    // competing outer source identity/discriminator is not silently ignored.
+    // Detail/summary wrapper explicitly owns the entity metadata. Outer
+    // status/date/name can describe the response or parent, not the child.
+    // Never inherit them. Duplicate matching identity is harmless, but two
+    // different explicit source slugs/IDs cannot be reconciled here.
     if wrapper_count == 1 {
         if entry.has_wrapper() {
             return Err(conflict("nested_catalogue_wrappers"));
         }
-        if root.id.is_some()
-            || root.slug.is_some()
-            || root.name.is_some()
-            || root.kind_token.is_some()
-            || root.event_type.is_some()
-            || root.room_ids.is_some()
-            || root.format.is_some()
-            || root.expected_boards.is_some()
-            || root.start_at.is_some()
-            || root.start_date.is_some()
-            || root.start_time.is_some()
-            || root.end_at.is_some()
-            || root.end_date.is_some()
-            || root.end_time.is_some()
-            || root.status.is_some()
+        if root
+            .slug
+            .as_ref()
+            .zip(entry.slug.as_ref())
+            .is_some_and(|(a, b)| a != b)
+            || root
+                .id
+                .as_ref()
+                .zip(entry.id.as_ref())
+                .is_some_and(|(a, b)| a != b)
         {
-            return Err(conflict("conflicting_catalogue_metadata"));
+            return Err(conflict("conflicting_catalogue_identity"));
+        }
+        for token in [root.kind_token.as_deref(), root.event_type.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            if token.len() > limits.max_field_bytes {
+                return Err(exceeded());
+            }
+            if let Some(observed) = kind_token(token) {
+                if kind != CatalogueKind::Unknown && kind != observed {
+                    return Err(conflict("conflicting_catalogue_kind"));
+                }
+                kind = observed;
+            }
         }
         entry.rooms = merge_rooms(root.rooms.take(), entry.rooms.take())?;
+        entry.room_ids = match (root.room_ids.take(), entry.room_ids.take()) {
+            (Some(a), Some(b)) if a == b => Some(a),
+            (Some(_), Some(_)) => return Err(conflict("conflicting_catalogue_room_ids")),
+            (Some(a), None) => Some(a),
+            (None, b) => b,
+        };
     }
     for token in [entry.kind_token.as_deref(), entry.event_type.as_deref()]
         .into_iter()
@@ -548,7 +566,7 @@ pub fn classify_chesscom_catalogue_json(
     let advertised = advertised_ids(entry.room_ids.take(), limits)?;
     let has_multiple = advertised.as_ref().is_some_and(|ids| ids.len() > 1);
     let has_children = entry.rooms.as_ref().is_some_and(|rooms| !rooms.is_empty());
-    if kind == CatalogueKind::Room && (entry.rooms.is_some() || has_multiple) {
+    if kind == CatalogueKind::Room && (has_children || has_multiple) {
         return Err(conflict("room_claims_catalogue_membership"));
     }
     if kind == CatalogueKind::Unknown && (has_children || has_multiple) {
@@ -559,7 +577,13 @@ pub fn classify_chesscom_catalogue_json(
             .filter_map(|id| positive_id(id))
             .collect::<BTreeSet<_>>()
     });
-    let raw_children = entry.rooms.take();
+    // An empty generic rooms member is not collection evidence when the
+    // enclosing wrapper explicitly establishes a room.
+    let raw_children = if kind == CatalogueKind::Room {
+        None
+    } else {
+        entry.rooms.take()
+    };
     let children = if let Some(rows) = raw_children {
         if rows.len() > limits.max_children {
             return Err(exceeded());

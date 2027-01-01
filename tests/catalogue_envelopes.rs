@@ -231,3 +231,35 @@ fn current_admitted_room_fixture_classes_are_preserved() {
     }
     assert!(count >= 13);
 }
+
+#[test]
+fn explicit_wrapper_tolerates_non_authoritative_outer_metadata_and_empty_rooms() {
+    let row = run(
+        json!({"id":7,"slug":"actual","name":"Outer label","status":"ok","startTime":1000,"type":"room","rooms":[],
+        "room":{"id":"7","slug":"actual","name":"Nested room","eventType":"team-match","status":"scheduled","startTime":2000,"rooms":[]},"games":[]}),
+    );
+    let identity = row.identity.unwrap();
+    assert_eq!(row.kind, Kind::Room);
+    assert_eq!(row.children, None);
+    assert_eq!(identity.name, "Nested room");
+    assert_eq!(identity.status.as_deref(), Some("scheduled"));
+    assert_eq!(identity.start_time, Some(2000));
+    assert_eq!(identity.competition, Competition::Team);
+    for input in [
+        json!({"slug":"other","room":{"slug":"actual","name":"Actual"}}),
+        json!({"id":9,"room":{"id":7,"slug":"actual","name":"Actual"}}),
+        json!({"type":"index","room":{"slug":"actual","name":"Actual"}}),
+        json!({"room":{"slug":"actual","name":"Actual"},"roomIds":"7|8"}),
+        json!({"index":{"slug":"series","name":"Series","rooms":[{"slug":"a","name":"A"}]},"rooms":[{"slug":"b","name":"B"}]}),
+    ] {
+        assert_eq!(bad(input).code, ErrorCode::ShapeChanged);
+    }
+    let row = run(
+        json!({"type":"index","roomIds":"1|2","index":{"slug":"series","name":"Nested index","rooms":[{"id":1,"slug":"a","name":"A"}]},"rooms":[{"id":"1","slug":"a","name":"A"}]}),
+    );
+    assert_eq!(row.kind, Kind::Index);
+    assert_eq!(row.children.unwrap().len(), 1);
+    assert_eq!(row.advertised_room_ids.unwrap(), ["1", "2"]);
+    let row = run(json!({"status":"ok","startDate":1000,"room":{"slug":"actual","name":"Actual"}}));
+    assert_eq!(row.identity.unwrap().start_date, None);
+}
