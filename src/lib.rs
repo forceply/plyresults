@@ -14,6 +14,9 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+/// Structural classification of caller-supplied Chess.com catalogue envelopes.
+#[cfg(feature = "room-json")]
+pub mod catalogue;
 pub mod error;
 pub mod limits;
 pub mod parser;

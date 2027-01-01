@@ -120,6 +120,9 @@ export function createApi(ensureReady) {
       return callJson(wasm.parse_tournament_team_pairings_with_boards_json, toUint8Array(team),
         toUint8Array(boards), serializeLimits(context), serializeLimits(limits));
     },
+    classifyChessComCatalogue(bytes, limits) {
+      return callJson(wasm.classify_chesscom_catalogue_json, toUint8Array(bytes), serializeLimits(limits));
+    },
     parseExperimentalChessComRoom(bytes, context, limits) {
       return callJson(wasm.parse_experimental_chesscom_room_json, toUint8Array(bytes),
         serializeLimits(context), serializeLimits(limits));

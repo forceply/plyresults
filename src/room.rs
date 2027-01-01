@@ -1581,7 +1581,7 @@ impl RoomFormatClass {
         }
     }
 }
-fn classify_format_token(raw: &str) -> (&'static str, bool) {
+pub(crate) fn classify_format_token(raw: &str) -> (&'static str, bool) {
     let n = key(raw).replace(['_', ' '], "-");
     if matches!(
         n.as_str(),

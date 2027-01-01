@@ -6,9 +6,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as nodeApi from '../pkg/node.js';
 import {generateRoomScaleFixtures} from './generate-room-scale-fixtures.mjs';
+import {catalogueCases} from './catalogue-cases.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const pw=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 const specimens=[
+ ...catalogueCases.map(c=>({file:"generated/catalogue-"+c.name+".json",catalogue:true,data:c.data,limits:c.limits})),
  {file:'fixtures/admitted/team-standings-annotated.xlsx',kind:'standings'},
  {file:'fixtures/admitted/individual-pairings-art2.xlsx',kind:'individual_pairings'},
  {file:'fixtures/admitted/individual-standings-time-control-de.xlsx',kind:'standings'},
@@ -24,7 +26,7 @@ const specimens=[
 ];
 const capture=fn=>{try{return {ok:true,value:fn()}}catch(e){return {ok:false,error:e.toJSON()}}};
 const generated=new Map(specimens.filter(s=>s.data).map(s=>[s.file,Buffer.from(JSON.stringify(s.data))]));
-const expected=specimens.map(s=>{const bytes=generated.get(s.file)??readFileSync(path.join(root,s.file));return capture(()=>s.partial?nodeApi.parsePartialChessComRoom(bytes,undefined,s.partial):s.room?nodeApi.parseExperimentalChessComRoom(bytes):nodeApi.parseTournamentXlsx(bytes,s.kind));});
+const expected=specimens.map(s=>{const bytes=generated.get(s.file)??readFileSync(path.join(root,s.file));return capture(()=>s.catalogue?nodeApi.classifyChessComCatalogue(bytes,s.limits):s.partial?nodeApi.parsePartialChessComRoom(bytes,undefined,s.partial):s.room?nodeApi.parseExperimentalChessComRoom(bytes):nodeApi.parseTournamentXlsx(bytes,s.kind));});
 const paths=new Set(['pkg/web.js','pkg/core.js','pkg/plyresults_bg.js','pkg/plyresults_bg.wasm',...specimens.map(s=>s.file)]);
 const server=createServer((req,res)=>{const name=req.url.slice(1);if(!name){res.setHeader('content-type','text/html');res.end('<!doctype html><title>PlyResults synthetic browser qualification</title>');return;}if(!paths.has(name)){res.statusCode=404;res.end();return;}res.setHeader('content-type',name.endsWith('.js')?'text/javascript':name.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(generated.get(name)??readFileSync(path.join(root,name)));});
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});const base=`http://127.0.0.1:${server.address().port}/`;
@@ -37,7 +39,7 @@ try{for(const engine of ['chromium','firefox','webkit']){
     const frame=document.createElement('iframe');document.body.append(frame);const foreignWindow=frame.contentWindow;
     for(const s of specimens){
       const bytes=new Uint8Array(await (await fetch('/'+s.file)).arrayBuffer());const foreign=foreignWindow.Uint8Array.from(bytes);
-      const call=(input)=>{try{return {ok:true,value:s.partial?api.parsePartialChessComRoom(input,undefined,s.partial):s.room?api.parseExperimentalChessComRoom(input):api.parseTournamentXlsx(input,s.kind)}}catch(e){return {ok:false,error:e.toJSON()}}};
+      const call=(input)=>{try{return {ok:true,value:s.catalogue?api.classifyChessComCatalogue(input,s.limits):s.partial?api.parsePartialChessComRoom(input,undefined,s.partial):s.room?api.parseExperimentalChessComRoom(input):api.parseTournamentXlsx(input,s.kind)}}catch(e){return {ok:false,error:e.toJSON()}}};
       const normal=call(bytes),fromBuffer=call(foreign.buffer),fromView=call(foreign);
       if(JSON.stringify(normal)!==JSON.stringify(fromBuffer)||JSON.stringify(normal)!==JSON.stringify(fromView))throw new Error('foreign realm parity');
       outputs.push(normal);

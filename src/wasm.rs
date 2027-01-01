@@ -452,3 +452,29 @@ pub fn parse_partial_chesscom_room_json(
             .map_err(to_js_err)?,
     )
 }
+
+/// Classify a caller-supplied Chess.com catalogue envelope without transport.
+#[wasm_bindgen]
+pub fn classify_chesscom_catalogue_json(
+    bytes: &[u8],
+    limits_json: Option<String>,
+) -> Result<String, JsValue> {
+    let limits = match limits_json {
+        None => crate::catalogue::CatalogueLimits::default(),
+        Some(raw) if raw.len() <= 4096 => serde_json::from_str(&raw).map_err(|_| {
+            to_js_err(PlyResultsError::invalid_input(
+                "invalid catalogue limits",
+                "invalid_catalogue_limits",
+            ))
+        })?,
+        Some(_) => {
+            return Err(to_js_err(PlyResultsError::invalid_input(
+                "catalogue limits JSON too large",
+                "invalid_catalogue_limits",
+            )));
+        }
+    };
+    to_js_json(
+        &crate::catalogue::classify_chesscom_catalogue_json(bytes, &limits).map_err(to_js_err)?,
+    )
+}

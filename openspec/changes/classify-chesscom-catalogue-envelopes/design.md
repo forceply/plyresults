@@ -1,0 +1,19 @@
+# Design
+
+## Evidence and scope
+
+Two owner-controlled apps already recognize nested provider index metadata with a rooms array and nested room metadata. Search summaries can have an explicit index type, embedded rooms, or pipe-separated room membership identifiers. The exact raw provider index bytes are not admitted to this repository. The authorized existing private cache contained a parent collection and 13 distinct dated child room references incorrectly labeled as playable rounds. These structural observations justify an additive parser, not a claim of broad provider compatibility. No private names, IDs, payloads or player data may enter public tests. Existing room proof covers a different contract.
+
+The new parser accepts exactly one detail or summary, not an entire data hub or transport reply. Nested "index" and "room" wrappers are strong evidence. A summary's explicit index type or nonempty room references (including multiple positive numeric advertised room IDs) establish collection evidence; explicit room type establishes a room reference, not hydrated games. Empty or missing arrays and a singleton ID alone do not establish a room. A flat payload without explicit discriminator or child evidence remains unknown. Conflicting evidence and malformed recognized shapes are errors, not guesses.
+
+The result has a kind, observation scope, optional metadata and optional child references. Child metadata preserves source IDs as strings and raw date fields (no epoch guessing). Explicit empty membership differs from missing; advertised numeric IDs are references, not proof of verified complete children. Duplicate child slugs/IDs, inconsistent supplied membership, contradictory wrapper kinds, duplicated recognized fields, malformed arrays or oversized input are rejected. Unknown fields, including games/players/PGN, are ignored by the classifier, not parsed or returned. No URLs are constructed or fetched. Existing room JSON APIs continue separately and unchanged.
+
+## Bounds and bindings
+
+The default byte and field caps match the existing room API scale (8 MiB, 4096 bytes); a hard 1024-child/ID cap prevents pathological allocation independent of caller limits, default 256. Caller can tighten. Strict JSON and bounded deserialization skip unknown fields. Integer date values must fit exactly in JS safe integer range; raw date strings are preserved. Use existing structured errors and optional room-json/wasm features. New TypeScript declaration and exported functions delegate only to Rust. No production cross-language duplicate parser.
+
+## Adopter boundary
+
+A room reference is not a playable round. Apps choose navigation, fetch and cache ownership. Existing legacy entries may require revalidation; no unsafe inference from an ID string. This API is not a completion, result, status or transport certificate and does not replace PlyResults room table parsing. A regular flat room with no explicit kind remains unknown here, but existing separately qualified parse_room_json can still be invoked by a caller with a room-specific contract.
+
+Competition metadata is independent of routing and ranking: for room/child references project explicit eventType, format and expectedBoards, with Team/Individual/Unknown/Conflicting. Reuse the existing room classifier's recognized token vocabulary; do not use its unsupported→Player fallback, substring "team" heuristic or inferred team game/roster evidence for navigation. Explicit generic team plus an unsupported format can still be structurally Team. Conflicting explicit individual/team or contradictory ranking-system tokens must be Conflicting. No player/game inspection, even if a room has no rounds yet. The published EventKind and ranking APIs remain unchanged. Only admitted provider indicators are recognized; no invented isTeam flag, no cross-provider Lichess assumption.

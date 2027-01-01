@@ -227,3 +227,7 @@ if (time.state === 'value') console.log(time.value.compact); // 3+2
 ```
 
 Rust: `normalize_time_control(Some("180+2"), TournamentProvider::ChessCom)`. A canonical snapshot carries the optional normalized fact and its existing raw metadata label. Unknown/ambiguous inputs remain unknown; preserve the raw label for display fallback. No unitless Chess-results numbers are guessed.
+
+### Unreleased catalogue classification candidate
+
+This development checkout adds optional metadata-only Chess.com Events catalogue classification. It does not interpret playable rounds or acquire provider data. The separately qualified published 0.3.0 room projection remains unchanged. With `room-json` use `plyresults::catalogue::classify_chesscom_catalogue_json(bytes, &CatalogueLimits::default())`; the generated JS/WASM binding is `classifyChessComCatalogue(bytes, limits?)`. Explicit index, room and unknown results are distinct; children are room references, and a missing list is not an empty list. The room identity has an independently classified competition structure (team, individual, unknown, conflicting) and preserves explicitly supplied format metadata. No standings, source availability or complete membership is inferred. See the [active qualification change](openspec/changes/classify-chesscom-catalogue-envelopes/proposal.md). Candidate scope and publication remain subject to independent review.
