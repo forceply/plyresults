@@ -381,6 +381,13 @@ fn competition_kind(event_type: Option<&str>, format: Option<&str>) -> Competiti
     }
     let a = token(event_type);
     let b = token(format);
+    // An unrecognized nonempty qualifier can change a generic Swiss/match
+    // format's structural meaning. Do not default to individual in that case.
+    // "room"/"index" are structural tokens, not competition-format qualifiers.
+    let unknown_qualifier = [event_type, format]
+        .into_iter()
+        .flatten()
+        .any(|s| !s.trim().is_empty() && kind_token(s).is_none() && token(Some(s)).is_none());
     match (a, b) {
         (None, None) => CompetitionKind::Unknown,
         (Some("ind_generic"), Some(t)) | (Some(t), Some("ind_generic"))
@@ -398,6 +405,9 @@ fn competition_kind(event_type: Option<&str>, format: Option<&str>) -> Competiti
             || b.is_some_and(|t| t.starts_with("team_")) =>
         {
             CompetitionKind::Team
+        }
+        _ if unknown_qualifier && a != Some("ind_generic") && b != Some("ind_generic") => {
+            CompetitionKind::Unknown
         }
         _ => CompetitionKind::Individual,
     }

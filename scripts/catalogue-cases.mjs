@@ -7,6 +7,7 @@ export const catalogueCases = [
  {name:'unknown-team-format',data:{room:{slug:'competition',name:'Competition',eventType:'team',format:'unqualified'}},kind:'room',competition:'team'},
  {name:'individual',data:{room:{slug:'competition',name:'Competition',eventType:'individual',format:'swiss'},rounds:[]},kind:'room',competition:'individual'},
  {name:'conflicting',data:{room:{slug:'competition',name:'Competition',eventType:'individual',format:'team-swiss'}},kind:'room',competition:'conflicting'},
+ {name:'unknown-explicit-qualifier',data:{room:{slug:'competition',name:'Competition',eventType:'unqualified-team-variant',format:'swiss'}},kind:'room',competition:'unknown'},
  {name:'unknown-room-structure',data:{room:{slug:'competition',name:'Team in name',expectedBoards:4},rounds:[]},kind:'room',competition:'unknown'},
  {name:'unknown-envelope',data:{event:{slug:'competition',name:'Team in name',roomIds:'11'}},kind:'unknown'},
  {name:'wrong-kind',data:{room:{slug:'competition',name:'Competition'},rooms:[{slug:'other',name:'Other'}]},error:'shape_changed'},
