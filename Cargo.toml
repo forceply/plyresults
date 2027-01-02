@@ -10,7 +10,7 @@ homepage = "https://forceply.com/libraries/plyresults"
 readme = "README.md"
 keywords = ["chess", "tournament", "standings", "pairings", "xlsx"]
 categories = ["parser-implementations", "encoding"]
-publish = false
+publish = ["crates-io"]
 include = [
     "src/**/*",
     "Cargo.toml",
@@ -28,6 +28,7 @@ include = [
     "docs/PROVENANCE_AND_COMPARISONS.md",
     "docs/qualification/plyresults-030/RELEASE-SCOPE.md",
     "docs/RELEASE-NOTES-0.3.0.md",
+    "docs/RELEASE-NOTES-0.4.0.md",
     "docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md",
     "qualification/chesscom-real-manifest.json",
     "qualification/chesscom-real-additional-manifest.json",

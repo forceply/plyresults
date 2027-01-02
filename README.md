@@ -19,7 +19,9 @@ PlyResults makes chess tournament information reusable in native applications, w
 
 - **Measured performance:** 0.3.0 reduces p95 latency in all six native (21–26%) and all six WASM (19–44%) equal-work XLSX benchmarks versus 0.1.0. [Verified results and limitations](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
 
-> **Install 0.3.0:** [Rust crate](https://crates.io/crates/plyresults/0.3.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.3.0). Native and npm releases use the same Rust semantic core.
+> **Install 0.4.0:** [Rust crate](https://crates.io/crates/plyresults/0.4.0) · [npm WASM package](https://www.npmjs.com/package/plyresults/v/0.4.0). Native and npm releases use the same Rust semantic core.
+
+> **New in 0.4.0:** Identify explicit Chess.com catalogue indexes, rooms, child references and competition evidence without guessing playable rounds, rankings or complete membership. The bounded native/WASM classifier leaves transport to the host. [Scope and limitations](docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md).
 
 > **New in 0.3.0:** bounded Chess.com Events room envelope parsing, stable numeric/FIDE identities, conservative rankings and scoring, explicit support tiers, a normalized clock API, and reduced XLSX allocations. [Release scope and migration](docs/qualification/plyresults-030/RELEASE-SCOPE.md).
 
@@ -76,7 +78,7 @@ See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md) for the full input/output
 ### Native Rust
 
 ```sh
-cargo add plyresults@0.3.0
+cargo add plyresults@0.4.0
 ```
 
 ```rust
@@ -108,7 +110,7 @@ fn example(
 
 ### Node.js / TypeScript (Generated WASM)
 
-Install the Rust-backed Node/Web package with `npm install plyresults@0.3.0`.
+Install the Rust-backed Node/Web package with `npm install plyresults@0.4.0`.
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -228,6 +230,6 @@ if (time.state === 'value') console.log(time.value.compact); // 3+2
 
 Rust: `normalize_time_control(Some("180+2"), TournamentProvider::ChessCom)`. A canonical snapshot carries the optional normalized fact and its existing raw metadata label. Unknown/ambiguous inputs remain unknown; preserve the raw label for display fallback. No unitless Chess-results numbers are guessed.
 
-### Unreleased catalogue classification candidate
+### Chess.com catalogue classification
 
-This development checkout adds optional metadata-only Chess.com Events catalogue classification. It does not interpret playable rounds or acquire provider data. The separately qualified published 0.3.0 room projection remains unchanged. With `room-json` use `plyresults::catalogue::classify_chesscom_catalogue_json(bytes, &CatalogueLimits::default())`; the generated JS/WASM binding is `classifyChessComCatalogue(bytes, limits?)`. Explicit index, room and unknown results are distinct; children are room references, and a missing list is not an empty list. The room identity has an independently classified competition structure (team, individual, unknown, conflicting) and preserves explicitly supplied format metadata. No standings, source availability or complete membership is inferred. See the [0.4.0 candidate scope](docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md). Candidate scope and publication remain subject to independent review.
+Version 0.4.0 adds optional metadata-only Chess.com Events catalogue classification. It does not interpret playable rounds or acquire provider data. The separately qualified published 0.3.0 room projection remains unchanged. With `room-json` use `plyresults::catalogue::classify_chesscom_catalogue_json(bytes, &CatalogueLimits::default())`; the generated JS/WASM binding is `classifyChessComCatalogue(bytes, limits?)`. Explicit index, room and unknown results are distinct; children are room references, and a missing list is not an empty list. The room identity has an independently classified competition structure (team, individual, unknown, conflicting) and preserves explicitly supplied format metadata. No standings, source availability or complete membership is inferred. See the [0.4.0 release scope](docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md).

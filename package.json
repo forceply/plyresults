@@ -1,7 +1,7 @@
 {
   "name": "plyresults",
   "version": "0.4.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "Typed, bounded WebAssembly/TypeScript chess tournament data toolkit; qualified Chess-results spreadsheets and unofficial caller-supplied room projections.",
   "license": "MIT",
@@ -57,6 +57,7 @@
     "docs/qualification/canonical-020/codegen/README.md",
     "docs/qualification/plyresults-030/RELEASE-SCOPE.md",
     "docs/RELEASE-NOTES-0.3.0.md",
+    "docs/RELEASE-NOTES-0.4.0.md",
     "docs/qualification/plyresults-040-catalogue/RELEASE-SCOPE.md",
     "qualification/chesscom-real-manifest.json",
     "qualification/chesscom-real-additional-manifest.json"
