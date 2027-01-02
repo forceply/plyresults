@@ -2,7 +2,7 @@
 
 All notable changes to PlyResults are documented in this file.
 
-## [0.4.0] — 2027-01-01
+## [0.4.0] - 2027-01-02
 
 - Add a bounded, pure metadata classifier for explicit Chess.com catalogue index/room and unknown shapes, preserving source identity, raw dates and child-room references without creating playable rounds or inferring complete membership.
 - Classify explicit team, individual, unknown and conflicting competition evidence independently of ranking support; preserve pre-start structure without games, and keep existing room projections and provider support labels unchanged.
